@@ -8,7 +8,6 @@ import { join } from "node:path";
 
 const fields = (...names) => new Set(["action", "host", ...names]);
 const ACTION_FIELDS = {
-	help: fields(),
 	find: fields("query", "status", "include_self"),
 	send: fields("target", "text", "wait", "timeout_ms"),
 	wait: fields("target", "timeout_ms"),
@@ -98,16 +97,16 @@ function parseHost(value) {
 }
 
 export function parseRequest(text) {
-	if (text.trim() === "help") return { action: "help" };
 	let value;
 	try {
 		value = JSON.parse(text);
 	} catch (error) {
 		throw new Error(
-			`input must be "help" or valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+			`input must be a JSON object: ${error instanceof Error ? error.message : String(error)}`,
 		);
 	}
 	if (!isObject(value)) throw new Error("input must be a JSON object");
+	if (Object.keys(value).length === 0) return;
 	if (
 		typeof value.action !== "string" ||
 		!Object.hasOwn(ACTION_FIELDS, value.action)
@@ -122,7 +121,6 @@ export function parseRequest(text) {
 		throw new Error(`unknown ${value.action} field(s): ${unknown.join(", ")}`);
 	const host = parseHost(value.host);
 	const routed = (request) => (host ? { ...request, host } : request);
-	if (value.action === "help") return routed({ action: "help" });
 
 	if (value.action === "find") {
 		if (value.query !== undefined && typeof value.query !== "string")
@@ -720,9 +718,9 @@ function askOutput(ask) {
 	};
 }
 
-export function coordinationHelp() {
+function coordinationUsage() {
 	return {
-		call: "tools.agents(JSON.stringify(request))",
+		call: "tools.agents(request)",
 		routing: {
 			host: "desktop | laptop | server? (default current host)",
 			note: "host routes Herdr agent operations over SSH; use normal SSH for shell commands",
@@ -1130,7 +1128,6 @@ async function answerAsk(client, reader, panel, request) {
 }
 
 async function execute(request, options = {}) {
-	if (request.action === "help") return coordinationHelp();
 	const client = new HerdrClient();
 	const reader = new SessionReader();
 	if (request.action === "find") {
@@ -1332,14 +1329,12 @@ async function readStdin() {
 
 export async function coordinate(text, options = {}) {
 	const request = parseRequest(text);
+	if (!request) return coordinationUsage();
 	const route = planHostRoute(request);
-	const result =
-		request.action === "help" || !route.remote
-			? await execute(route.request, options)
-			: await runRemote(route.host, route.request, options);
-	return route.host && request.action !== "help"
-		? { host: route.host, ...result }
-		: result;
+	const result = route.remote
+		? await runRemote(route.host, route.request, options)
+		: await execute(route.request, options);
+	return route.host ? { host: route.host, ...result } : result;
 }
 
 async function main() {

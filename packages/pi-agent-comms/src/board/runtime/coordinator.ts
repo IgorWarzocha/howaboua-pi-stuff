@@ -68,7 +68,7 @@ export class BoardRuntime {
 					const result = await this.toOwner(ctx, {
 						operation: "board-call",
 						caller: own,
-						params: { action: "help" },
+						params: {},
 						requestId: "status",
 					});
 					availability(ctx);
@@ -125,7 +125,7 @@ export class BoardRuntime {
 				{
 					operation: "board-call",
 					caller: own,
-					params: { action: "help" },
+					params: {},
 					requestId: "briefing-status",
 				},
 				ctx.signal,
@@ -230,6 +230,7 @@ export class BoardRuntime {
 			},
 			ctx.signal,
 		);
+		if (params.action === undefined) return value;
 		if (params.action === "read_thread" || params.action === "read_post")
 			this.engine?.awareness.markRead(ctx, value);
 		try {

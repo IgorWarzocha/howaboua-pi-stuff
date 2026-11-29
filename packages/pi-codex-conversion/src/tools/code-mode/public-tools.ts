@@ -280,7 +280,10 @@ function createWaitTool(
 					);
 				if (resumed.missingCell && guard)
 					throw new Error(
-						"Remote cell unavailable. Operations may have executed. Check completed results before retrying.",
+						"Remote cell unavailable. Operations may have executed. Check completed results before retrying." +
+							(/^\d+$/.test(params.cell_id)
+								? " An exec_command process ID is not a cell ID; its exit is reported automatically."
+								: ""),
 					);
 				const response = runtime.deliverOpaqueResponse(resumed, id, guard);
 				const recovered =

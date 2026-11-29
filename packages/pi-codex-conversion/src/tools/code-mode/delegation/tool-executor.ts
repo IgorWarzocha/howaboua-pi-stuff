@@ -43,6 +43,22 @@ export class DelegateToolExecutor {
 		this.traceRuntimeGeneration = traceRuntimeGeneration;
 	}
 
+	recordFailure(
+		cellId: string,
+		toolName: string,
+		traceId: string,
+		error: unknown,
+	): void {
+		if (!this.cells.context(cellId)) return;
+		const id = this.traceKey(cellId, traceId);
+		const trace = this.traces.retained(cellId).find((trace) => trace.id === id);
+		this.results.recordFailure(cellId, toolName, error, trace);
+	}
+
+	private traceKey(cellId: string, traceId: string): string {
+		return `${this.traceRuntimeGeneration}:${cellId}:${traceId}`;
+	}
+
 	async invoke(
 		cellId: string,
 		toolName: string,
@@ -67,7 +83,7 @@ export class DelegateToolExecutor {
 		const emitTrace = () => this.traces.emitUpdate(cellId, currentContext());
 		const trace = this.traces.start(
 			cellId,
-			`${this.traceRuntimeGeneration}:${cellId}:${traceId}`,
+			this.traceKey(cellId, traceId),
 			tool.name,
 			input,
 		);

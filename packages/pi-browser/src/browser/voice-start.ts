@@ -4,10 +4,12 @@ import { assertHttpUrl } from "../cdp/url.js";
 import type { BrowserOperation } from "./operation.js";
 import { BrowserRuntime } from "./runtime.js";
 
+const VOICE_PAGE_PROVIDERS = ["openai", "grok", "gemini"] as const;
+
 export interface BrowserVoiceStartOptions {
 	url: string;
 	host?: string;
-	provider?: "openai" | "grok";
+	provider?: (typeof VOICE_PAGE_PROVIDERS)[number];
 	signal?: AbortSignal;
 	timeoutMs?: number;
 }
@@ -70,7 +72,7 @@ export async function startBrowserVoice(
 	assertHttpUrl(options.url);
 	if (
 		options.provider !== undefined &&
-		!["openai", "grok"].includes(options.provider)
+		!VOICE_PAGE_PROVIDERS.includes(options.provider)
 	)
 		throw new Error("Unsupported voice page provider");
 	const timeout = AbortSignal.timeout(timeoutMs);

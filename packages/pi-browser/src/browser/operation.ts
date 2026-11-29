@@ -2,7 +2,6 @@ import type { WaitCondition } from "../cdp/actions/wait.js";
 import type { SnapshotResponseLength } from "../cdp/snapshot-contract.js";
 
 export const BROWSER_ACTIONS = [
-	"help",
 	"start",
 	"tabs",
 	"open",
@@ -25,10 +24,6 @@ export const BROWSER_ACTIONS = [
 	"discard_result",
 	"stop",
 ] as const;
-
-export const OPERATION_ORDER = BROWSER_ACTIONS.filter(
-	(action) => action !== "help",
-);
 
 export type BrowserAction = (typeof BROWSER_ACTIONS)[number];
 

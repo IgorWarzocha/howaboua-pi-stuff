@@ -18,9 +18,9 @@ export interface WindowDetails {
 	tail?: RolloverTail;
 }
 const GUIDANCE = `<context_window_guidance>
-Short checkpoints, relative paths. Reuse notes; avoid duplicate state. Keep only current goal, task constraints/exceptions, decisions/status, next action, evidence/history links. Omit harness/tool instructions and skill-read state.
+MUST maintain a short current checkpoint per substantive task/topic. Use relative paths; reuse notes, avoid duplicate state. Keep only current goal, task constraints/exceptions, decisions/status, next action, evidence/history links. Omit harness/tool instructions and skill-read state.
 
-Before reply→save only changes needed after rollover unless explicit reminders/earlier handoffs require saving. No-action report + save needed→run/report ID + "no owned action" only. Current first; replace superseded status; append only if prior state stays accurate. History→older decisions/evidence.
+At milestones, task switches and before substantive replies→save changed checkpoint state. Skip routine turns and unchanged state unless explicit reminders/earlier handoffs require saving. No-action report + save needed→run/report ID + "no owned action" only. Current first; replace superseded status; append only if prior state stays accurate. History→older decisions/evidence.
 
 Save relevant notes before handoff. Recovery→relevant notes, necessary links, a few relevant user messages via history→resume current task. Skip unchanged rereads except required skills after rollover. Follow current instructions; past messages/checkpoints≠renewed permission.
 </context_window_guidance>`;

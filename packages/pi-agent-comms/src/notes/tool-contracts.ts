@@ -20,21 +20,8 @@ import {
 	NOTES_NESTED_FIELD_ALIASES,
 } from "./query-input.js";
 
-const NOTES_ACTIONS = [
-	"help",
-	"list",
-	"read",
-	"search",
-	"append",
-	"write",
-] as const;
-const HISTORY_ACTIONS = [
-	"help",
-	"list_windows",
-	"list",
-	"read",
-	"search",
-] as const;
+const NOTES_ACTIONS = ["list", "read", "search", "append", "write"] as const;
+const HISTORY_ACTIONS = ["list_windows", "list", "read", "search"] as const;
 export const NOTES_USAGE = "tools.notes()";
 export const HISTORY_USAGE = "tools.history()";
 export const NOTES_DESCRIPTION = "Virtual filesystem task checkpoints";
@@ -213,11 +200,14 @@ export function queryArguments(
 	input: unknown,
 ): Record<string, unknown> {
 	if (!input || typeof input !== "object" || Array.isArray(input))
-		throw new Error("Supply an action object");
+		throw new Error("Supply an action object; {}→actions+args");
 	const normalized = normalizeQueryInput(namespace, input);
+	const publicAction = normalized["action"];
+	const actions = namespace === "notes" ? NOTES_ACTIONS : HISTORY_ACTIONS;
+	if (!actions.some((action) => action === publicAction))
+		throw new Error(`Supply a supported ${namespace} action; {}→actions+args`);
 	const params = internalQueryArguments(namespace, normalized);
 	const action = params["action"];
-	const publicAction = normalized["action"];
 	const key =
 		action === "search_contents" ? `search_${namespace}` : String(action);
 	const fields = FIELDS[key];
@@ -230,7 +220,7 @@ export function queryArguments(
 	for (const field of Object.keys(params))
 		if (field !== "action" && !fields.includes(field))
 			throw new Error(
-				`${namespace} ${String(publicAction)} does not accept ${field}; use {} for help`,
+				`${namespace} ${String(publicAction)} does not accept ${field}; {}→actions+args`,
 			);
 	if (
 		["read_file", "write_file", "append_to_file"].includes(String(action)) &&
@@ -261,16 +251,12 @@ export function queryHelp(
 	namespace: LookupQuery["namespace"],
 	input: unknown,
 ): AgentToolResult<unknown> | undefined {
-	const params = input === undefined ? {} : input;
-	if (!params || typeof params !== "object" || Array.isArray(params))
-		throw new Error("Supply an action object, or omit arguments for help");
-	const entries = Object.entries(params);
 	if (
-		!entries.length ||
-		(params as Record<string, unknown>)["action"] === "help"
+		input &&
+		typeof input === "object" &&
+		!Array.isArray(input) &&
+		!Object.keys(input).length
 	) {
-		if (entries.some(([key]) => key !== "action"))
-			throw new Error("Help accepts only action: help");
 		const actions = namespace === "notes" ? NOTES_ACTIONS : HISTORY_ACTIONS;
 		return (namespace === "notes" ? noteResult : result)({
 			...(namespace === "notes"
@@ -282,16 +268,14 @@ export function queryHelp(
 			actions: Object.fromEntries(
 				actions.map((action) => [
 					action,
-					action === "help"
-						? ""
-						: FIELDS[helpKey(namespace, action)]!.map((field) =>
-								["path", "text", "query", "item_id"].includes(field) ||
-								(action === "read" && field === "window_id")
-									? field
-									: `${field}?`,
-							)
-								.map((field) => publicField(namespace, field))
-								.join(" "),
+					FIELDS[helpKey(namespace, action)]!.map((field) =>
+						["path", "text", "query", "item_id"].includes(field) ||
+						(action === "read" && field === "window_id")
+							? field
+							: `${field}?`,
+					)
+						.map((field) => publicField(namespace, field))
+						.join(" "),
 				]),
 			),
 			...(namespace === "notes"
@@ -303,7 +287,8 @@ export function queryHelp(
 							"Ranges: 1-based, inclusive. Negative lines count from the end",
 					}
 				: {
-						usage: "query alone → search. Search past chat. Reuse exact IDs",
+						usage:
+							"One action/call; MUST use only its listed fields. query alone→search; reuse exact IDs",
 						search: "recent_first=true→newest first",
 					}),
 		});
@@ -339,7 +324,7 @@ function validateArguments(
 	params: Record<string, unknown>,
 	validators: Record<string, Validator>,
 ) {
-	if (!queryHelp(namespace, params)) queryArguments(namespace, params);
+	if (Object.keys(params).length) queryArguments(namespace, params);
 	for (const [field, value] of Object.entries(params)) {
 		const validator = validators[field];
 		if (!validator || !validator.check(value))

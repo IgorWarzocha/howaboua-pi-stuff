@@ -23,6 +23,7 @@ interface CodeModeResultDetails {
 	status?: "running" | "yielded" | "terminated" | "result" | undefined;
 	statusPrefix?: boolean | undefined;
 	nestedFailureSummary?: boolean | undefined;
+	untracedNestedFailureSummary?: string | undefined;
 	deliveryPending?: boolean | undefined;
 	notification?: boolean | undefined;
 	traces?: RuntimeToolTrace[] | undefined;
@@ -96,19 +97,11 @@ function renderCodeModeResult(
 		.filter((item) => item.type === "text" && typeof item.text === "string")
 		.map((item) => item.text ?? "");
 	const nestedFailure = details.nestedFailureSummary
-		? textBlocks[0]
+		? (details.untracedNestedFailureSummary ?? textBlocks[0])
 		: undefined;
 	const outputBlocks = details.nestedFailureSummary
 		? textBlocks.slice(1)
 		: textBlocks;
-	const scriptErrorRenderedByTrace = Boolean(
-		details.scriptError &&
-		details.traces?.some(
-			(trace) =>
-				trace.status === "error" && trace.error === details.scriptError,
-		),
-	);
-	const status = scriptErrorRenderedByTrace ? "" : statusText(details);
 	const tone = context?.isError
 		? "error"
 		: details.status === "yielded"
@@ -126,7 +119,14 @@ function renderCodeModeResult(
 		!context?.isError &&
 		!details.scriptError &&
 		!details.notification;
-	const renderOutput = (visibleTraceText: ReadonlySet<string>) => {
+	const renderOutput = (
+		visibleTraceText: ReadonlySet<string>,
+		visibleTraceErrors: ReadonlySet<string>,
+	) => {
+		const status =
+			details.scriptError && visibleTraceErrors.has(details.scriptError)
+				? ""
+				: statusText(details);
 		const text = outputBlocks
 			.filter((block) => !visibleTraceText.has(block))
 			.join("\n");

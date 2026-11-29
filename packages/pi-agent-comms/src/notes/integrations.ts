@@ -71,7 +71,7 @@ export async function registerNotesToolIntegrations(
 						.filter((tool) => tool.name === "notes" || tool.name === "history")
 						.map((tool) => ({
 							...adaptToolForCodeMode(tool, {
-								discovery: "help",
+								inputOptional: true,
 								usage: tool.name === "notes" ? NOTES_USAGE : HISTORY_USAGE,
 								opaqueResult: tool.name === "notes",
 								...(tool.name === "history"

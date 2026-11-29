@@ -6,5 +6,6 @@ Pi adaptation: local_process.rs owns a shared one-second, monotonic output-drain
 deadline after parent exit. Output activity cannot reset it. Both stream readers
 finish before Closed is emitted; ordinary EOF still closes immediately. The
 TypeScript bridge waits for Closed rather than inferring closure from silence.
-This is a local-only helper, not Codex's remote execution transport. Process
-retention, cancellation and TTY policies remain local and unchanged.
+Explicit termination requests kill the process group without aborting its
+waiter or readers. This is a local-only helper, not Codex's remote execution
+transport.

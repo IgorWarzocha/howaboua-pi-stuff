@@ -60,19 +60,19 @@ The same connection supervises native remote-parent lifetimes while active. A br
 
 ## Agent calls
 
-Call `agents` with `{}` before first use, alone, then send flat request objects with `action`. Code and Notebook Mode use `await tools.agents()`. Explicit `action: "help"` also returns help.
+Call `agents` with `{}` to see available actions, fields and profiles. In Code and Notebook Mode, use `await tools.agents({})`. To run an action, send one object with `action` and its fields.
 
-| Action    | Result                                                                                |
-| --------- | ------------------------------------------------------------------------------------- |
-| `help`    | Live profiles, request shapes, coordination rules and the advanced Herdr escape hatch |
-| `list`    | Profiles, machines and matching Pi agents                                             |
-| `find`    | Agents matching a query or status                                                     |
-| `spawn`   | Spawn a profiled Pi agent and send its initial task                                   |
-| `send`    | Deliver a `message` or delegate a supervised `task`                                   |
-| `sharing` | Attach or detach Notes and Board sharing for an existing idle agent                   |
-| `read`    | Read the latest assistant reply or bounded terminal output                            |
-| `reply`   | Deliver an opaque reply to a worker's extension                                       |
-| `watch`   | Turn automatic reports on or off with `enabled`                                      |
+| Action    | Result                                                              |
+| --------- | ------------------------------------------------------------------- |
+| `list`    | Profiles, machines and matching Pi agents                           |
+| `find`    | Agents matching a query or status                                   |
+| `focus`   | Switch to a running Pi session without assigning work               |
+| `spawn`   | Spawn a profiled Pi agent and send its initial task                 |
+| `send`    | Deliver a `message` or delegate a supervised `task`                  |
+| `sharing` | Attach or detach Notes and Board sharing for an existing idle agent |
+| `read`    | Read the latest assistant reply or bounded terminal output          |
+| `reply`   | Deliver an opaque reply to a worker's extension                     |
+| `watch`   | Turn automatic reports on or off with `enabled`                    |
 
 `spawn` and `send` with a `task` report completion and blockers automatically. By default they return on submission. To wait for the result, use `wait: true` with a `task`, or `blocking: true` with `spawn`. A spawn profile's `blocking` setting overrides the call.
 

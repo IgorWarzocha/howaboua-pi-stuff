@@ -203,7 +203,7 @@ function createNestedTools(
 				yieldTimeMs: LONG_RUNNING_TOOL_OUTER_YIELD_MS,
 				promptGuidelines: [
 					"Filter large output at the source",
-					"Use tty=true for input and persistent processes",
+					"Use tty=true when the process needs input",
 					"Returns { output: string, session_id?: number, exit_code?: number }",
 				],
 				...textOutput,
@@ -233,12 +233,12 @@ function createNestedTools(
 		),
 		toNestedTool(
 			createWriteStdinTool(runtime.sessions, options),
-			"tools.write_stdin({ session_id: number, chars?: string, yield_time_ms?: number, max_output_tokens?: number })",
+			"tools.write_stdin({ session_id: number, chars?: string, yield_time_ms?: number, max_output_tokens?: number, terminate?: boolean })",
 			{
 				pccHooks: true,
 				yieldTimeMs: LONG_RUNNING_TOOL_OUTER_YIELD_MS,
 				promptGuidelines: [
-					"Nonempty chars require tty=true on the original tools.exec_command call",
+					"To stop your process, pass only session_id and terminate: true",
 				],
 				...textOutput,
 			},

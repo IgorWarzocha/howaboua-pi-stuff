@@ -17,9 +17,8 @@ export async function activateBoard(pi: ExtensionAPI, runtime: BoardRuntime) {
 				adaptToolForCodeMode(
 					{ ...tool, parameters: BoardNestedParameters },
 					{
-						prepareInput: (input) =>
-							input === undefined || input === null ? {} : input,
-						discovery: "help",
+						usage: "tools.board()",
+						inputOptional: true,
 					},
 				),
 			],

@@ -245,7 +245,9 @@ export function buildTsToolDeclarations(
 	const fields = tools.map((tool, index) => {
 		const hasHelp = "invoke" in tool && tool.discovery === "help";
 		const optional =
-			hasHelp || ("invoke" in tool && tool.inputOptional === true);
+			"command" in tool
+				? tool.discovery === "empty"
+				: hasHelp || tool.inputOptional === true;
 		let input =
 			"command" in tool
 				? "string | Record<string, unknown> | unknown[]"

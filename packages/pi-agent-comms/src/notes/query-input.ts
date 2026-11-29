@@ -55,12 +55,12 @@ export function normalizeQueryInput(
 			input = JSON.parse(input);
 		} catch {
 			throw new Error(
-				"Supply an action object or valid JSON object; use {} for help",
+				"Supply an action object or valid JSON object; {}→actions+args",
 			);
 		}
 	}
 	if (!input || typeof input !== "object" || Array.isArray(input))
-		throw new Error("Supply an action object; use {} for help");
+		throw new Error("Supply an action object; {}→actions+args");
 	const params = { ...input } as Record<string, unknown>;
 	if (
 		namespace === "history" &&
@@ -68,6 +68,8 @@ export function normalizeQueryInput(
 		"query" in params
 	)
 		params["action"] = "search";
+	// Do not discard hints from a request without an action. Only empty input discovers actions.
+	if (params["action"] === undefined) return params;
 	const action =
 		ACTIONS[namespace][String(params["action"])] ?? params["action"];
 	if (action !== undefined) params["action"] = action;

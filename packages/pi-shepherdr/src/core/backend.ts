@@ -112,10 +112,7 @@ export class CoreConnection {
 		signal?: AbortSignal,
 	): Promise<unknown> {
 		if (this.core instanceof RemoteCoreEndpoint)
-			return this.core.call(
-				{ op: "saved_session", path, history },
-				{ ...(signal ? { signal } : {}) },
-			);
+			return this.core.readSavedSession(path, history, signal);
 		return this.admission.run(
 			"bulk",
 			() => readSavedNotesSession(path, signal, history),

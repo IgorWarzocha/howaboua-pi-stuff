@@ -65,7 +65,7 @@ export interface BridgeSessionRuntime {
 		signal?: AbortSignal,
 	): Promise<void>;
 	write(session: BridgeExecSession, chars: string): Promise<void>;
-	terminate(session: BridgeExecSession): Promise<void>;
+	terminate(session: BridgeExecSession): Promise<boolean>;
 	shutdown(): Promise<void>;
 }
 
@@ -81,12 +81,9 @@ export function createBridgeSessionRuntime(
 		signal?: string | null,
 	): void {
 		if (session.exitCode !== undefined && session.exitCode !== null) return;
-		if (session.terminating) {
-			session.exitCode =
-				code && code !== 0 ? code : signal ? 128 + signalNumber(signal) : 143;
-			return;
-		}
-		session.exitCode = code ?? (signal ? 128 + signalNumber(signal) : 1);
+		session.exitCode =
+			code ??
+			(signal ? 128 + signalNumber(signal) : session.terminating ? 143 : 1);
 	}
 
 	async function poll(
@@ -261,7 +258,11 @@ export function createBridgeSessionRuntime(
 			});
 		},
 		terminate: async (session) => {
-			await bridge.request({ op: "terminate", process_id: session.processId });
+			const { running } = await bridge.request<{ running: boolean }>({
+				op: "terminate",
+				process_id: session.processId,
+			});
+			return running;
 		},
 		shutdown: () => bridge.shutdown(),
 	};

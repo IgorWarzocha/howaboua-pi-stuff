@@ -1,6 +1,10 @@
 import { stat } from "node:fs/promises";
 import { homedir, hostname } from "node:os";
 import { resolve } from "node:path";
+import {
+	SAVED_HISTORY_LIMITS,
+	savedHistoryTransfers,
+} from "./saved-history-transfer.mjs";
 
 const NOTES_UNAVAILABLE =
 	"Saved Notes unavailable. Install Agent Comms alongside Shepherdr on the controller, then reload Pi.";
@@ -34,6 +38,7 @@ export async function serve(input, send, fail) {
 	);
 	const subscriptions = new Map();
 	const relay = helperContext(context, send);
+	const transfers = savedHistoryTransfers();
 	let savedSession;
 	let savedSessionIndex;
 	let closed = false;
@@ -41,6 +46,7 @@ export async function serve(input, send, fail) {
 	const close = async () => {
 		if (closed) return;
 		closed = true;
+		transfers.close();
 		await lifetime?.close();
 		for (const subscription of subscriptions.values()) subscription();
 		subscriptions.clear();
@@ -130,6 +136,17 @@ export async function serve(input, send, fail) {
 					const reader = await (savedSession ??= import(
 						input.modules.savedSession
 					));
+					if (
+						message.history &&
+						typeof reader.readBoundedSavedHistory === "function"
+					)
+						return transfers.start(message.id, signal, (readingSignal) =>
+							reader.readBoundedSavedHistory(
+								message.path,
+								readingSignal,
+								SAVED_HISTORY_LIMITS,
+							),
+						);
 					const result = await reader.readSavedNotesSession(
 						message.path,
 						signal,
@@ -141,6 +158,11 @@ export async function serve(input, send, fail) {
 						);
 					return result;
 				});
+			case "saved_history_next":
+				return transfers.next(message.transfer, message.part);
+			case "saved_history_release":
+				transfers.release(message.transfer);
+				return true;
 			case "find_saved_sessions":
 				return relay.request(message.id, async (signal) => {
 					if (!input.modules.savedSessionIndex)

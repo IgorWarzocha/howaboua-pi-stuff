@@ -25,15 +25,15 @@ function describeProfiles(profiles: Map<string, AgentProfile>) {
 	);
 }
 
-export async function agentsHelp(
+export async function describeAgentsActions(
 	boardAvailable = false,
 ): Promise<Record<string, unknown>> {
 	const profiles = await loadAgentProfiles();
 	return {
+		request: "action:<name>; {}→actions+args",
 		commands:
 			"commands:true lists slash commands+descriptions; target with optional machine→another session",
 		actions: {
-			help: "",
 			list: "machine?",
 			find: "query? status? machine?",
 			focus:
@@ -41,7 +41,7 @@ export async function agentsHelp(
 			spawn:
 				"agent_type label message name? machine? placement? workspace? cwd? base? blocking?" +
 				(boardAvailable ? " board_thread_id?" : ""),
-			send: "target message|task wait?: true (task only) machine?",
+			send: "target message|task wait?: boolean (task only) machine?",
 			watch: "target enabled: true|false machine?",
 			sharing: boardAvailable
 				? "target operation: attach|detach scope: context|board|both machine?"

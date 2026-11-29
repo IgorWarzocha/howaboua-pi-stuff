@@ -1,5 +1,5 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { num, obj, opt, str } from "@earendil-works/pi-schema";
+import { bool, num, obj, opt, str } from "@earendil-works/pi-schema";
 import { Container, Text } from "@earendil-works/pi-tui";
 import {
 	renderExecOutcome,
@@ -23,6 +23,9 @@ const WRITE_STDIN_PARAMETERS = obj(
 		),
 		yield_time_ms: opt(num({ description: "Wait ms" })),
 		max_output_tokens: opt(num({ description: "Truncate" })),
+		terminate: opt(
+			bool({ description: "Stop a process you started; omit other options" }),
+		),
 	},
 	{ open: true },
 );
@@ -32,6 +35,7 @@ interface WriteStdinParams {
 	chars?: string | undefined;
 	yield_time_ms?: number | undefined;
 	max_output_tokens?: number | undefined;
+	terminate?: boolean | undefined;
 }
 
 interface FormattedExecTranscript {
@@ -94,6 +98,16 @@ function parseWriteStdinParams(params: unknown): WriteStdinParams {
 	) {
 		throw new Error("write_stdin requires numeric 'session_id'");
 	}
+	const terminate = "terminate" in params && params.terminate === true;
+	if (
+		terminate &&
+		Object.keys(params).some(
+			(key) => key !== "session_id" && key !== "terminate",
+		)
+	)
+		throw new Error(
+			"Pass only session_id and terminate: true to stop a process",
+		);
 	const chars =
 		"chars" in params && typeof params.chars === "string"
 			? params.chars
@@ -112,6 +126,7 @@ function parseWriteStdinParams(params: unknown): WriteStdinParams {
 		chars,
 		yield_time_ms,
 		max_output_tokens,
+		terminate,
 	};
 }
 
@@ -137,15 +152,30 @@ export function createWriteStdinTool(
 	const tool: Parameters<ExtensionAPI["registerTool"]>[0] = {
 		name: "write_stdin",
 		label: "write_stdin",
-		description: "Send input or read output from an exec session",
+		description: "Send input, read output or stop a shell process",
 		...(options.promptSnippet === false
 			? {}
-			: { promptSnippet: "Write to exec session" }),
+			: { promptSnippet: "Control a shell process" }),
 		parameters: WRITE_STDIN_PARAMETERS,
-		async execute(_toolCallId, params, signal, onUpdate) {
-			const typed = parseWriteStdinParams(params);
+		async execute(_toolCallId, params, signal, onUpdate, ctx) {
 			let result: UnifiedExecResult;
 			try {
+				const typed = parseWriteStdinParams(params);
+				if (typed.terminate) {
+					if (signal?.aborted) throw new Error("Aborted before termination");
+					const status = await sessions.terminateOwnedSession(
+						typed.session_id,
+						ctx.sessionManager.getSessionId(),
+					);
+					const text =
+						status === "requested"
+							? `Termination requested for process session ${typed.session_id}. Exit is reported automatically.`
+							: `Process session ${typed.session_id} already exited.`;
+					return {
+						content: [{ type: "text", text }],
+						details: { termination: status },
+					};
+				}
 				const toToolResult = (partial: UnifiedExecResult) => ({
 					content: [
 						{ type: "text" as const, text: formatUnifiedExecResult(partial) },
@@ -170,6 +200,12 @@ export function createWriteStdinTool(
 			const inputArgs = args as Partial<WriteStdinParams>;
 			const sessionId =
 				typeof inputArgs.session_id === "number" ? inputArgs.session_id : "?";
+			if (inputArgs.terminate === true)
+				return new Text(
+					theme.bold(`Stop background shell #${sessionId}`),
+					0,
+					0,
+				);
 			const input =
 				typeof inputArgs.chars === "string" ? inputArgs.chars : undefined;
 			const command =
@@ -183,6 +219,14 @@ export function createWriteStdinTool(
 			);
 		},
 		renderResult(result, { expanded, isPartial }, theme) {
+			if (
+				result.details &&
+				typeof result.details === "object" &&
+				"termination" in result.details
+			) {
+				const content = result.content.find((item) => item.type === "text");
+				return new Text(theme.fg("muted", content?.text ?? ""), 4, 0);
+			}
 			const state = getResultState(result);
 			if (!expanded) {
 				if (!isPartial) {

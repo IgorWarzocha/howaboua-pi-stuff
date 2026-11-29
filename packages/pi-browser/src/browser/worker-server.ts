@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { StringDecoder } from "node:string_decoder";
 import type { BrowserOperation } from "./operation.js";
-import { isRecordValue, parseActionRequest } from "./parse-operation.js";
+import { isRecordValue, parseBrowserOperation } from "./parse-operation.js";
 import { BrowserRoutes } from "./routes.js";
 import { BrowserRuntime } from "./runtime.js";
 
@@ -84,11 +84,7 @@ function parseWorkerRequest(input: string): WorkerRequest {
 		if (!isRecordValue(operation)) {
 			throw new Error(`worker operations[${index}] must be an object`);
 		}
-		const parsed = parseActionRequest(operation);
-		if (parsed.action === "help") {
-			throw new Error("help is not a worker operation");
-		}
-		return parsed;
+		return parseBrowserOperation(operation);
 	});
 	return { operations, ownerId: value["owner_id"] };
 }

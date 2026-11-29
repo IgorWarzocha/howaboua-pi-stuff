@@ -172,7 +172,9 @@ impl LocalProcess {
             match process_map.get(&params.process_id) {
                 Some(ProcessEntry::Running(process)) => {
                     if process.exit_code.is_some() { return Ok(TerminateResponse { running: false }); }
-                    process.session.terminate();
+                    // Leave the waiter and readers alive to publish the real exit
+                    // and drain output already written by the process.
+                    process.session.request_terminate();
                     true
                 }
                 Some(ProcessEntry::Starting) | None => false,

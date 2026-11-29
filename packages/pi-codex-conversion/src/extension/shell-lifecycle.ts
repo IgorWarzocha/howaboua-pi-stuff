@@ -13,7 +13,10 @@ import {
 } from "../context-briefings.ts";
 import { admitCustomTurn } from "../custom-turn-admission.ts";
 import { withCodexDeveloperMessageDetails } from "../developer-messages.ts";
-import { SHELL_COMPLETION_GUIDANCE } from "../tools/exec/format.ts";
+import {
+	formatShellControlGuidance,
+	SHELL_COMPLETION_GUIDANCE,
+} from "../tools/exec/format.ts";
 import type {
 	ExecSessionCompletion,
 	ExecSessionManager,
@@ -262,7 +265,7 @@ export function registerCodexShellLifecycle(
 				id,
 				owner: "shells",
 				key: owner.sessionId,
-				content: `Background shells in this session:\n${lines.join("\n")}\n${SHELL_COMPLETION_GUIDANCE} Use write_stdin for input or output needed now.`,
+				content: `Background shells in this session:\n${lines.join("\n")}\n${SHELL_COMPLETION_GUIDANCE} ${formatShellControlGuidance()}`,
 			});
 			owner.briefingId = id;
 			return true;

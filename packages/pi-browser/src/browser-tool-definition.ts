@@ -9,17 +9,15 @@ import { isRecordValue } from "./browser/parse-operation.js";
 import { parseBrowserRequest } from "./browser/request.js";
 import type { BrowserRuntime } from "./browser/runtime.js";
 
-export function prepareBrowserInput(input: unknown): { command: string } {
-	if (input === undefined) return { command: "help" };
+export function prepareBrowserInput(input: unknown): { command?: string } {
+	if (input === undefined) return {};
 	if (typeof input === "string") return { command: input };
 	if (!isRecordValue(input)) {
 		throw new Error("browser input must be a command envelope or JSON request");
 	}
 	if (Object.hasOwn(input, "command")) {
 		if (typeof input["command"] !== "string") {
-			throw new Error(
-				'browser command must be "help" or a JSON request string',
-			);
+			throw new Error("browser command must be a JSON request string");
 		}
 		return { ...input, command: input["command"] };
 	}
@@ -44,7 +42,7 @@ export function createBrowserTool(
 ) {
 	const parameters = obj(
 		{
-			command: opt(str({ description: "help or JSON request" })),
+			command: opt(str({ description: "JSON request; omit for usage" })),
 		},
 		{ open: false },
 	);

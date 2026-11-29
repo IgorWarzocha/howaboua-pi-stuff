@@ -7,6 +7,7 @@ import {
 } from "./client.js";
 import type { CoreMachine } from "./machines.js";
 import { type CoreNotification, type CoreObject, object } from "./protocol.js";
+import { receiveSavedSession } from "./remote-saved-session.js";
 import { CoreRemoteTransport } from "./remote-transport.js";
 
 /** A verified remote Core, addressed by ID; native terminal addresses stay local. */
@@ -46,12 +47,9 @@ export class RemoteCoreEndpoint {
 	}
 	call(input: CoreObject, options: CoreRequestOptions = {}): Promise<unknown> {
 		if (
-			[
-				"saved_session",
-				"find_saved_sessions",
-				"view",
-				"session_header",
-			].includes(String(input["op"]))
+			["find_saved_sessions", "view", "session_header"].includes(
+				String(input["op"]),
+			)
 		)
 			return this.admission.run(
 				"bulk",
@@ -59,6 +57,21 @@ export class RemoteCoreEndpoint {
 				options.signal,
 			);
 		return this.bridge.call(input, options);
+	}
+	readSavedSession(path: string, history: boolean, signal?: AbortSignal) {
+		return this.admission.run(
+			"bulk",
+			() => {
+				const bridge = this.bridge;
+				return receiveSavedSession(
+					(message, options) => bridge.call(message, options),
+					path,
+					history,
+					signal,
+				);
+			},
+			signal,
+		);
 	}
 	localSnapshot(): Promise<unknown> {
 		return this.call({ op: "core", method: "terminal.list", params: {} });

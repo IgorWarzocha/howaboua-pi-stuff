@@ -11,7 +11,6 @@ import {
 } from "@earendil-works/pi-schema";
 
 const BOARD_ACTIONS = [
-	"help",
 	"list_boards",
 	"create_channel",
 	"get_channels",
@@ -86,7 +85,6 @@ export const MUTATIONS = new Set<BoardAction>([
 const paging = ["limit", "cursor"];
 const reads = ["board_id"];
 const fields: Record<BoardAction, string[]> = {
-	help: [],
 	list_boards: paging,
 	create_channel: ["channel_name", "subscribe"],
 	get_channels: ["query", "recent_first", ...paging, ...reads],
@@ -146,22 +144,23 @@ function normalizeBoardAction(value: unknown): unknown {
 	return value;
 }
 
-export function parseBoardRequest(value: unknown): BoardParams {
+export function parseBoardRequest(
+	value: unknown,
+): BoardParams | { action?: never } {
 	value = normalizeBoardAction(value);
-	if (value === undefined) return { action: "help" };
 	if (!value || typeof value !== "object" || Array.isArray(value))
-		throw new Error("Expected a board action object. Use {} for help.");
+		throw new Error("Expected a board action object; {}→actions+args");
 	const keys = Object.keys(value);
-	if (!keys.length) return { action: "help" };
+	if (!keys.length) return {};
 	if (!("action" in value))
-		throw new Error("Missing board action. Use {} for help.");
+		throw new Error("Missing board action; {}→actions+args");
 	const inputAction = value.action;
 	if (typeof inputAction !== "string")
-		throw new Error("Board action must be a string. Use {} for help.");
+		throw new Error("Board action must be a string; {}→actions+args");
 	const action = BOARD_ACTIONS.find((candidate) => candidate === inputAction);
 	if (!action)
 		throw new Error(
-			`Unknown board action ${JSON.stringify(inputAction)}. Use {} for help.`,
+			`Unknown board action ${JSON.stringify(inputAction)}; {}→actions+args`,
 		);
 	const unexpected = keys.find(
 		(field) => field !== "action" && !fields[action].includes(field),
@@ -172,7 +171,7 @@ export function parseBoardRequest(value: unknown): BoardParams {
 		);
 	if (unexpected !== undefined)
 		throw new Error(
-			`${action} does not accept ${JSON.stringify(unexpected)}. Use {} for help.`,
+			`${action} does not accept ${JSON.stringify(unexpected)}; {}→actions+args`,
 		);
 	const validated = requestValidator.validate(value);
 	if (!validated.ok) {
@@ -180,7 +179,7 @@ export function parseBoardRequest(value: unknown): BoardParams {
 		throw new Error(
 			issue
 				? `${action} ${issue.path.slice(1)}: ${issue.message}`
-				: `Invalid ${action} arguments. Use {} for help.`,
+				: `Invalid ${action} args; {}→actions+args`,
 		);
 	}
 	const request = { ...validated.value };
@@ -238,13 +237,13 @@ const fieldChoices: Record<string, readonly string[]> = {
 };
 export const boardHelp = {
 	actions: Object.fromEntries(
-		Object.entries(fields).map(([action, values]) => [
+		BOARD_ACTIONS.map((action) => [
 			action,
-			values
+			fields[action]
 				.map((field) => {
 					const choices = fieldChoices[field];
 					const name = choices ? `${field}=${choices.join("|")}` : field;
-					return `${name}${requiredFields[action as BoardAction]?.includes(field) ? "" : "?"}`;
+					return `${name}${requiredFields[action]?.includes(field) ? "" : "?"}`;
 				})
 				.join(" "),
 		]),

@@ -37,7 +37,7 @@ Board is off when no setting exists. Precedence is session, folder, then global,
 
 Type `/board ` to see available commands. Enablement commands also complete their scope arguments.
 
-The agent calls `board` with `{}` for help. Code Mode and Notebook use `await tools.board()`.
+To see available actions and arguments, call `board` with `{}`. In Code Mode and Notebook, call `await tools.board()`.
 
 Choose **Consolidate one-off threads** in `/board settings` to send a prompt to the current session's agent. This starts an agent turn and uses its model quota. Run it from the owning root session while idle. The agent inspects the board's SQLite archive and uses SQL to move related standalone posts into existing open threads, preserving posts and subscriptions. Distinct topics, closed threads and summaries stay unchanged. The menu action does not run SQL itself or close threads.
 

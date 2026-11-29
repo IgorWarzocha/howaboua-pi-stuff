@@ -34,6 +34,7 @@ Optional fields:
 - `output`: reliable result contract; documentation only.
 - `args`: fixed string arguments before model input.
 - `input`: `"arg"` (default) or `"stdin"`.
+- `discovery`: set to `"empty"` if the command returns usage for `{}`. A call without arguments then sends the same JSON as `tools.name({})`.
 - `defer_loading`: defaults to `true`.
 - `yield_time_ms`: non-negative integer controlling how long `exec` initially waits when the source directly invokes this tool. It overrides the `// @exec` value and is not exposed as a model-facing argument. If one cell directly invokes several configured tools, the largest value wins.
 

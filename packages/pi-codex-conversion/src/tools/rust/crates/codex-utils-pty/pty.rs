@@ -225,7 +225,7 @@ async fn spawn_process_portable(
     let wait_exit_code = Arc::clone(&exit_code);
     let wait_handle: JoinHandle<()> = tokio::task::spawn_blocking(move || {
         let code = match child.wait() {
-            Ok(status) => status.exit_code() as i32,
+            Ok(status) => portable_pty_exit_code(status),
             Err(_) => -1,
         };
         wait_exit_status.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -267,6 +267,21 @@ async fn spawn_process_portable(
         stderr_rx,
         exit_rx,
     })
+}
+
+fn portable_pty_exit_code(status: portable_pty::ExitStatus) -> i32 {
+    #[cfg(unix)]
+    if let Some(signal) = status.signal() {
+        // portable-pty exposes signal descriptions, not numbers. Compare its own
+        // SIGKILL representation so a killed PTY reports the same status as a pipe.
+        use std::os::unix::process::ExitStatusExt;
+        let killed =
+            portable_pty::ExitStatus::from(std::process::ExitStatus::from_raw(libc::SIGKILL));
+        if killed.signal() == Some(signal) {
+            return 128 + libc::SIGKILL;
+        }
+    }
+    status.exit_code() as i32
 }
 
 #[cfg(unix)]

@@ -74,7 +74,8 @@ export class BoardOwner {
 		if (request.operation !== "board-call")
 			throw new Error("Invalid board owner operation");
 		const params = parseBoardRequest(request.params);
-		if (params.action === "help") return { ...boardHelp, enabled: own.enabled };
+		if (params.action === undefined)
+			return { ...boardHelp, enabled: own.enabled };
 		if (!own.enabled)
 			throw new Error("Board is off; the user can enable it with /board on");
 		const prepared: BoardParams =
