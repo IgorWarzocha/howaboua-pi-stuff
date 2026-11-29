@@ -16,17 +16,17 @@ Recipients must report OSC 7501 status and reach the literal `idle` state. Core 
 
 ## Install
 
-On every machine hosting proactive agents, from this repository:
+On every machine hosting proactive agents, from the repository root:
 
 ```sh
 cd apps/herdr-proactive
 node scripts/install.mjs
-herdr-proactive serve
+~/.local/bin/herdr-proactive serve
 ```
 
 Keep the checkout and the installed Node executable at their current paths. The helper is source-linked. Make `~/.local/bin` available on Core's PATH. Run `serve` under your normal process supervisor if it should survive logout. Installation does not start it or modify login services.
 
-On the viewing desktop, with the same source available:
+On the viewing desktop, from the repository root with the same source available:
 
 ```sh
 node apps/herdr-proactive/src/cli.mjs install-mod

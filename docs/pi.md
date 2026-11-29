@@ -48,7 +48,7 @@ Install `pi-codex-guardian` separately for tool-call approval reviews. It requir
 | [`pi-gippity-control`](../packages/pi-gippity-control) | Realtime voice and LAN remote control for any Pi model |
 | [`pi-github-watch`](../packages/pi-github-watch) | Opt-in notifications when GitHub issue or pull request comments arrive |
 | [`pi-grok-realtime`](../packages/pi-grok-realtime) | Grok voice with Pi doing the work, local and browser dictation, and custom voice tools |
-| [`pi-gpt-switcher`](../packages/pi-gpt-switcher) | `/sol`, `/luna` and `/astra` shortcuts for Codex models with configurable reasoning defaults |
+| [`pi-gpt-switcher`](../packages/pi-gpt-switcher) | `/sol`, `/terra`, `/luna` and `/astra` shortcuts for Codex models with configurable reasoning defaults |
 | [`pi-codex-imagegen`](../packages/pi-codex-imagegen) | Codex image generation and editing in normal Pi, Code Mode, and Notebook Mode |
 | [`pi-observatory`](../packages/pi-observatory) | Local session usage and outcome dashboard, custom collectors and on-demand agent investigations |
 | [`pi-pet`](../packages/pi-pet) | Animated companion miniapps for GipPity Remote |
