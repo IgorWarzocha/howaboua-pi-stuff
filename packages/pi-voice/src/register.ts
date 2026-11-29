@@ -1089,8 +1089,7 @@ async function handleServerSubcommand(
 			else explicitUrl = third;
 		}
 
-		const { isVoiceRequestId, writeLanReceipt } =
-			await import("./lan/receipt.ts");
+		const { isVoiceRequestId } = await import("./lan/receipt.ts");
 		if (!isVoiceRequestId(requestId)) {
 			ctx.ui.notify(
 				"Usage: /voice server connect <browser-route> <UUID-v4> [url] [openai|grok|gemini]",
@@ -1099,30 +1098,7 @@ async function handleServerSubcommand(
 			return;
 		}
 
-		if (lanProxy.isAudioBusy() || lazyRuntime.isAnyVoiceActive()) {
-			const status = await lanProxy.getStatus();
-			const failure =
-				"Voice or a browser is already active. Inspect the existing call before connecting another browser";
-			await writeLanReceipt(getAgentDir(), {
-				version: 1,
-				requestId,
-				action: "connect",
-				sessionId: ctx.sessionManager.getSessionId(),
-				terminalId: process.env["HC_TERMINAL_ID"] ?? null,
-				provider: targetProvider,
-				status: "error",
-				running: status.running,
-				urls: status.urls,
-				browserAttached: status.browserAttached,
-				browserRoute,
-				browserStatus: "error",
-				browserError: failure,
-				error: failure,
-			});
-			return;
-		}
-
-		lanProxy.setTargetProvider(targetProvider);
+		// Connect owns UUID replay, the busy check, and provider selection in that order.
 		await lanProxy.runServerAction(ctx, "connect", {
 			browserRoute,
 			requestId,
