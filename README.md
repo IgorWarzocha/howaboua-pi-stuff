@@ -6,6 +6,19 @@ Tools and skills for working with coding agents, from Pi extensions to Herdr app
 
 Extensions and skills for longer, more useful Pi sessions. Install a general-purpose bundle or choose individual packages for voice, browser control, agent coordination, sandboxes and more.
 
+| Extension | What it adds |
+|---|---|
+| [Pi Codex Conversion](./packages/pi-codex-conversion) | Codex-shaped tools, prompt handling and voice for GPT/Codex models |
+| [Better Skills Tool](./packages/pi-better-skills-tool) | Progressive discovery of skills and their references |
+| [Unicode Charts](./packages/pi-unicode-charts) | Terminal-native charts in Pi conversations |
+| [Cache Hit Predictor](./packages/pi-cache-hit-predictor) | Estimated prompt-cache reuse when switching models or reasoning levels |
+| [Pi Browser](./packages/pi-browser) | Control a logged-in browser locally or over SSH |
+| [Shepherdr](./packages/pi-shepherdr) | Coordinate Pi agents across a Herdr fleet |
+| [Agent Comms](./packages/pi-agent-comms) | Session notes, context rollover and shared agent boards |
+| [Pi Ask](./packages/pi-ask) | Interactive questions, decisions and human handoffs |
+| [Grok Realtime](./packages/pi-grok-realtime) | Talk to Grok while Pi does the work |
+| [Pi Sandbox](./packages/pi-sandbox) | Persistent local VMs and app previews |
+
 [Browse the Pi packages and installation options](./docs/pi.md). Pi packages run with your local permissions, so read the source before installing them.
 
 ## Herdr
