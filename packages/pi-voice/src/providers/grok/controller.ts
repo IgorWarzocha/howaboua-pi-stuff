@@ -26,7 +26,6 @@ export class GrokRealtimeController {
 	private generation = 0;
 	private readonly handoff: GrokControllerHandoff;
 	onChange: (() => void) | undefined;
-	onTransferredEvent: ((event: string, data: unknown) => void) | undefined;
 	onHandoffState:
 		| ((state: ReturnType<GrokRealtimeController["state"]>) => void)
 		| undefined;
@@ -46,7 +45,6 @@ export class GrokRealtimeController {
 			setStatus: (status) => this.setStatus(status),
 			enqueue: (action) => this.enqueue(action),
 			lifecycle: (ctx, state) => this.lifecycle(ctx, state),
-			transferredEvent: (event, data) => this.onTransferredEvent?.(event, data),
 			changed: () => this.onChange?.(),
 		});
 	}
@@ -89,6 +87,9 @@ export class GrokRealtimeController {
 	}
 	get transferred(): boolean {
 		return Boolean(this.handoff.controls);
+	}
+	get transferredControls() {
+		return this.handoff.controls;
 	}
 	startTransferredCall(): Promise<void> {
 		const controls = this.handoff.controls;

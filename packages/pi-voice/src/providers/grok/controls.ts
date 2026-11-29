@@ -2,6 +2,7 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
+import { appendDictationToEditor } from "../../shared/dictation-draft.ts";
 import { NativeAudio } from "./audio/native.ts";
 import type { RealtimeAudio } from "./audio.ts";
 import type { GrokRealtimeConfig } from "./config.ts";
@@ -12,7 +13,8 @@ import { GrokDictationController } from "./dictation.ts";
 export class GrokControls {
 	readonly voice: GrokRealtimeController;
 	readonly dictation: GrokDictationController;
-	onChange: (() => void) | undefined;
+	private readonly voiceListeners = new Set<() => void>();
+	private readonly dictationListeners = new Set<() => void>();
 	private operation = Promise.resolve();
 	private generation = 0;
 	private pendingStarts = 0;
@@ -25,7 +27,9 @@ export class GrokControls {
 		this.getConfig = getConfig;
 		this.voice = new GrokRealtimeController(pi);
 		this.dictation = new GrokDictationController(pi);
-		this.voice.onChange = () => this.onChange?.();
+		this.voice.onChange = () => {
+			for (const listener of this.voiceListeners) listener();
+		};
 		this.dictation.onChange = () => {
 			const state = this.dictation.state();
 			const ctx = this.localDraft;
@@ -43,7 +47,19 @@ export class GrokControls {
 					this.deliverDraft(state.text);
 				} else if (state.status === "done") this.deliverDraft(state.text);
 			}
-			this.onChange?.();
+			for (const listener of this.dictationListeners) listener();
+		};
+	}
+	onVoiceChange(listener: () => void): () => void {
+		this.voiceListeners.add(listener);
+		return () => {
+			this.voiceListeners.delete(listener);
+		};
+	}
+	onDictationChange(listener: () => void): () => void {
+		this.dictationListeners.add(listener);
+		return () => {
+			this.dictationListeners.delete(listener);
 		};
 	}
 	cancelStartup(): void {
@@ -137,12 +153,7 @@ export class GrokControls {
 	private deliverDraft(text: string): void {
 		const ctx = this.localDraft;
 		if (!ctx) return;
-		if (text.trim()) {
-			const existing = ctx.ui.getEditorText();
-			ctx.ui.setEditorText(
-				`${existing}${existing && !/\s$/.test(existing) ? " " : ""}${text}`,
-			);
-		}
+		appendDictationToEditor(ctx, text);
 		this.clearDraft();
 	}
 	private clearDraft(): void {

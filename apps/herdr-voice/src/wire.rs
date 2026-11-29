@@ -1,4 +1,4 @@
-use crate::connection::{Connection, HttpStream, Provider, Socket};
+use crate::connection::{Connection, HttpStream, Socket};
 use anyhow::{Context, Result, bail};
 use futures_util::SinkExt;
 use serde_json::{Value, json};
@@ -10,29 +10,17 @@ pub struct Transport {
 }
 
 pub struct Events {
-    stream: Option<HttpStream>,
+    stream: HttpStream,
     buffered: Vec<u8>,
 }
 
 impl Transport {
-    pub async fn open(
-        connection: &Connection,
-        provider: Provider,
-        client: &str,
-        token: Option<&str>,
-    ) -> Result<Self> {
+    pub async fn open(connection: &Connection, client: &str, token: Option<&str>) -> Result<Self> {
         // Registration must precede audio: the server checks the client identity.
-        let events = if provider.is_openai() {
-            Some(
-                connection
-                    .request(&format!("/api/events?client={client}"), None)
-                    .await?,
-            )
-        } else {
-            None
-        };
         let mut events = Events {
-            stream: events,
+            stream: connection
+                .request(&format!("/api/events?client={client}"), None)
+                .await?,
             buffered: Vec::new(),
         };
         if let Some(token) = token {
@@ -43,21 +31,17 @@ impl Transport {
                 }
             }
         }
-        let path = match provider {
-            Provider::Grok => "/audio".into(),
-            Provider::Openai => format!("/api/audio?client={client}"),
-        };
         let mut transport = Self {
-            socket: connection.websocket(&path).await?,
+            socket: connection
+                .websocket(&format!("/api/audio?client={client}"))
+                .await?,
             events,
         };
-        if provider.is_openai() {
-            let mut start = json!({"type":"start","mode":"conversation","playbackDrain":true});
-            if let Some(token) = token {
-                start["takeoverToken"] = token.into();
-            }
-            transport.send(start).await?;
+        let mut start = json!({"type":"start","mode":"conversation","playbackDrain":true});
+        if let Some(token) = token {
+            start["takeoverToken"] = token.into();
         }
+        transport.send(start).await?;
         Ok(transport)
     }
 
@@ -68,15 +52,10 @@ impl Transport {
         Ok(())
     }
 
-    pub async fn replacement(
-        connection: &Connection,
-        provider: Provider,
-        client: &str,
-        token: &str,
-    ) -> Result<Self> {
+    pub async fn replacement(connection: &Connection, client: &str, token: &str) -> Result<Self> {
         let replace = async {
             loop {
-                match Self::open(connection, provider, client, Some(token)).await {
+                match Self::open(connection, client, Some(token)).await {
                     Ok(transport) => return Ok(transport),
                     Err(_) => tokio::time::sleep(std::time::Duration::from_millis(200)).await,
                 }
@@ -96,9 +75,6 @@ impl Transport {
 
 impl Events {
     pub async fn next(&mut self) -> Result<Value> {
-        let Some(events) = self.stream.as_mut() else {
-            return std::future::pending().await;
-        };
         loop {
             if let Some(end) = self.buffered.iter().position(|b| *b == b'\n') {
                 let line: Vec<_> = self.buffered.drain(..=end).collect();
@@ -108,7 +84,8 @@ impl Events {
                 }
                 continue;
             }
-            let bytes = events
+            let bytes = self
+                .stream
                 .next()
                 .await?
                 .context("Voice server updates ended; reconnect from the panel")?;

@@ -1,7 +1,11 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CONFIG_DIR_NAME, getAgentDir } from "@earendil-works/pi-coding-agent";
+import {
+	readMarkdownPrompt,
+	seedPromptTemplate,
+} from "../../shared/prompt-markdown.ts";
 
 export const REALTIME_SYSTEM_PROMPT_BASENAME = "REALTIME-SYSTEM-PROMPT.md";
 const REALTIME_SYSTEM_PROMPT_CHANGELOG_BASENAME =
@@ -43,24 +47,13 @@ export function prepareCodexVoiceSystemPrompt(
 	promptPath: string = getCodexVoiceSystemPromptPath(),
 	templatePath: string = getPackagedCodexVoiceSystemPromptPath(),
 ): CodexVoiceSystemPromptStatus {
-	let created = false;
 	const template = readFileSync(templatePath, "utf8");
 	const currentSchemaVersion = readCodexVoicePromptSchemaVersion(template);
 	if (currentSchemaVersion === undefined)
 		throw new Error(
 			`Packaged Codex voice prompt at ${templatePath} must contain exactly one valid schema marker`,
 		);
-	mkdirSync(dirname(promptPath), { recursive: true });
-	try {
-		writeFileSync(promptPath, template, {
-			encoding: "utf8",
-			flag: "wx",
-			mode: 0o600,
-		});
-		created = true;
-	} catch (error) {
-		if (!isAlreadyExistsError(error)) throw error;
-	}
+	const created = seedPromptTemplate(promptPath, template);
 	const schemaVersion = readCodexVoicePromptSchemaVersion(
 		readFileSync(promptPath, "utf8"),
 	);
@@ -88,10 +81,14 @@ export function loadCodexVoiceSystemPrompt(
 	promptPath: string = getCodexVoiceSystemPromptPath(),
 	projectPromptPath?: string,
 ): string {
-	const prompt = readVoicePrompt(promptPath)!;
+	const prompt = readMarkdownPrompt(promptPath, "Codex voice prompt", false)!;
 	const connectedPrompt = `${CONNECTED_PI_RUNTIME_CONTRACT}\n\n${prompt}`;
 	if (!projectPromptPath) return connectedPrompt;
-	const projectPrompt = readVoicePrompt(projectPromptPath, true);
+	const projectPrompt = readMarkdownPrompt(
+		projectPromptPath,
+		"Codex voice prompt",
+		true,
+	);
 	return projectPrompt
 		? `${connectedPrompt}\n\n# Project level instructions\n\n${projectPrompt}`
 		: connectedPrompt;
@@ -102,69 +99,4 @@ function readCodexVoicePromptSchemaVersion(source: string): number | undefined {
 	if (matches.length !== 1) return undefined;
 	const version = Number(matches[0]?.[1]);
 	return Number.isSafeInteger(version) ? version : undefined;
-}
-
-function readVoicePrompt(
-	promptPath: string,
-	optional = false,
-): string | undefined {
-	let source: string;
-	try {
-		source = readFileSync(promptPath, "utf8");
-	} catch (error) {
-		if (optional && isNotFoundError(error)) return undefined;
-		throw new Error(
-			`Could not read Codex voice prompt at ${promptPath}: ${errorMessage(error)}`,
-		);
-	}
-	let prompt: string;
-	try {
-		prompt = stripMarkdownComments(source);
-	} catch (error) {
-		throw new Error(
-			`Invalid Codex voice prompt at ${promptPath}: ${errorMessage(error)}`,
-		);
-	}
-	return prompt;
-}
-
-function stripMarkdownComments(source: string): string {
-	let output = "";
-	let cursor = 0;
-	while (cursor < source.length) {
-		const opening = source.indexOf("<!--", cursor);
-		const strayClosing = source.indexOf("-->", cursor);
-		if (strayClosing !== -1 && (opening === -1 || strayClosing < opening)) {
-			throw new Error(
-				"Codex voice prompt contains an unmatched Markdown comment close",
-			);
-		}
-		if (opening === -1) {
-			output += source.slice(cursor);
-			break;
-		}
-		output += source.slice(cursor, opening);
-		const closing = source.indexOf("-->", opening + 4);
-		if (closing === -1)
-			throw new Error(
-				"Codex voice prompt contains an unclosed Markdown comment",
-			);
-		cursor = closing + 3;
-	}
-	return output
-		.replace(/\n[ \t]+\n/g, "\n\n")
-		.replace(/\n{3,}/g, "\n\n")
-		.trim();
-}
-
-function isAlreadyExistsError(error: unknown): boolean {
-	return error instanceof Error && "code" in error && error.code === "EEXIST";
-}
-
-function isNotFoundError(error: unknown): boolean {
-	return error instanceof Error && "code" in error && error.code === "ENOENT";
-}
-
-function errorMessage(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
 }

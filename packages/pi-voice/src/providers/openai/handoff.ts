@@ -2,21 +2,27 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
+import type { UnifiedLanControllerHandle } from "../../lan/bridge.ts";
+import type { VoiceHandoffChannel } from "../../shared/handoff-contract.ts";
+import {
+	MAX_HANDOFF_CONTINUITY_BYTES,
+	notifyAgentSettledListeners,
+	rejectHandoffChannel,
+	sanitizeHandoffPiEvent,
+	waitForAgentSettled,
+} from "../../shared/handoff-helpers.ts";
 import type { OpenAIProviderConfig } from "./config-adapter.ts";
 import type { CodexVoiceController } from "./controller.ts";
 import {
 	type IncomingVoiceHandoff,
 	startVoiceArrival,
 } from "./handoff-arrival.ts";
-import type { VoiceHandoffChannel } from "./handoff-contract.ts";
 import { startVoiceDeparture } from "./handoff-departure.ts";
-import { asError } from "./handoff-wire.ts";
-import type { CodexLanVoiceServerController } from "./lan/controller.ts";
 
 export class OpenAIVoiceHandoffController {
 	private readonly pi: ExtensionAPI;
 	private readonly voice: CodexVoiceController;
-	private readonly lanVoice: CodexLanVoiceServerController;
+	private readonly lanVoice: UnifiedLanControllerHandle;
 	private readonly getConfig: () => OpenAIProviderConfig;
 	private readonly getContext: () => ExtensionContext | undefined;
 	private pending: object | undefined;
@@ -27,7 +33,7 @@ export class OpenAIVoiceHandoffController {
 	constructor(options: {
 		pi: ExtensionAPI;
 		voice: CodexVoiceController;
-		lanVoice: CodexLanVoiceServerController;
+		lanVoice: UnifiedLanControllerHandle;
 		getConfig(): OpenAIProviderConfig;
 		getContext(): ExtensionContext | undefined;
 	}) {
@@ -80,7 +86,8 @@ export class OpenAIVoiceHandoffController {
 								),
 						}
 					: {}),
-				waitForSettled: (signal) => this.waitForSettled(ctx, signal),
+				waitForSettled: (signal) =>
+					waitForAgentSettled(ctx, this.settledListeners, signal),
 				onReleased: (controls) => {
 					previous?.forwardTo(controls);
 					if (this.incoming === previous) this.incoming = undefined;
@@ -97,7 +104,7 @@ export class OpenAIVoiceHandoffController {
 			established = true;
 		} catch (error) {
 			if (connection) this.connections.delete(connection);
-			this.rejectChannel(channel, error);
+			rejectHandoffChannel(channel, error);
 			throw error;
 		} finally {
 			if (this.pending === reservation) this.pending = undefined;
@@ -111,7 +118,7 @@ export class OpenAIVoiceHandoffController {
 		let reservation: object | undefined;
 		let connection: IncomingVoiceHandoff | undefined;
 		try {
-			if (Buffer.byteLength(continuity) > 64 * 1024)
+			if (Buffer.byteLength(continuity) > MAX_HANDOFF_CONTINUITY_BYTES)
 				throw new Error("Voice arrival context is too large");
 			const reserved = this.reserve();
 			reservation = reserved.reservation;
@@ -143,7 +150,7 @@ export class OpenAIVoiceHandoffController {
 			established = true;
 		} catch (error) {
 			if (connection) this.connections.delete(connection);
-			this.rejectChannel(channel, error);
+			rejectHandoffChannel(channel, error);
 			throw error;
 		} finally {
 			if (this.pending === reservation) this.pending = undefined;
@@ -151,29 +158,12 @@ export class OpenAIVoiceHandoffController {
 	}
 
 	notifyAgentSettled(): void {
-		// Other extensions' settlement handlers finish before source audio moves.
-		setImmediate(() => {
-			for (const settled of this.settledListeners) settled();
-		});
+		notifyAgentSettledListeners(this.settledListeners);
 	}
 
 	publishEvent(eventName: string, event: unknown): void {
 		if (!this.incoming) return;
-		if (eventName === "turn_end" && event && typeof event === "object") {
-			const record = event as Record<string, unknown>;
-			// Pi's boundary preview can contain the entire model context.
-			this.incoming.publish(eventName, {
-				type: record["type"],
-				turnIndex: record["turnIndex"],
-				message: record["message"],
-				toolResults: record["toolResults"],
-				messageEntryId: record["messageEntryId"],
-				toolResultEntryIds: record["toolResultEntryIds"],
-				outcome: record["outcome"],
-			});
-			return;
-		}
-		this.incoming.publish(eventName, event);
+		this.incoming.publish(eventName, sanitizeHandoffPiEvent(eventName, event));
 	}
 
 	reset(): void {
@@ -184,34 +174,6 @@ export class OpenAIVoiceHandoffController {
 		this.settledListeners.clear();
 	}
 
-	private waitForSettled(
-		ctx: ExtensionContext,
-		signal: AbortSignal,
-	): Promise<void> {
-		signal.throwIfAborted();
-		if (ctx.isIdle()) return Promise.resolve();
-		return new Promise((resolve, reject) => {
-			const finish = (error?: Error) => {
-				clearTimeout(timeout);
-				this.settledListeners.delete(settled);
-				signal.removeEventListener("abort", aborted);
-				if (error) reject(error);
-				else resolve();
-			};
-			const settled = () => finish();
-			const aborted = () => finish(new Error("Voice transfer cancelled"));
-			const timeout = setTimeout(
-				() =>
-					finish(
-						new Error("Source agent did not settle before voice transfer"),
-					),
-				120_000,
-			);
-			this.settledListeners.add(settled);
-			signal.addEventListener("abort", aborted, { once: true });
-		});
-	}
-
 	private reserve(): { ctx: ExtensionContext; reservation: object } {
 		const ctx = this.getContext();
 		if (!ctx)
@@ -220,15 +182,5 @@ export class OpenAIVoiceHandoffController {
 		const reservation = {};
 		this.pending = reservation;
 		return { ctx, reservation };
-	}
-
-	private rejectChannel(channel: VoiceHandoffChannel, error: unknown): void {
-		try {
-			channel.send({ type: "failure", message: asError(error).message });
-		} catch {
-			/* The rejected service promise retains the failure if transport is gone. */
-		} finally {
-			channel.close();
-		}
 	}
 }

@@ -8,7 +8,7 @@ import { HandoffAudio } from "./handoff-audio.ts";
 import type {
 	TransferredVoiceControls,
 	VoiceHandoffChannel,
-} from "./handoff-contract.ts";
+} from "../../shared/handoff-contract.ts";
 import { asError, isRecord, VoiceHandoffLink } from "./handoff-wire.ts";
 
 export interface IncomingVoiceHandoff {

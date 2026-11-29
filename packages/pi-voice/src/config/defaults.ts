@@ -4,13 +4,13 @@ import type {
 	OpenAIVoiceSection,
 	VoiceConfig,
 	VoiceContextModel,
+	VoiceLanSection,
 	VoiceShortcutsConfig,
 } from "../types.ts";
 
 export const VOICE_CONFIG_BASENAME = "pi-voice.json";
 
-export const DEFAULT_OPENAI_LAN_PORT = 43_120;
-const DEFAULT_GROK_LAN_PORT = 43_121;
+export const DEFAULT_VOICE_LAN_PORT = 43_120;
 
 export const DEFAULT_VOICE_CONTEXT_REASONING: OpenAIContextReasoning = "high";
 export const DEFAULT_OPENAI_CONTEXT_MODEL: VoiceContextModel = {
@@ -24,6 +24,10 @@ export const DEFAULT_VOICE_SHORTCUTS: VoiceShortcutsConfig = {
 	dictationMode: "push",
 	mute: "ctrl+alt+m",
 	server: "ctrl+alt+g",
+};
+
+export const DEFAULT_VOICE_LAN_SECTION: VoiceLanSection = {
+	customWebApp: false,
 };
 
 export const DEFAULT_OPENAI_VOICE_SECTION: OpenAIVoiceSection = {
@@ -43,9 +47,6 @@ export const DEFAULT_OPENAI_VOICE_SECTION: OpenAIVoiceSection = {
 	contextReasoning: DEFAULT_VOICE_CONTEXT_REASONING,
 	taskDelegationModel: "openai-codex/gpt-6-luna",
 	taskDelegationReasoning: "low",
-	lan: {
-		customWebApp: false,
-	},
 };
 
 export const DEFAULT_GROK_VOICE_SECTION: GrokVoiceSection = {
@@ -53,7 +54,6 @@ export const DEFAULT_GROK_VOICE_SECTION: GrokVoiceSection = {
 	voice: "eve",
 	alternateVoice: "ara",
 	model: "grok-voice-latest",
-	port: DEFAULT_GROK_LAN_PORT,
 	speed: 1,
 	silenceSeconds: 0,
 	language: "auto",
@@ -69,6 +69,7 @@ export const DEFAULT_GROK_VOICE_SECTION: GrokVoiceSection = {
 const DEFAULT_VOICE_CONFIG: VoiceConfig = {
 	provider: "openai",
 	shortcuts: DEFAULT_VOICE_SHORTCUTS,
+	lan: DEFAULT_VOICE_LAN_SECTION,
 	openai: DEFAULT_OPENAI_VOICE_SECTION,
 	grok: DEFAULT_GROK_VOICE_SECTION,
 };

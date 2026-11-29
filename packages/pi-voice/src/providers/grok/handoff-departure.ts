@@ -3,7 +3,7 @@ import { HandoffAudio } from "./handoff-audio.ts";
 import type {
 	TransferredVoiceControls,
 	VoiceHandoffChannel,
-} from "./handoff-contract.ts";
+} from "../../shared/handoff-contract.ts";
 import { asError, decodePcm, VoiceHandoffLink } from "./handoff-wire.ts";
 
 export function startVoiceDeparture(options: {

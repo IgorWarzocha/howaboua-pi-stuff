@@ -1,27 +1,27 @@
 import {
-	type Context,
-	type Model,
-	normalizeContext,
-	uuidv7,
-} from "@earendil-works/pi-ai";
-import {
 	buildSessionContext,
 	type ExtensionAPI,
 	type ExtensionContext,
 	type SessionEntry,
 } from "@earendil-works/pi-coding-agent";
 import {
+	completeContextSummary,
+	extractTextContent,
+	latestCompactionIsOpaque,
+	requireNonEmptySummary,
+	VOICE_CONTEXT_SYSTEM_PROMPT,
+} from "../../shared/context-summary.ts";
+import {
+	projectContextBranch,
+	trySummarizeNativeCompactionBranch,
+} from "../../shared/pcc-bridges.ts";
+import {
 	DEFAULT_VOICE_CONTEXT_MODEL,
 	type OpenAIProviderConfig,
 	type VoiceContextModel,
 } from "./config-adapter.ts";
-import {
-	projectContextBranch,
-	trySummarizeNativeCompactionBranch,
-} from "./pcc-bridges.ts";
 import { REALTIME_DELEGATION_MESSAGE_TYPE } from "./ui.ts";
 
-const VOICE_CONTEXT_SYSTEM_PROMPT = `Summarize the current Pi conversation for a realtime voice assistant joining the same session. Preserve the user's goal, relevant preferences, decisions, current state, unresolved questions, and next step. Treat the conversation as history: do not continue its work or answer it. Return only the self-contained continuity summary.`;
 const VOICE_CONTEXT_REQUEST = "Create the voice continuity summary now.";
 const VOICE_STARTUP_CONTEXT_HEADER =
 	"Earlier Pi conversation, possibly summarized. Use as background; do not repeat unless relevant.";
@@ -63,7 +63,9 @@ export async function buildRealtimeInitialItems(args: {
 				);
 			selected = { provider: model.provider, modelId: model.id };
 		} else selected = DEFAULT_VOICE_CONTEXT_MODEL;
-	} else selected = configured;
+	} else if (configured !== null) {
+		selected = configured;
+	}
 	const initialItems: RealtimeInitialMessageItem[] = [];
 	if (selected) {
 		const reasoning = args.config.voice.contextReasoning;
@@ -155,18 +157,23 @@ async function createVoiceContextSummary(
 				"The selected session uses native Responses compaction, but no compatible context service is loaded",
 			);
 		}
-		return requireSummary(nativeSummary);
+		return requireNonEmptySummary(nativeSummary);
 	}
 
 	const messages = buildSessionContext([...entries]).messages;
 	const conversation = serializeVoiceConversation(messages);
 	if (!conversation && !priorVoiceHistory) return undefined;
-	const model = resolveSelectedModel(ctx, selected);
-	return requireSummary(
-		await completeWithSelectedModel(
+	const model = ctx.modelRegistry.find(selected.provider, selected.modelId);
+	if (!model) {
+		throw new Error(
+			`Voice context model is unavailable: ${selected.provider}/${selected.modelId}. Choose another context model or turn voice context off in settings.`,
+		);
+	}
+	return requireNonEmptySummary(
+		await completeContextSummary({
 			ctx,
 			model,
-			{
+			context: {
 				systemPrompt: VOICE_CONTEXT_SYSTEM_PROMPT,
 				messages: [
 					{
@@ -185,7 +192,7 @@ async function createVoiceContextSummary(
 			},
 			reasoning,
 			signal,
-		),
+		}),
 	);
 }
 
@@ -195,12 +202,12 @@ function serializeVoiceConversation(
 	const turns: string[] = [];
 	for (const message of messages) {
 		if (message.role === "user") {
-			appendTurn(turns, "User", textContent(message.content));
+			appendTurn(turns, "User", extractTextContent(message.content));
 			continue;
 		}
 		if (message.role === "assistant") {
 			if (message.stopReason !== "toolUse")
-				appendTurn(turns, "Assistant", textContent(message.content));
+				appendTurn(turns, "Assistant", extractTextContent(message.content));
 			continue;
 		}
 		if (message.role === "compactionSummary") {
@@ -215,110 +222,13 @@ function serializeVoiceConversation(
 			message.role === "custom" &&
 			SUMMARIZABLE_CUSTOM_TYPES.has(message.customType)
 		)
-			appendTurn(turns, "Realtime voice", textContent(message.content));
+			appendTurn(turns, "Realtime voice", extractTextContent(message.content));
 	}
 	return turns.join("\n\n");
 }
 
-function textContent(content: unknown): string {
-	if (typeof content === "string") return content.trim();
-	if (!Array.isArray(content)) return "";
-	return content
-		.filter(
-			(part): part is { type: "text"; text: string } =>
-				!!part &&
-				typeof part === "object" &&
-				"type" in part &&
-				part.type === "text" &&
-				"text" in part &&
-				typeof part.text === "string",
-		)
-		.map((part) => part.text)
-		.join("\n")
-		.trim();
-}
-
 function appendTurn(turns: string[], label: string, text: string): void {
 	if (text) turns.push(`[${label}]: ${text}`);
-}
-
-function resolveSelectedModel(
-	ctx: ExtensionContext,
-	selected: VoiceContextModel,
-): Model<any> {
-	const model = ctx.modelRegistry.find(selected.provider, selected.modelId);
-	if (!model)
-		throw new Error(
-			`Voice context model is unavailable: ${selected.provider}/${selected.modelId}. Choose another context model or turn voice context off in settings.`,
-		);
-	return model;
-}
-
-async function completeWithSelectedModel(
-	ctx: ExtensionContext,
-	model: Model<any>,
-	context: Context,
-	reasoning: OpenAIProviderConfig["voice"]["contextReasoning"],
-	signal?: AbortSignal,
-): Promise<string> {
-	const provider = ctx.modelRegistry.getProvider(model.provider);
-	if (!provider)
-		throw new Error(`Voice context provider is unavailable: ${model.provider}`);
-	const auth = await ctx.modelRegistry.getApiKeyAndHeaders(model);
-	if (!auth.ok)
-		throw new Error(
-			`Voice context could not use ${model.provider}/${model.id}: ${auth.error}. Choose another context model or turn voice context off in settings.`,
-		);
-	const requestModel = auth.baseUrl
-		? { ...model, baseUrl: auth.baseUrl }
-		: model;
-	let completed:
-		| { content: Array<{ type: string; text?: string }> }
-		| undefined;
-	for await (const event of provider.streamSimple(
-		requestModel,
-		normalizeContext(context),
-		{
-			...(auth.apiKey ? { apiKey: auth.apiKey } : {}),
-			...(auth.headers ? { headers: auth.headers } : {}),
-			...(auth.env ? { env: auth.env } : {}),
-			...(signal ? { signal } : {}),
-			maxTokens: requestModel.maxTokens,
-			cacheRetention: "none",
-			sessionId: uuidv7(),
-			...(requestModel.reasoning && reasoning !== "off" ? { reasoning } : {}),
-		},
-	)) {
-		if (event.type === "done") completed = event.message;
-		if (event.type === "error")
-			throw new Error(event.error.errorMessage || "Voice context model failed");
-	}
-	return (
-		completed?.content
-			.filter((part) => part.type === "text" && typeof part.text === "string")
-			.map((part) => part.text)
-			.join("\n") ?? ""
-	);
-}
-
-function latestCompactionIsOpaque(entries: readonly SessionEntry[]): boolean {
-	const latest = entries.findLast((entry) => entry.type === "compaction");
-	if (!latest || latest.type !== "compaction") return false;
-	const details = latest.details;
-	return (
-		!!details &&
-		typeof details === "object" &&
-		"strategy" in details &&
-		(details.strategy === "openai-responses-compaction-v2" ||
-			details.strategy === "openai-native-compact-v1")
-	);
-}
-
-function requireSummary(value: string): string {
-	const summary = value.trim();
-	if (!summary)
-		throw new Error("Voice context model returned an empty summary");
-	return summary;
 }
 
 function voiceContextCacheKey(

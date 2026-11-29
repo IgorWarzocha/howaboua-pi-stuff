@@ -7,7 +7,7 @@ import type {
 	ContextEvent,
 } from "@earendil-works/pi-coding-agent";
 import type { VoiceControllerRuntime } from "./start.ts";
-import { completedVoiceReasoningSummary } from "../reasoning-summary.ts";
+import { completedVoiceReasoningSummary } from "../../../shared/reasoning-summary.ts";
 import { CodexVoiceSessionMessages } from "../session-messages.ts";
 
 /** Owns Pi-turn delivery and the translation of assistant output into live voice progress. */

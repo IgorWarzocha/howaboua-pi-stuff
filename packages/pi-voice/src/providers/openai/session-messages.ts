@@ -3,14 +3,14 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import { admitCustomTurn } from "./custom-turn-admission.ts";
-import { trySendCodexDeveloperCustomMessage } from "./pcc-bridges.ts";
+import type { LanPlaybackDiagnostics } from "../../lan/bridge.ts";
+import { trySendCodexDeveloperCustomMessage } from "../../shared/pcc-bridges.ts";
 import { CANCELLED, interruptible } from "./cancellation.ts";
 import { isVoiceContextExcludedMessage } from "./context-visibility.ts";
 import type { RealtimeConversation } from "./conversation/session.ts";
 import type { RealtimeVoiceEventDetails } from "./conversation/wire.ts";
+import { admitCustomTurn } from "./custom-turn-admission.ts";
 import type { VoiceAudioDiagnostics } from "./helper-protocol.ts";
-import type { LanPlaybackDiagnostics } from "./lan/browser-connections.ts";
 import { REALTIME_EVENT_ENTRY_TYPE } from "./message-types.ts";
 import {
 	renderRealtimeTranscriptTail,

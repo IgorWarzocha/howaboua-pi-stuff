@@ -5,8 +5,7 @@ import { request as httpsRequest } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createDefaultVoiceConfig } from "../src/config/defaults.ts";
-import { toOpenAIProviderConfig } from "../src/providers/openai/config-adapter.ts";
-import { startCodexLanVoiceServer } from "../src/providers/openai/lan/server.ts";
+import { startUnifiedLanVoiceServer } from "../src/lan/server.ts";
 
 describe("LAN origin boundary", () => {
 	test("rejects foreign origins on HTTP control and audio upgrades", async () => {
@@ -14,21 +13,26 @@ describe("LAN origin boundary", () => {
 		const html = "<!doctype html><p>Phone controls</p>";
 		await writeFile(join(root, "index.html"), html);
 		const voiceConfig = createDefaultVoiceConfig();
-		voiceConfig.openai.lan = { customWebApp: true, customWebAppPath: root };
-		const server = await startCodexLanVoiceServer({
+		voiceConfig.lan = { customWebApp: true, customWebAppPath: root };
+		let targetProvider = voiceConfig.provider;
+		const server = await startUnifiedLanVoiceServer({
 			ctx: {
 				cwd: root,
 				isIdle: () => true,
 				sessionManager: { getSessionId: () => "owner" },
+				modelRegistry: { getAvailable: () => [], getAll: () => [] },
 			} as never,
-			pi: {} as never,
-			getConfig: () => toOpenAIProviderConfig(voiceConfig),
-			readVoiceConfig: () => voiceConfig,
-			writeVoiceConfig: () => ({ ok: true }),
+			pi: { events: { emit: () => {} } } as never,
+			getGlobalConfig: () => voiceConfig,
+			getEffectiveConfig: () => voiceConfig,
+			writeGlobalConfig: () => ({ ok: true }),
 			configPath: join(root, "pi-voice.json"),
-			voice: { onInputMuteChange: () => () => {} } as never,
-			resolveAuth: async () => {
-				throw new Error("Voice auth must stay unused");
+			getTargetProvider: () => targetProvider,
+			setTargetProvider: (provider) => {
+				targetProvider = provider;
+			},
+			getProviderBridge: async () => {
+				throw new Error("Voice provider must stay unused");
 			},
 			sendUserMessage: () => {
 				throw new Error("No user turn expected");

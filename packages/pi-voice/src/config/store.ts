@@ -9,7 +9,11 @@ import {
 import { dirname, join } from "node:path";
 import type { VoiceConfig } from "../types.ts";
 import { createDefaultVoiceConfig, VOICE_CONFIG_BASENAME } from "./defaults.ts";
-import { normalizeVoiceConfig } from "./schema.ts";
+import {
+	readLegacyProjectVoiceOverride,
+	seedLegacyGlobalVoiceConfig,
+} from "./migration.ts";
+import { normalizeVoiceConfig, resolveEffectiveVoiceConfig } from "./schema.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -34,37 +38,44 @@ function clearAbsentOwnedOptionals(
 	document: Record<string, unknown>,
 	owned: Record<string, unknown>,
 ): void {
-	const openai = isRecord(document["openai"]) ? document["openai"] : undefined;
-	const ownedOpenai = isRecord(owned["openai"]) ? owned["openai"] : undefined;
-	if (!openai || !ownedOpenai) return;
-	for (const key of [
-		"contextModel",
-		"inputDevice",
-		"outputDevice",
-		"customRustBinariesDir",
-	]) {
-		if (!(key in ownedOpenai)) delete openai[key];
-	}
-	const lan = isRecord(openai["lan"]) ? openai["lan"] : undefined;
-	const ownedLan = isRecord(ownedOpenai["lan"])
-		? ownedOpenai["lan"]
-		: undefined;
+	const lan = isRecord(document["lan"]) ? document["lan"] : undefined;
+	const ownedLan = isRecord(owned["lan"]) ? owned["lan"] : undefined;
 	if (lan && ownedLan) {
 		for (const key of ["customWebAppPath", "port"]) {
 			if (!(key in ownedLan)) delete lan[key];
 		}
 	}
+	const openai = isRecord(document["openai"]) ? document["openai"] : undefined;
+	const ownedOpenai = isRecord(owned["openai"]) ? owned["openai"] : undefined;
+	if (!openai || !ownedOpenai) return;
+	// Never delete contextModel — explicit null persists "off".
+	for (const key of ["inputDevice", "outputDevice", "customRustBinariesDir"]) {
+		if (!(key in ownedOpenai)) delete openai[key];
+	}
+	// Clean up superseded nested openai.lan from pre-consolidation files on write.
+	delete openai["lan"];
+	const grok = isRecord(document["grok"]) ? document["grok"] : undefined;
+	if (grok) delete grok["port"];
 }
 
 export function getVoiceConfigPath(agentDir: string): string {
 	return join(agentDir, VOICE_CONFIG_BASENAME);
 }
 
+function getProjectVoiceConfigPath(
+	cwd: string,
+	projectDirName = ".pi",
+): string {
+	return join(cwd, projectDirName, VOICE_CONFIG_BASENAME);
+}
+
 export function readVoiceConfig(
 	configPath: string,
 	strict = false,
 ): VoiceConfig {
-	if (!existsSync(configPath)) return createDefaultVoiceConfig();
+	if (!existsSync(configPath)) {
+		return seedLegacyGlobalVoiceConfig(dirname(configPath));
+	}
 	try {
 		const parsed = JSON.parse(readFileSync(configPath, "utf8")) as unknown;
 		return normalizeVoiceConfig(parsed, strict);
@@ -80,6 +91,55 @@ export function readVoiceConfig(
 		);
 		return createDefaultVoiceConfig();
 	}
+}
+
+function readProjectOverrideDocument(
+	cwd: string,
+	projectTrusted: boolean,
+	projectDirName = ".pi",
+): Record<string, unknown> | undefined {
+	if (!projectTrusted) return undefined;
+	const projectPath = getProjectVoiceConfigPath(cwd, projectDirName);
+	if (existsSync(projectPath)) {
+		try {
+			const parsed: unknown = JSON.parse(readFileSync(projectPath, "utf8"));
+			return isRecord(parsed) ? parsed : undefined;
+		} catch (error) {
+			console.warn(
+				`[pi-voice] Failed to read project config ${projectPath}: ${error instanceof Error ? error.message : String(error)}`,
+			);
+			return undefined;
+		}
+	}
+	return readLegacyProjectVoiceOverride(cwd, projectDirName);
+}
+
+export function readEffectiveVoiceConfig(options: {
+	globalConfigPath: string;
+	cwd?: string | undefined;
+	projectTrusted?: boolean | undefined;
+	projectDirName?: string | undefined;
+}): VoiceConfig {
+	const globalConfig = readVoiceConfig(options.globalConfigPath, false);
+	if (!options.cwd || !options.projectTrusted) return globalConfig;
+	const projectDoc = readProjectOverrideDocument(
+		options.cwd,
+		true,
+		options.projectDirName,
+	);
+	return resolveEffectiveVoiceConfig(globalConfig, projectDoc);
+}
+
+export function hasProjectVoiceOverride(options: {
+	cwd?: string | undefined;
+	projectTrusted?: boolean | undefined;
+	projectDirName?: string | undefined;
+}): boolean {
+	if (!options.cwd || !options.projectTrusted) return false;
+	return (
+		readProjectOverrideDocument(options.cwd, true, options.projectDirName) !==
+		undefined
+	);
 }
 
 export function writeVoiceConfig(

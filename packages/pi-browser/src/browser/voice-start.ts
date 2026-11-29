@@ -7,7 +7,7 @@ import { BrowserRuntime } from "./runtime.js";
 export interface BrowserVoiceStartOptions {
 	url: string;
 	host?: string;
-	provider: "openai" | "grok";
+	provider?: "openai" | "grok";
 	signal?: AbortSignal;
 	timeoutMs?: number;
 }
@@ -29,16 +29,6 @@ const CONVERSATION_STATE = String.raw`(() => {
 	const listening = button?.dataset.mode === 'conversation' && button?.getAttribute('aria-pressed') === 'true' && status === 'Listening';
 	const failed = ['Could not start', 'Voice disconnected', 'Could not reconnect', 'Moved to another device', 'Transferred session ended', 'Microphone muted'].includes(status);
 	return {state: listening ? 'listening' : failed ? 'error' : button && !button.disabled && button.getAttribute('aria-busy') !== 'true' && button.getAttribute('aria-pressed') !== 'true' && button.dataset.mode === 'conversation' ? 'ready' : 'waiting', status, detail};
-})()`;
-
-const GROK_STATE = String.raw`(() => {
-	const button = document.querySelector('#start');
-	const status = document.querySelector('#status')?.textContent?.trim() || '';
-	const detail = document.querySelector('#error')?.textContent?.trim() || '';
-	const mode = document.querySelector('#mode')?.value;
-	const muted = document.querySelector('#mute')?.getAttribute('aria-pressed') === 'true';
-	const listening = !muted && mode === 'voice' && /^listening(?: ·|$)/.test(status) && status.includes(' · browser microphone connected');
-	return {state: detail || muted ? 'error' : listening ? 'listening' : button && !button.disabled && mode === 'voice' ? 'ready' : 'waiting', status, detail: muted ? 'Microphone is muted. Unmute it in the voice page.' : detail};
 })()`;
 
 interface PageState {
@@ -78,7 +68,10 @@ export async function startBrowserVoice(
 			"Voice browser timeout must fit a positive signed 32-bit millisecond timer",
 		);
 	assertHttpUrl(options.url);
-	if (!["openai", "grok"].includes(options.provider))
+	if (
+		options.provider !== undefined &&
+		!["openai", "grok"].includes(options.provider)
+	)
 		throw new Error("Unsupported voice page provider");
 	const timeout = AbortSignal.timeout(timeoutMs);
 	const signal = options.signal
@@ -116,7 +109,7 @@ export async function startBrowserVoice(
 		await execute({
 			action: "wait",
 			ref_id: refId,
-			selector: options.provider === "grok" ? "#start" : "#voice",
+			selector: "#voice",
 			timeout_ms: timeoutMs,
 		});
 		while (true) {
@@ -125,8 +118,7 @@ export async function startBrowserVoice(
 				await execute({
 					action: "evaluate",
 					ref_id: refId,
-					expression:
-						options.provider === "grok" ? GROK_STATE : CONVERSATION_STATE,
+					expression: CONVERSATION_STATE,
 				}),
 			);
 			if (observed.state === "listening") return result("listening");
@@ -137,7 +129,7 @@ export async function startBrowserVoice(
 				await execute({
 					action: "click",
 					ref_id: refId,
-					selector: options.provider === "grok" ? "#start" : "#voice",
+					selector: "#voice",
 				});
 			}
 			await sleep(200, signal);

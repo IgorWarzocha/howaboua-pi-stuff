@@ -2,26 +2,29 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
+import type {
+	LanTakeoverPreparation,
+	UnifiedLanControllerHandle,
+} from "../../lan/bridge.ts";
+import { remoteJsonValue } from "../../lan/remote-json.ts";
+import {
+	decodeLanRemoteRpcRequest,
+	invokeLanRemoteRpc,
+	lanRemoteRpcError,
+} from "../../lan/rpc.ts";
+import type {
+	TransferredVoiceControls,
+	VoiceHandoffChannel,
+} from "../../shared/handoff-contract.ts";
 import type { OpenAIProviderConfig } from "./config-adapter.ts";
 import {
 	prepareControllerRealtimeContext,
 	type RealtimePeerPlan,
 } from "./controller/start.ts";
 import type { CodexVoiceController } from "./controller.ts";
-import type {
-	TransferredVoiceControls,
-	VoiceHandoffChannel,
-} from "./handoff-contract.ts";
 import { HandoffRemotePeer } from "./handoff-peer.ts";
 import { asError, isRecord, VoiceHandoffLink } from "./handoff-wire.ts";
-import { remoteJsonValue } from "./lan/remote-json.ts";
-import {
-	decodeLanRemoteRpcRequest,
-	invokeLanRemoteRpc,
-	lanRemoteRpcError,
-} from "./lan/rpc.ts";
 import { resolveRealtimeVoiceAuth } from "./realtime-auth.ts";
-import type { CodexLanVoiceServerController } from "./lan/controller.ts";
 
 export interface IncomingVoiceHandoff {
 	completion: Promise<void>;
@@ -35,7 +38,7 @@ export function startVoiceArrival(options: {
 	pi: ExtensionAPI;
 	ctx: ExtensionContext;
 	voice: CodexVoiceController;
-	lanVoice: CodexLanVoiceServerController;
+	lanVoice: UnifiedLanControllerHandle;
 	config: OpenAIProviderConfig;
 	getConfig(): OpenAIProviderConfig;
 	channel: VoiceHandoffChannel;
@@ -59,9 +62,7 @@ export function startVoiceArrival(options: {
 	let operation = Promise.resolve();
 	let restartAbort: AbortController | undefined;
 	let stopGeneration = 0;
-	let lanPreparation:
-		| Awaited<ReturnType<CodexLanVoiceServerController["prepareTakeover"]>>
-		| undefined;
+	let lanPreparation: LanTakeoverPreparation | undefined;
 	let lanCommitted = false;
 	const serialize = (action: () => Promise<void>): Promise<void> => {
 		const result = operation.then(action);
@@ -276,12 +277,11 @@ export function startVoiceArrival(options: {
 				)
 					throw new Error("Invalid LAN takeover activation");
 				plan = undefined;
-				await lanPreparation.start(
-					takeover["port"],
+				await lanPreparation.start(takeover["port"], {
 					prepared,
-					activation["inputMuted"],
-					activation["alternateVoice"] === true,
-				);
+					inputMuted: activation["inputMuted"],
+					alternateVoice: activation["alternateVoice"] === true,
+				});
 				signal.throwIfAborted();
 				lanCommitted = true;
 				starting = false;

@@ -1,8 +1,8 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { AudioCallbacks } from "../audio.ts";
 import type { GrokCall } from "../call/lifecycle.ts";
-import type { TransferredVoiceControls } from "../handoff-contract.ts";
-import { isRecord } from "../handoff-wire.ts";
+import type { TransferredVoiceControls } from "../../../shared/handoff-contract.ts";
+import { isRecord } from "../../../shared/handoff-link.ts";
 
 interface HandoffCallbacks {
 	currentCall(): GrokCall | undefined;
@@ -11,7 +11,6 @@ interface HandoffCallbacks {
 	setStatus(status: string): void;
 	enqueue(action: () => Promise<void>): Promise<void>;
 	lifecycle(ctx: ExtensionContext, state: "started" | "ended"): void;
-	transferredEvent(event: string, data: unknown): void;
 	changed(): void;
 }
 /** Owns reservations and the transferred control subscription across local call replacement. */
@@ -91,7 +90,6 @@ export class GrokControllerHandoff {
 					this.transferred = controls;
 					transferredControls = controls;
 					this.transferredBusy = false;
-					this.callbacks.transferredEvent("handoff_started", {});
 					controls.onSessionEvent((event, data) => {
 						if (this.transferred !== controls) return;
 						if (event === "agent_start") this.transferredBusy = true;
@@ -102,7 +100,6 @@ export class GrokControllerHandoff {
 							typeof data["piBusy"] === "boolean"
 						)
 							this.transferredBusy = data["piBusy"];
-						this.callbacks.transferredEvent(event, data);
 						this.callbacks.changed();
 					});
 					call.abort.abort();

@@ -1,13 +1,13 @@
-import type {
-	TransferredVoiceControls,
-	VoiceHandoffChannel,
-} from "./handoff-contract.ts";
-import { type CapturedHandoffAudio, HandoffAudioHost } from "./handoff-peer.ts";
-import { asError, isRecord, VoiceHandoffLink } from "./handoff-wire.ts";
 import {
 	decodeLanTakeoverOffer,
 	type LanTakeoverOffer,
-} from "./lan/takeover.ts";
+} from "../../lan/takeover.ts";
+import type {
+	TransferredVoiceControls,
+	VoiceHandoffChannel,
+} from "../../shared/handoff-contract.ts";
+import { type CapturedHandoffAudio, HandoffAudioHost } from "./handoff-peer.ts";
+import { asError, isRecord, VoiceHandoffLink } from "./handoff-wire.ts";
 
 export function startVoiceDeparture(options: {
 	channel: VoiceHandoffChannel;

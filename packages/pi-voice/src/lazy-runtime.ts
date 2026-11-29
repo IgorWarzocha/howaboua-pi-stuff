@@ -25,12 +25,14 @@ export class LazyVoiceRuntime {
 		return this.runtime;
 	}
 
-	currentProvider(): VoiceProviderId | undefined {
-		return this.loadedProvider;
-	}
-
 	isSwitching(): boolean {
 		return this.switching;
+	}
+
+	isAnyVoiceActive(): boolean {
+		return Boolean(
+			this.runtime && (this.runtime.isActive() || this.runtime.isBusy()),
+		);
 	}
 
 	private serialize<T>(action: () => Promise<T>): Promise<T> {
@@ -56,7 +58,6 @@ export class LazyVoiceRuntime {
 					await previous.dispose();
 				}
 				const next = await this.loadProvider(providerId);
-				next.attachRemoteApp?.(this.deps.remoteApps);
 				this.runtime = next;
 				this.loadedProvider = providerId;
 				return next;
@@ -76,12 +77,12 @@ export class LazyVoiceRuntime {
 					this.loadedProvider = undefined;
 					await previous.dispose();
 				}
-				const current = this.deps.readConfig();
+				const current = this.deps.getGlobalConfig();
 				const updated: VoiceConfig = {
 					...current,
 					provider: nextProvider,
 				};
-				const result = this.deps.writeConfig(updated);
+				const result = this.deps.writeGlobalConfig(updated);
 				if (!result.ok) {
 					throw new Error(`Could not save voice settings: ${result.error}`);
 				}

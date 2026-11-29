@@ -2,6 +2,13 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
+import {
+	MAX_HANDOFF_CONTINUITY_BYTES,
+	notifyAgentSettledListeners,
+	rejectHandoffChannel,
+	sanitizeHandoffPiEvent,
+	waitForAgentSettled,
+} from "../../shared/handoff-helpers.ts";
 import type { VoiceHandoffChannel, VoicePiEventName } from "../../types.ts";
 import type { GrokRealtimeConfig } from "./config.ts";
 import type { GrokRealtimeController } from "./controller.ts";
@@ -10,7 +17,6 @@ import {
 	startVoiceArrival,
 } from "./handoff-arrival.ts";
 import { startVoiceDeparture } from "./handoff-departure.ts";
-import { asError, isRecord } from "./handoff-wire.ts";
 
 const FORWARDED_EVENTS = new Set<VoicePiEventName>([
 	"session_info_changed",
@@ -93,7 +99,8 @@ export class GrokHandoffManager {
 			connection = startVoiceDeparture({
 				channel,
 				captured,
-				waitForSettled: (signal) => this.waitForSettled(ctx, signal),
+				waitForSettled: (signal) =>
+					waitForAgentSettled(ctx, this.settledListeners, signal),
 				onReleased: (controls) => {
 					previous?.forwardTo(controls);
 					if (this.incoming === previous) this.incoming = undefined;
@@ -109,7 +116,7 @@ export class GrokHandoffManager {
 			established = true;
 		} catch (error) {
 			if (connection) this.connections.delete(connection);
-			this.rejectChannel(channel, error);
+			rejectHandoffChannel(channel, error);
 			throw error;
 		} finally {
 			if (this.pending === reservation) this.pending = undefined;
@@ -123,7 +130,7 @@ export class GrokHandoffManager {
 		let reservation: object | undefined;
 		let connection: IncomingVoiceHandoff | undefined;
 		try {
-			if (Buffer.byteLength(continuity) > 64 * 1024)
+			if (Buffer.byteLength(continuity) > MAX_HANDOFF_CONTINUITY_BYTES)
 				throw new Error("Voice arrival context is too large");
 			const reserved = this.reserve();
 			reservation = reserved.reservation;
@@ -150,7 +157,7 @@ export class GrokHandoffManager {
 			established = true;
 		} catch (error) {
 			if (connection) this.connections.delete(connection);
-			this.rejectChannel(channel, error);
+			rejectHandoffChannel(channel, error);
 			throw error;
 		} finally {
 			if (this.pending === reservation) this.pending = undefined;
@@ -158,28 +165,12 @@ export class GrokHandoffManager {
 	}
 
 	notifySettled(): void {
-		// Other extensions' settlement handlers finish before source audio moves.
-		setImmediate(() => {
-			for (const settled of this.settledListeners) settled();
-		});
+		notifyAgentSettledListeners(this.settledListeners);
 	}
 
 	publishEvent(eventName: VoicePiEventName, event: unknown): void {
 		if (!this.incoming || !FORWARDED_EVENTS.has(eventName)) return;
-		if (eventName === "turn_end" && isRecord(event)) {
-			// Pi's boundary preview can contain the entire model context.
-			this.incoming.publish(eventName, {
-				type: event["type"],
-				turnIndex: event["turnIndex"],
-				message: event["message"],
-				toolResults: event["toolResults"],
-				messageEntryId: event["messageEntryId"],
-				toolResultEntryIds: event["toolResultEntryIds"],
-				outcome: event["outcome"],
-			});
-		} else {
-			this.incoming.publish(eventName, event);
-		}
+		this.incoming.publish(eventName, sanitizeHandoffPiEvent(eventName, event));
 	}
 
 	reset(): void {
@@ -188,34 +179,7 @@ export class GrokHandoffManager {
 		this.pending = undefined;
 		for (const connection of this.connections) connection.close();
 		this.connections.clear();
-	}
-
-	private waitForSettled(
-		ctx: ExtensionContext,
-		signal: AbortSignal,
-	): Promise<void> {
-		signal.throwIfAborted();
-		if (ctx.isIdle()) return Promise.resolve();
-		return new Promise((resolve, reject) => {
-			const finish = (error?: Error) => {
-				clearTimeout(timeout);
-				this.settledListeners.delete(settled);
-				signal.removeEventListener("abort", aborted);
-				if (error) reject(error);
-				else resolve();
-			};
-			const settled = () => finish();
-			const aborted = () => finish(new Error("Voice transfer cancelled"));
-			const timeout = setTimeout(
-				() =>
-					finish(
-						new Error("Source agent did not settle before voice transfer"),
-					),
-				120_000,
-			);
-			this.settledListeners.add(settled);
-			signal.addEventListener("abort", aborted, { once: true });
-		});
+		this.settledListeners.clear();
 	}
 
 	private reserve(): { ctx: ExtensionContext; reservation: object } {
@@ -227,15 +191,5 @@ export class GrokHandoffManager {
 		const reservation = {};
 		this.pending = reservation;
 		return { ctx, reservation };
-	}
-
-	private rejectChannel(channel: VoiceHandoffChannel, error: unknown): void {
-		try {
-			channel.send({ type: "failure", message: asError(error).message });
-		} catch {
-			/* The rejected service promise retains the failure if transport is gone. */
-		} finally {
-			channel.close();
-		}
 	}
 }

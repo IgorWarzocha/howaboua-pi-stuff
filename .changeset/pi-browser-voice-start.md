@@ -2,4 +2,4 @@
 "@howaboua/pi-browser": patch
 ---
 
-Updated `@howaboua/pi-browser/voice-start` `provider` options from `"codex" | "gippity" | "grok"` to `"openai" | "grok"` for `@howaboua/pi-voice`.
+Updated `@howaboua/pi-browser/voice-start` for `@howaboua/pi-voice`'s unified LAN page (`#voice`) and `"openai" | "grok"` provider option.

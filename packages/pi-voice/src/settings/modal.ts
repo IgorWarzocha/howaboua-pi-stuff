@@ -1,4 +1,6 @@
+import { isAbsolute } from "node:path";
 import {
+	CONFIG_DIR_NAME,
 	type ExtensionAPI,
 	type ExtensionContext,
 	getAgentDir,
@@ -14,8 +16,14 @@ import {
 	Text,
 	truncateToWidth,
 } from "@earendil-works/pi-tui";
-import { normalizeShortcut, validateShortcuts } from "../config/schema.ts";
+import { DEFAULT_VOICE_LAN_PORT } from "../config/defaults.ts";
+import {
+	normalizeShortcut,
+	optionalPort,
+	validateShortcuts,
+} from "../config/schema.ts";
 import { getVoiceConfigPath } from "../config/store.ts";
+import type { UnifiedLanStatus } from "../lan/bridge.ts";
 import { collectVoiceTools } from "../tools.ts";
 import type {
 	ProviderSettingField,
@@ -37,6 +45,9 @@ const TABS: readonly VoiceSettingsTab[] = [
 ];
 
 const PROVIDER_FIELD_ID = "__provider__";
+const LAN_SERVER_FIELD_ID = "lan.server";
+const LAN_PORT_FIELD_ID = "lan.port";
+const LAN_WEB_APP_FIELD_ID = "lan.customWebApp";
 
 export interface OpenVoiceSettingsModalOptions {
 	pi: ExtensionAPI;
@@ -44,9 +55,12 @@ export interface OpenVoiceSettingsModalOptions {
 	getConfig(): VoiceConfig;
 	readConfig(): VoiceConfig;
 	saveConfig(next: VoiceConfig): boolean;
+	hasProjectOverride(): boolean;
 	getRuntimeIfLoaded(): VoiceProviderRuntime | undefined;
 	ensureRuntime(provider: VoiceProviderId): Promise<VoiceProviderRuntime>;
 	switchProvider(nextProvider: VoiceProviderId): Promise<VoiceConfig>;
+	getLanStatus(): UnifiedLanStatus;
+	setLanEnabled(enabled: boolean): Promise<UnifiedLanStatus>;
 }
 
 async function loadProviderDescriptor(
@@ -68,6 +82,7 @@ export async function openVoiceSettingsModal(
 	const { pi, ctx } = options;
 	let config = options.readConfig();
 	let descriptor = await loadProviderDescriptor(config.provider);
+	const projectOverrideActive = options.hasProjectOverride();
 
 	await ctx.ui.custom<void>((tui, theme, _keybindings, done) => {
 		let activeTab: VoiceSettingsTab = "Voice";
@@ -105,6 +120,8 @@ export async function openVoiceSettingsModal(
 				return loaded?.provider === config.provider ? loaded : undefined;
 			},
 			ensureRuntime: () => options.ensureRuntime(config.provider),
+			getLanStatus: () => options.getLanStatus(),
+			setLanEnabled: (enabled) => options.setLanEnabled(enabled),
 		};
 
 		const shortcutInputSubmenu = (
@@ -146,6 +163,79 @@ export async function openVoiceSettingsModal(
 				};
 			};
 		};
+
+		const lanPortSubmenu: NonNullable<SettingItem["submenu"]> = (
+			current,
+			back,
+		): Component => {
+			inSubmenu = true;
+			const editor = new Input();
+			editor.setValue(current);
+			editor.focused = true;
+			editor.onEscape = () => {
+				inSubmenu = false;
+				back();
+			};
+			editor.onSubmit = (rawValue) => {
+				const trimmed = rawValue.trim();
+				if (!trimmed) {
+					inSubmenu = false;
+					back("");
+					return;
+				}
+				const parsed = Number(trimmed);
+				if (optionalPort(parsed) === undefined) {
+					reportError(
+						new Error(
+							`Port must be an integer from 1 to 65535 (empty uses default ${DEFAULT_VOICE_LAN_PORT})`,
+						),
+					);
+					return;
+				}
+				inSubmenu = false;
+				back(String(parsed));
+			};
+			return {
+				render: (width) => [
+					...wrap(
+						theme.bold(
+							`LAN server port (1-65535) · empty resets to ${DEFAULT_VOICE_LAN_PORT}`,
+						),
+						width,
+					),
+					"",
+					...editor.render(width),
+				],
+				invalidate: () => editor.invalidate(),
+				handleInput: (data) => editor.handleInput(data),
+			};
+		};
+
+		const buildLanItems = (): SettingItem[] => [
+			{
+				id: LAN_SERVER_FIELD_ID,
+				label: "Control server",
+				description:
+					"Let browsers on your network control this Pi session without signing in. Stops when the Pi session changes.",
+				currentValue: options.getLanStatus().running ? "on" : "off",
+				values: ["off", "on"],
+			},
+			{
+				id: LAN_PORT_FIELD_ID,
+				label: "LAN server port",
+				description: `HTTPS port for browser control (default ${DEFAULT_VOICE_LAN_PORT}); applies on next server start.`,
+				currentValue: String(config.lan.port ?? DEFAULT_VOICE_LAN_PORT),
+				submenu: lanPortSubmenu,
+			},
+			{
+				id: LAN_WEB_APP_FIELD_ID,
+				label: "Control server web app",
+				description:
+					"Serve the bundled browser UI or a custom static web app configured at lan.customWebAppPath.",
+				currentValue: config.lan.customWebApp ? "custom" : "bundled",
+				values: ["bundled", "custom"],
+			},
+		];
 
 		const buildShortcutItems = (): SettingItem[] => [
 			{
@@ -194,7 +284,7 @@ export async function openVoiceSettingsModal(
 			id: PROVIDER_FIELD_ID,
 			label: "Voice provider",
 			description:
-				"Active voice backend. Switching stops any active call or server and loads that provider's settings.",
+				"Active voice backend. Switching stops any active call and loads that provider's settings.",
 			currentValue: config.provider === "grok" ? "Grok" : "OpenAI",
 			values: ["OpenAI", "Grok"],
 		});
@@ -232,6 +322,9 @@ export async function openVoiceSettingsModal(
 			if (activeTab === "Voice") {
 				return [providerSwitcherItem(), ...tabFields];
 			}
+			if (activeTab === "LAN / Tools") {
+				return [...buildLanItems(), ...tabFields];
+			}
 			return tabFields;
 		};
 
@@ -250,11 +343,64 @@ export async function openVoiceSettingsModal(
 					config.provider === "grok" ? "Grok" : "OpenAI",
 				);
 			}
+			if (activeTab === "LAN / Tools") {
+				for (const item of buildLanItems()) {
+					target.updateValue(item.id, item.currentValue);
+				}
+			}
 			for (const field of currentFields) {
 				if (field.tab === activeTab) {
 					target.updateValue(field.id, field.currentValue);
 				}
 			}
+		};
+
+		const handleLanChange = (
+			id: string,
+			value: string,
+			target: SettingsList,
+		): void => {
+			if (id === LAN_SERVER_FIELD_ID) {
+				const previous = options.getLanStatus().running;
+				void options
+					.setLanEnabled(value === "on")
+					.then((status) => {
+						target.updateValue(id, status.running ? "on" : "off");
+						tui.requestRender();
+					})
+					.catch((error: unknown) => {
+						target.updateValue(id, previous ? "on" : "off");
+						reportError(error);
+						tui.requestRender();
+					});
+				return;
+			}
+			try {
+				const latest = options.readConfig();
+				const nextLan = { ...latest.lan };
+				if (id === LAN_PORT_FIELD_ID) {
+					const trimmed = value.trim();
+					if (!trimmed) {
+						delete nextLan.port;
+					} else {
+						const parsed = optionalPort(Number(trimmed));
+						if (parsed === undefined) {
+							throw new Error("Port must be an integer from 1 to 65535");
+						}
+						nextLan.port = parsed;
+					}
+				} else if (id === LAN_WEB_APP_FIELD_ID) {
+					nextLan.customWebApp = value === "custom";
+				}
+				const updated: VoiceConfig = { ...latest, lan: nextLan };
+				if (options.saveConfig(updated)) {
+					config = updated;
+				}
+			} catch (error) {
+				reportError(error);
+			}
+			syncListValues(target);
+			tui.requestRender();
 		};
 
 		const handleShortcutChange = (
@@ -369,6 +515,14 @@ export async function openVoiceSettingsModal(
 						handleProviderSwitch(value, next);
 						return;
 					}
+					if (
+						id === LAN_SERVER_FIELD_ID ||
+						id === LAN_PORT_FIELD_ID ||
+						id === LAN_WEB_APP_FIELD_ID
+					) {
+						handleLanChange(id, value, next);
+						return;
+					}
 					if (activeTab === "Shortcuts") {
 						handleShortcutChange(id, value, next);
 						return;
@@ -381,26 +535,43 @@ export async function openVoiceSettingsModal(
 		};
 
 		const renderToolsSection = (width: number): readonly string[] => {
-			if (descriptor.buildToolsSummary) {
-				const lines = descriptor.buildToolsSummary(providerContext);
-				return lines.length > 0 ? wrap(`\n${lines.join("\n")}`, width) : [];
-			}
 			let lines: string[];
 			try {
-				const tools = collectVoiceTools(pi, config.provider).definitions;
-				lines = [
-					"Registered voice tools · read-only",
-					...(tools.length > 0
-						? tools.map((tool) => `${tool.name} · ${tool.description}`)
-						: ["No custom voice tools registered"]),
-					"Register tools with @howaboua/pi-voice/tools, then /reload",
-				];
+				if (descriptor.buildToolsSummary) {
+					lines = descriptor.buildToolsSummary(providerContext);
+				} else {
+					const tools = collectVoiceTools(pi, config.provider).definitions;
+					lines = [
+						"Registered voice tools · read-only",
+						...(tools.length > 0
+							? tools.map((tool) => `${tool.name} · ${tool.description}`)
+							: ["No custom voice tools registered"]),
+						"Register tools with @howaboua/pi-voice/tools, then /reload",
+					];
+				}
 			} catch (error) {
 				lines = [
 					`Voice tools error: ${error instanceof Error ? error.message : String(error)}`,
 				];
 			}
-			return wrap(`\n${lines.join("\n")}`, width);
+			return lines.length > 0 ? wrap(`\n${lines.join("\n")}`, width) : [];
+		};
+
+		const buildLanDetails = (): string[] => {
+			const status = options.getLanStatus();
+			const customPath = config.lan.customWebAppPath;
+			const webApp = config.lan.customWebApp
+				? `custom ${customPath ? (isAbsolute(customPath) ? "global" : "per-directory") : "discovery"}`
+				: "bundled voice UI";
+			return [
+				`Web app: ${webApp} · port ${config.lan.port ?? DEFAULT_VOICE_LAN_PORT}${config.lan.customWebApp ? ` · ${customPath ?? "app discovery JSON"}` : ""}`,
+				...(status.running
+					? [
+							`Control server running (${status.targetProvider}) · stops when this Pi session changes`,
+							...status.urls,
+						]
+					: ["Control server is session-owned · stops with this Pi session"]),
+			];
 		};
 
 		const renderHelpSection = (width: number): readonly string[] => {
@@ -413,10 +584,11 @@ export async function openVoiceSettingsModal(
 				"/voice server · toggle LAN browser control server",
 				"/voice provider [openai|grok] · show or switch active voice provider",
 				"/voice setup · run audio setup guide (OpenAI)",
-				"/voice create · build custom LAN web app (OpenAI)",
+				"/voice create · build custom LAN web app",
 				"",
 				`Shortcuts (/reload after edits): voice ${config.shortcuts.voice || "disabled"} · dictation ${config.shortcuts.dictation || "disabled"} (${config.shortcuts.dictationMode}) · mute ${config.shortcuts.mute || "disabled"} · server ${config.shortcuts.server || "disabled"}`,
-				`Config: ${getVoiceConfigPath(getAgentDir())}`,
+				`Global config: ${getVoiceConfigPath(getAgentDir())}`,
+				`Project overrides (trusted folders): ${CONFIG_DIR_NAME}/pi-voice.json`,
 				"",
 				...descriptor.buildHelpLines(config, providerContext),
 			];
@@ -427,10 +599,19 @@ export async function openVoiceSettingsModal(
 
 		return {
 			render: (width) => {
-				const details =
+				const providerDetails =
 					activeTab === "LAN / Tools" || activeTab === "Voice"
 						? (descriptor.buildDetails?.(config, providerContext) ?? [])
 						: [];
+				const details = [
+					...(activeTab === "LAN / Tools" ? buildLanDetails() : []),
+					...providerDetails,
+					...(projectOverrideActive
+						? [
+								`Project override active (${CONFIG_DIR_NAME}/pi-voice.json) · edits here save globally`,
+							]
+						: []),
+				];
 				const bodyLines =
 					activeTab === "Help"
 						? renderHelpSection(width)

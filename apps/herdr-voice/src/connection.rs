@@ -30,10 +30,6 @@ pub enum Provider {
 }
 
 impl Provider {
-    pub fn is_openai(self) -> bool {
-        self == Self::Openai
-    }
-
     pub fn accepts(self, actual: Self) -> bool {
         self == actual
     }
@@ -183,10 +179,6 @@ impl Connection {
             .context("Voice server did not respond; check the connection")?
     }
 
-    pub async fn post(&self, path: &str, body: serde_json::Value) -> Result<()> {
-        self.post_response(path, body).await.map(|_| ())
-    }
-
     pub async fn stop_browser_call(&self, client: &str) -> Result<()> {
         let bytes = self
             .post_response(
@@ -209,17 +201,6 @@ impl Connection {
                 "The host did not acknowledge completed Stop; update its voice extension and run /reload in Pi, or stop the call from Pi"
             ),
         }
-    }
-
-    pub async fn stop_grok_call(&self) -> Result<()> {
-        let bytes = self
-            .post_response(
-                "/control",
-                serde_json::json!({"action":"stop", "shutdownServer":true}),
-            )
-            .await?;
-        let response = serde_json::from_slice::<serde_json::Value>(&bytes).ok();
-        Self::confirm_server_shutdown(response.as_ref())
     }
 
     fn confirm_server_shutdown(response: Option<&serde_json::Value>) -> Result<()> {

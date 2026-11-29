@@ -1,10 +1,11 @@
 import { isAbsolute } from "node:path";
 import { CONFIG_DIR_NAME } from "@earendil-works/pi-coding-agent";
-import { DEFAULT_OPENAI_LAN_PORT } from "../../config/defaults.ts";
+import { DEFAULT_VOICE_LAN_PORT } from "../../config/defaults.ts";
 import {
 	normalizeOpenAIContextReasoning,
 	normalizeOpenAIV3Voice,
 } from "../../config/schema.ts";
+import { createAudioDevicePicker } from "../../shared/device-picker.ts";
 import { collectVoiceTools } from "../../tools.ts";
 import {
 	OPENAI_CONTEXT_REASONING_LEVELS,
@@ -19,7 +20,7 @@ import {
 	type VoiceContextModel,
 } from "../../types.ts";
 import { ApiProviderPicker } from "./api-provider-picker.ts";
-import { nativeDevicePicker } from "./devices-picker.ts";
+import { listNativeAudioDevices } from "./devices.ts";
 import { hasRealtimeWebSearch } from "./realtime-web-search.ts";
 import {
 	getCodexVoiceSystemPromptChangelogPath,
@@ -48,8 +49,6 @@ export function createOpenAISettingsDescriptor(): ProviderSettingsDescriptor {
 			const { kind } = OPENAI_VOICE_MODEL_OPTIONS[openai.model];
 			const apiModel = kind !== "codex";
 			const webSearchAvailable = hasRealtimeWebSearch(context.pi);
-			const runtime = context.getRuntimeIfLoaded();
-			const serverRunning = runtime?.getLanStatus?.().running ?? false;
 
 			const contextModels = new Map<string, VoiceContextModel>();
 			for (const model of context.ctx.modelRegistry.getAvailable()) {
@@ -163,17 +162,33 @@ export function createOpenAISettingsDescriptor(): ProviderSettingsDescriptor {
 						currentValue: openai[key] ?? "System default",
 						submenu: (_value, back) => {
 							context.setInSubmenu(true);
-							return nativeDevicePicker(
-								key,
-								openai[key],
-								(selected) => {
+							return createAudioDevicePicker({
+								title: key === "inputDevice" ? "Microphone" : "Speaker",
+								current: openai[key],
+								loadDevices: async (signal) => {
+									const devices = await listNativeAudioDevices(
+										signal,
+										openai.customRustBinariesDir,
+									);
+									const available =
+										key === "inputDevice" ? devices.inputs : devices.outputs;
+									return available.map((device) => ({
+										id: device.id,
+										label:
+											device.name +
+											(device.is_default ? " (system default)" : ""),
+										description: device.id,
+									}));
+								},
+								done: (selected) => {
 									context.setInSubmenu(false);
 									back(selected);
 								},
-								context.theme,
-								() => context.tui.requestRender(),
-								openai.customRustBinariesDir,
-							);
+								theme: context.theme,
+								requestRender: () => context.tui.requestRender(),
+								footerHint:
+									"Applies on the next local voice or dictation start. Browser audio uses browser devices; handed-off audio stays on its source",
+							});
 						},
 						apply: (value, current) => {
 							const next = { ...current.openai, audioSetupCompleted: true };
@@ -240,14 +255,15 @@ export function createOpenAISettingsDescriptor(): ProviderSettingsDescriptor {
 					currentValue:
 						openai.contextModel === "current"
 							? "Default"
-							: openai.contextModel
+							: openai.contextModel !== null
 								? formatContextModel(openai.contextModel)
 								: "off",
 					values: [
 						"Default",
 						"off",
 						...new Set([
-							...(openai.contextModel && openai.contextModel !== "current"
+							...(openai.contextModel !== null &&
+							openai.contextModel !== "current"
 								? [formatContextModel(openai.contextModel)]
 								: []),
 							...[...contextModels.keys()].sort(),
@@ -255,29 +271,28 @@ export function createOpenAISettingsDescriptor(): ProviderSettingsDescriptor {
 					],
 					rebuildOnChange: true,
 					apply: (value, current) => {
-						const { contextModel: _contextModel, ...rest } = current.openai;
 						if (value === "off") {
 							return {
 								...current,
-								openai: { ...rest, refreshRealtimeAfterCompaction: false },
+								openai: {
+									...current.openai,
+									contextModel: null,
+									refreshRealtimeAfterCompaction: false,
+								},
 							};
 						}
 						if (value === "Default") {
 							return {
 								...current,
-								openai: { ...rest, contextModel: "current" },
+								openai: { ...current.openai, contextModel: "current" },
 							};
 						}
 						const selected = contextModels.get(value);
 						return {
 							...current,
 							openai: {
-								...rest,
-								...(selected
-									? { contextModel: selected }
-									: current.openai.contextModel
-										? { contextModel: current.openai.contextModel }
-										: {}),
+								...current.openai,
+								contextModel: selected ?? current.openai.contextModel,
 							},
 						};
 					},
@@ -303,13 +318,13 @@ export function createOpenAISettingsDescriptor(): ProviderSettingsDescriptor {
 					description:
 						"After compaction or window rollover, replace the active call with a fresh context summary. Requires a Voice context model.",
 					currentValue: openai.refreshRealtimeAfterCompaction ? "on" : "off",
-					values: openai.contextModel ? ["off", "on"] : ["off"],
+					values: openai.contextModel !== null ? ["off", "on"] : ["off"],
 					apply: (value, current) => ({
 						...current,
 						openai: {
 							...current.openai,
 							refreshRealtimeAfterCompaction:
-								Boolean(current.openai.contextModel) && value === "on",
+								current.openai.contextModel !== null && value === "on",
 						},
 					}),
 				},
@@ -340,38 +355,7 @@ export function createOpenAISettingsDescriptor(): ProviderSettingsDescriptor {
 							},
 						]
 					: []),
-				// LAN / Tools tab
-				{
-					tab: "LAN / Tools",
-					id: "openai-server",
-					label: "Control server",
-					description:
-						"Let browsers on your network control this Pi session without signing in. Stops when the Pi session changes.",
-					currentValue: serverRunning ? "on" : "off",
-					values: ["off", "on"],
-					rebuildOnChange: true,
-					apply: async (value) => {
-						const activeRuntime = await context.ensureRuntime();
-						if (activeRuntime.setLanEnabled) {
-							await activeRuntime.setLanEnabled(value === "on", context.ctx);
-						}
-						return undefined;
-					},
-				},
-				{
-					tab: "LAN / Tools",
-					id: "openai-web-app",
-					label: "Control server web app",
-					currentValue: openai.lan.customWebApp ? "custom" : "bundled",
-					values: ["bundled", "custom"],
-					apply: (value, current) => ({
-						...current,
-						openai: {
-							...current.openai,
-							lan: { ...current.openai.lan, customWebApp: value === "custom" },
-						},
-					}),
-				},
+				// LAN / Tools tab (top-level LAN settings live in modal.ts)
 				...(kind === "realtime"
 					? [
 							{
@@ -412,15 +396,15 @@ export function createOpenAISettingsDescriptor(): ProviderSettingsDescriptor {
 			context: ProviderSettingsContext,
 		): string[] {
 			const openai = config.openai;
-			const status = context.getRuntimeIfLoaded()?.getLanStatus?.();
-			const customPath = openai.lan.customWebAppPath;
-			const webApp = openai.lan.customWebApp
+			const status = context.getLanStatus();
+			const customPath = config.lan.customWebAppPath;
+			const webApp = config.lan.customWebApp
 				? `custom ${customPath ? (isAbsolute(customPath) ? "global" : "per-directory") : "discovery"}`
 				: "bundled";
 			return [
 				`Audio: input ${openai.inputDevice ?? "system default"} · output ${openai.outputDevice ?? "system default"}`,
-				`Web app: ${webApp} · port ${openai.lan.port ?? DEFAULT_OPENAI_LAN_PORT} (set openai.lan.port in config)${openai.lan.customWebApp ? ` · ${customPath ?? "app discovery JSON"}` : ""}`,
-				...(status?.running
+				`Web app: ${webApp} · port ${config.lan.port ?? DEFAULT_VOICE_LAN_PORT} (set lan.port in config)${config.lan.customWebApp ? ` · ${customPath ?? "app discovery JSON"}` : ""}`,
+				...(status.running
 					? [
 							"Control server running · stops when this Pi session changes",
 							...status.urls,
@@ -432,7 +416,6 @@ export function createOpenAISettingsDescriptor(): ProviderSettingsDescriptor {
 			return [
 				"OpenAI voice models: codex-live-1.1 (legacy /login openai-codex), api-live-1.1, realtime-2.1, realtime-2.1-mini (API key).",
 				"Dictation uses /login openai-codex independently of the selected voice model.",
-				"Commands: /voice local, /voice dictate, /voice cancel, /voice mute, /voice stop, /voice server, /voice create, /voice setup",
 				`Realtime prompt: ${getCodexVoiceSystemPromptPath()}`,
 				`Project prompt append: ${CONFIG_DIR_NAME}/${REALTIME_SYSTEM_PROMPT_BASENAME}`,
 				`Prompt changelog: ${getCodexVoiceSystemPromptChangelogPath()}`,

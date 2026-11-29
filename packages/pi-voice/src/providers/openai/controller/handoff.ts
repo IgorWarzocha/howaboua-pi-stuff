@@ -2,7 +2,7 @@ import type { ActiveVoiceGuard } from "../../../active-owner.ts";
 import type { VoiceControllerRuntime } from "./start.ts";
 import { VOICE_STATUS_KEY, type VoiceSession } from "./support.ts";
 import type { RealtimeConversation } from "../conversation/session.ts";
-import type { TransferredVoiceControls } from "../handoff-contract.ts";
+import type { TransferredVoiceControls } from "../../../shared/handoff-contract.ts";
 import type { CapturedHandoffAudio } from "../handoff-peer.ts";
 
 interface HandoffCallbacks {

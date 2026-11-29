@@ -4,7 +4,7 @@ import {
 	type RealtimePeerEvent,
 	MAX_REALTIME_SDP_BYTES,
 } from "./conversation/peer.ts";
-import type { TransferredVoiceControls } from "./handoff-contract.ts";
+import type { TransferredVoiceControls } from "../../shared/handoff-contract.ts";
 import { CANCELLED, interruptible } from "./cancellation.ts";
 import {
 	type HandoffNotification,

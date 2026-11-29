@@ -31,7 +31,7 @@ import {
 } from "./controller/support.ts";
 import type { RealtimeConversation } from "./conversation/session.ts";
 import type { CapturedHandoffAudio } from "./handoff-peer.ts";
-import type { LanPlaybackDiagnostics } from "./lan/browser-connections.ts";
+import type { LanPlaybackDiagnostics } from "../../lan/bridge.ts";
 import type { CodexVoiceSessionMessages } from "./session-messages.ts";
 import type { CodexVoiceMode } from "./ui.ts";
 

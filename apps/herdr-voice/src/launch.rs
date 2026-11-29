@@ -187,15 +187,8 @@ async fn prepare_inner(request: Prepare, created: &mut Option<String>) -> Result
     {
         bail!("The Pi pane changed during voice startup; select it again");
     }
-    let certificate_dir = match request.provider {
-        Provider::Grok => "grok-lan",
-        Provider::Openai => "lan-voice",
-    };
     let pem = core
-        .read(
-            &on,
-            &format!("{agent_dir}/{certificate_dir}/certificate.pem"),
-        )
+        .read(&on, &format!("{agent_dir}/lan-voice/certificate.pem"))
         .await?;
     native_tls::Certificate::from_pem(pem.as_bytes())
         .context("Pi returned an invalid server certificate")?;

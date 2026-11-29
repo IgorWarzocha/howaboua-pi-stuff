@@ -4,6 +4,11 @@ import type {
 	Theme,
 } from "@earendil-works/pi-coding-agent";
 import type { SettingItem } from "@earendil-works/pi-tui";
+import type {
+	LanVoiceProviderBridge,
+	UnifiedLanControllerHandle,
+	UnifiedLanStatus,
+} from "./lan/bridge.ts";
 
 export const VOICE_PROVIDERS = ["openai", "grok"] as const;
 export type VoiceProviderId = (typeof VOICE_PROVIDERS)[number];
@@ -18,6 +23,12 @@ export interface VoiceShortcutsConfig {
 	dictationMode: DictationShortcutMode;
 	mute: string;
 	server: string;
+}
+
+export interface VoiceLanSection {
+	customWebApp: boolean;
+	customWebAppPath?: string | undefined;
+	port?: number | undefined;
 }
 
 export const OPENAI_VOICE_MODELS = [
@@ -85,13 +96,7 @@ export interface VoiceContextModel {
 	modelId: string;
 }
 
-export type OpenAIContextModelSetting = VoiceContextModel | "current";
-
-export interface OpenAIVoiceLanSection {
-	customWebApp: boolean;
-	customWebAppPath?: string | undefined;
-	port?: number | undefined;
-}
+export type OpenAIContextModelSetting = VoiceContextModel | "current" | null;
 
 export interface OpenAIVoiceSection {
 	model: OpenAIVoiceModel;
@@ -106,14 +111,13 @@ export interface OpenAIVoiceSection {
 	audioSetupCompleted: boolean;
 	delegationAcknowledgements: boolean;
 	forwardReasoningSummaries: boolean;
-	contextModel?: OpenAIContextModelSetting | undefined;
+	contextModel: OpenAIContextModelSetting;
 	contextReasoning: OpenAIContextReasoning;
 	taskDelegationModel: string;
 	taskDelegationReasoning: OpenAIContextReasoning;
 	inputDevice?: string | undefined;
 	outputDevice?: string | undefined;
 	customRustBinariesDir?: string | undefined;
-	lan: OpenAIVoiceLanSection;
 }
 
 export const GROK_VOICES = [
@@ -173,7 +177,6 @@ export interface GrokVoiceSection {
 	voice: string;
 	alternateVoice: string;
 	model: string;
-	port: number;
 	speed: number;
 	silenceSeconds: number;
 	language: string;
@@ -189,6 +192,7 @@ export interface GrokVoiceSection {
 export interface VoiceConfig {
 	provider: VoiceProviderId;
 	shortcuts: VoiceShortcutsConfig;
+	lan: VoiceLanSection;
 	openai: OpenAIVoiceSection;
 	grok: GrokVoiceSection;
 }
@@ -204,6 +208,17 @@ export interface VoiceHandoffChannel {
 	onMessage(listener: (message: unknown) => void): () => void;
 	onClose(listener: (error: Error) => void): () => void;
 	close(): void;
+}
+
+export interface TransferredVoiceControls {
+	readonly inputMuted: boolean;
+	setInputMuted(muted: boolean): void;
+	stop(): Promise<void>;
+	stopCall?(): Promise<void>;
+	startCall?(): Promise<void>;
+	sendText(text: string): Promise<void>;
+	rpc(body: Record<string, unknown>): Promise<unknown>;
+	onSessionEvent(listener: (event: string, data: unknown) => void): () => void;
 }
 
 export interface VoiceLanServiceStatus {
@@ -252,8 +267,7 @@ export type VoiceShortcutAction =
 	| "dictate-toggle"
 	| "dictate-start"
 	| "dictate-finish"
-	| "mute"
-	| "server";
+	| "mute";
 
 export type VoicePiEventName =
 	| "session_start"
@@ -283,41 +297,27 @@ export type VoicePiEventName =
 
 export interface VoiceProviderRuntimeDeps {
 	pi: ExtensionAPI;
-	getConfig(): VoiceConfig;
-	readConfig(): VoiceConfig;
-	writeConfig(config: VoiceConfig): { ok: true } | { ok: false; error: string };
+	getGlobalConfig(): VoiceConfig;
+	getEffectiveConfig(ctx?: ExtensionContext): VoiceConfig;
+	writeGlobalConfig(
+		config: VoiceConfig,
+	): { ok: true } | { ok: false; error: string };
 	getConfigPath(): string;
 	getContext(): ExtensionContext | undefined;
 	remoteApps: VoiceRemoteAppsHost;
+	lan: UnifiedLanControllerHandle;
 }
 
 export interface VoiceProviderRuntime {
 	readonly provider: VoiceProviderId;
 	readonly audioTransport: VoiceAudioTransport;
+	createLanBridge(): LanVoiceProviderBridge;
 	handleLocal(ctx: ExtensionContext): Promise<void>;
 	handleDictate(ctx: ExtensionContext): Promise<void>;
 	handleCancel(ctx: ExtensionContext): Promise<void>;
 	handleMute(ctx: ExtensionContext): Promise<void> | void;
 	handleStop(ctx: ExtensionContext): Promise<void>;
 	handleSetup(ctx: ExtensionContext): Promise<void>;
-	handleCreate(ctx: ExtensionContext): Promise<void>;
-	handleServer(ctx: ExtensionContext): Promise<void>;
-	handleServerEnsure(
-		ctx: ExtensionContext,
-		args: { requestId?: string | undefined },
-	): Promise<void>;
-	handleServerStatus(
-		ctx: ExtensionContext,
-		args: { requestId?: string | undefined },
-	): Promise<void>;
-	handleServerConnect(
-		ctx: ExtensionContext,
-		args: {
-			browserRoute: string;
-			requestId: string;
-			explicitUrl?: string | undefined;
-		},
-	): Promise<void>;
 	handleShortcut(
 		action: VoiceShortcutAction,
 		ctx: ExtensionContext,
@@ -332,13 +332,6 @@ export interface VoiceProviderRuntime {
 		event: unknown,
 		ctx: ExtensionContext,
 	): Promise<void> | void;
-	ensureLanService?(ctx: ExtensionContext): Promise<VoiceLanServiceStatus>;
-	getLanStatus?(): VoiceLanServiceStatus;
-	setLanEnabled?(
-		enabled: boolean,
-		ctx: ExtensionContext,
-	): Promise<VoiceLanServiceStatus>;
-	attachRemoteApp?(apps: VoiceRemoteAppsHost): void;
 	handoffStatus(): { active: boolean; busy: boolean };
 	handoffDepart(channel: VoiceHandoffChannel): Promise<void>;
 	handoffArrive(
@@ -378,6 +371,8 @@ export interface ProviderSettingsContext {
 	setInSubmenu(inSubmenu: boolean): void;
 	getRuntimeIfLoaded(): VoiceProviderRuntime | undefined;
 	ensureRuntime(): Promise<VoiceProviderRuntime>;
+	getLanStatus(): UnifiedLanStatus;
+	setLanEnabled(enabled: boolean): Promise<UnifiedLanStatus>;
 }
 
 export interface ProviderSettingsDescriptor {

@@ -14,6 +14,7 @@ import {
 	type OpenAIVoiceSection,
 	VOICE_PROVIDERS,
 	type VoiceConfig,
+	type VoiceLanSection,
 	type VoiceProviderId,
 	type VoiceShortcutsConfig,
 } from "../types.ts";
@@ -22,6 +23,7 @@ import {
 	DEFAULT_GROK_VOICE_SECTION,
 	DEFAULT_OPENAI_VOICE_SECTION,
 	DEFAULT_VOICE_CONTEXT_REASONING,
+	DEFAULT_VOICE_LAN_SECTION,
 	DEFAULT_VOICE_SHORTCUTS,
 } from "./defaults.ts";
 
@@ -61,7 +63,7 @@ function nonEmptyString(value: unknown, fallback: string): string {
 	return typeof value === "string" && value.trim() ? value.trim() : fallback;
 }
 
-function optionalPort(value: unknown): number | undefined {
+export function optionalPort(value: unknown): number | undefined {
 	return typeof value === "number" &&
 		Number.isInteger(value) &&
 		value >= 1 &&
@@ -216,14 +218,55 @@ function normalizeVoiceShortcuts(
 	return result;
 }
 
+function normalizeVoiceLanSection(
+	value: unknown,
+	base: VoiceLanSection = DEFAULT_VOICE_LAN_SECTION,
+	strict = false,
+): VoiceLanSection {
+	if (!isRecord(value)) {
+		if (strict) throw new Error("Invalid LAN voice settings");
+		return { ...base };
+	}
+	const hasPath = Object.hasOwn(value, "customWebAppPath");
+	const customWebAppPath = hasPath
+		? optionalBoundedString(value["customWebAppPath"])
+		: base.customWebAppPath;
+	let port = base.port;
+	if (Object.hasOwn(value, "port")) {
+		if (value["port"] === undefined || value["port"] === null) {
+			port = undefined;
+		} else {
+			const parsed = optionalPort(value["port"]);
+			if (parsed !== undefined) port = parsed;
+			else if (strict)
+				throw new Error("Port must be an integer from 1 to 65535");
+		}
+	}
+	let customWebApp = base.customWebApp;
+	if (value["customWebApp"] !== undefined) {
+		if (typeof value["customWebApp"] === "boolean") {
+			customWebApp = value["customWebApp"];
+		} else if (strict) {
+			throw new Error("customWebApp must be a boolean");
+		}
+	}
+	return {
+		customWebApp,
+		...(customWebAppPath ? { customWebAppPath } : {}),
+		...(port !== undefined ? { port } : {}),
+	};
+}
+
 function normalizeOpenAIContextModel(
 	value: unknown,
-): OpenAIContextModelSetting | undefined {
+	fallback: OpenAIContextModelSetting,
+): OpenAIContextModelSetting {
+	if (value === null || value === "off") return null;
 	if (value === "current") return "current";
-	if (!isRecord(value)) return undefined;
+	if (!isRecord(value)) return fallback;
 	const provider = optionalBoundedString(value["provider"]);
 	const modelId = optionalBoundedString(value["modelId"]);
-	return provider && modelId ? { provider, modelId } : undefined;
+	return provider && modelId ? { provider, modelId } : fallback;
 }
 
 function normalizeOpenAIVoiceSection(
@@ -231,25 +274,26 @@ function normalizeOpenAIVoiceSection(
 	base: OpenAIVoiceSection = DEFAULT_OPENAI_VOICE_SECTION,
 ): OpenAIVoiceSection {
 	if (!isRecord(value)) return structuredClone(base);
-	const lan = isRecord(value["lan"]) ? value["lan"] : {};
-	const customWebAppPath = optionalBoundedString(lan["customWebAppPath"]);
-	const port = optionalPort(lan["port"]);
-	const inputDevice = optionalBoundedString(value["inputDevice"]);
-	const outputDevice = optionalBoundedString(value["outputDevice"]);
-	const customRustBinariesDir = optionalBoundedString(
-		value["customRustBinariesDir"],
-	);
-	const hasExplicitContextModel = Object.hasOwn(value, "contextModel");
-	const contextModel = hasExplicitContextModel
-		? value["contextModel"] === null || value["contextModel"] === undefined
-			? undefined
-			: normalizeOpenAIContextModel(value["contextModel"])
+	const inputDevice = Object.hasOwn(value, "inputDevice")
+		? optionalBoundedString(value["inputDevice"])
+		: base.inputDevice;
+	const outputDevice = Object.hasOwn(value, "outputDevice")
+		? optionalBoundedString(value["outputDevice"])
+		: base.outputDevice;
+	const customRustBinariesDir = Object.hasOwn(value, "customRustBinariesDir")
+		? optionalBoundedString(value["customRustBinariesDir"])
+		: base.customRustBinariesDir;
+	const hasExplicitContextModel =
+		Object.hasOwn(value, "contextModel") && value["contextModel"] !== undefined;
+	const contextModel: OpenAIContextModelSetting = hasExplicitContextModel
+		? normalizeOpenAIContextModel(value["contextModel"], base.contextModel)
 		: base.contextModel;
 	const rawRefresh =
 		typeof value["refreshRealtimeAfterCompaction"] === "boolean"
 			? value["refreshRealtimeAfterCompaction"]
 			: base.refreshRealtimeAfterCompaction;
-	const refreshRealtimeAfterCompaction = contextModel ? rawRefresh : false;
+	const refreshRealtimeAfterCompaction =
+		contextModel !== null ? rawRefresh : false;
 	return {
 		model: normalizeOpenAIVoiceModel(value["model"]) ?? base.model,
 		apiProvider:
@@ -287,7 +331,7 @@ function normalizeOpenAIVoiceSection(
 			typeof value["forwardReasoningSummaries"] === "boolean"
 				? value["forwardReasoningSummaries"]
 				: base.forwardReasoningSummaries,
-		...(contextModel !== undefined ? { contextModel } : {}),
+		contextModel,
 		contextReasoning: normalizeOpenAIContextReasoning(
 			value["contextReasoning"],
 			base.contextReasoning,
@@ -303,14 +347,6 @@ function normalizeOpenAIVoiceSection(
 		...(inputDevice ? { inputDevice } : {}),
 		...(outputDevice ? { outputDevice } : {}),
 		...(customRustBinariesDir ? { customRustBinariesDir } : {}),
-		lan: {
-			customWebApp:
-				typeof lan["customWebApp"] === "boolean"
-					? lan["customWebApp"]
-					: base.lan.customWebApp,
-			...(customWebAppPath ? { customWebAppPath } : {}),
-			...(port ? { port } : {}),
-		},
 	};
 }
 
@@ -371,10 +407,10 @@ export function normalizeGrokVoiceSection(
 			}
 			case "contextReasoning":
 				if (
+					typeof supplied === "string" &&
 					(GROK_CONTEXT_REASONING_LEVELS as readonly string[]).includes(
-						String(supplied),
-					) &&
-					typeof supplied === "string"
+						supplied,
+					)
 				) {
 					result.contextReasoning = supplied as GrokContextReasoning;
 				} else if (strict) {
@@ -404,18 +440,6 @@ export function normalizeGrokVoiceSection(
 					result[key] = supplied.trim();
 				} else if (strict) {
 					throw new Error(`${key} must be a nonempty ID`);
-				}
-				break;
-			case "port":
-				if (
-					typeof supplied === "number" &&
-					Number.isInteger(supplied) &&
-					supplied >= 1 &&
-					supplied <= 65_535
-				) {
-					result.port = supplied;
-				} else if (strict) {
-					throw new Error("Port must be an integer from 1 to 65535");
 				}
 				break;
 			case "speed":
@@ -469,6 +493,17 @@ export function normalizeVoiceConfig(
 	if (strict && value["provider"] !== undefined && !provider) {
 		throw new Error("Voice provider must be openai or grok");
 	}
+	// Back-compat: if a pre-consolidation pi-voice.json stored lan under openai.lan or grok.port.
+	const rawOpenai = isRecord(value["openai"]) ? value["openai"] : undefined;
+	const rawGrok = isRecord(value["grok"]) ? value["grok"] : undefined;
+	const legacyLan =
+		value["lan"] !== undefined
+			? value["lan"]
+			: isRecord(rawOpenai?.["lan"])
+				? rawOpenai["lan"]
+				: rawGrok && optionalPort(rawGrok["port"]) !== undefined
+					? { port: rawGrok["port"] }
+					: undefined;
 	return {
 		provider: provider ?? "openai",
 		shortcuts:
@@ -479,20 +514,85 @@ export function normalizeVoiceConfig(
 						strict,
 					)
 				: { ...DEFAULT_VOICE_SHORTCUTS },
+		lan:
+			legacyLan !== undefined
+				? normalizeVoiceLanSection(legacyLan, DEFAULT_VOICE_LAN_SECTION, strict)
+				: { ...DEFAULT_VOICE_LAN_SECTION },
 		openai:
-			value["openai"] !== undefined
-				? normalizeOpenAIVoiceSection(
-						value["openai"],
-						DEFAULT_OPENAI_VOICE_SECTION,
-					)
+			rawOpenai !== undefined
+				? normalizeOpenAIVoiceSection(rawOpenai, DEFAULT_OPENAI_VOICE_SECTION)
 				: structuredClone(DEFAULT_OPENAI_VOICE_SECTION),
 		grok:
-			value["grok"] !== undefined
-				? normalizeGrokVoiceSection(
-						value["grok"],
-						DEFAULT_GROK_VOICE_SECTION,
-						strict,
-					)
+			rawGrok !== undefined
+				? normalizeGrokVoiceSection(rawGrok, DEFAULT_GROK_VOICE_SECTION, strict)
 				: { ...DEFAULT_GROK_VOICE_SECTION },
 	};
+}
+
+function deepMergeRecords(
+	base: Record<string, unknown>,
+	override: Record<string, unknown>,
+): Record<string, unknown> {
+	const merged: Record<string, unknown> = { ...base };
+	for (const [key, value] of Object.entries(override)) {
+		if (value === undefined) continue;
+		const previous = merged[key];
+		merged[key] =
+			isRecord(previous) && isRecord(value)
+				? deepMergeRecords(previous, value)
+				: value;
+	}
+	return merged;
+}
+
+/**
+ * Strip machine/startup-only fields from a trusted project override document
+ * before layering onto global voice settings.
+ */
+function stripGlobalOnlyProjectFields(
+	document: Record<string, unknown>,
+): Record<string, unknown> {
+	const next: Record<string, unknown> = { ...document };
+	delete next["shortcuts"];
+	if (isRecord(next["openai"])) {
+		const openai: Record<string, unknown> = { ...next["openai"] };
+		delete openai["audioSetupCompleted"];
+		delete openai["customRustBinariesDir"];
+		next["openai"] = openai;
+	}
+	return next;
+}
+
+/**
+ * Layer trusted project overrides onto global voice config.
+ * Explicit `openai.contextModel: null` overrides a global summary model and
+ * automatically disables `refreshRealtimeAfterCompaction`.
+ */
+export function resolveEffectiveVoiceConfig(
+	globalConfig: VoiceConfig,
+	projectDocument: Record<string, unknown> | undefined,
+): VoiceConfig {
+	if (!projectDocument) return globalConfig;
+	const safeOverride = stripGlobalOnlyProjectFields(projectDocument);
+	const merged = deepMergeRecords(
+		globalConfig as unknown as Record<string, unknown>,
+		safeOverride,
+	);
+	// Preserve explicit null contextModel even if deepMergeRecords encountered an object.
+	const projectOpenai = isRecord(safeOverride["openai"])
+		? safeOverride["openai"]
+		: undefined;
+	const mergedOpenai = isRecord(merged["openai"])
+		? merged["openai"]
+		: undefined;
+	if (
+		projectOpenai &&
+		mergedOpenai &&
+		Object.hasOwn(projectOpenai, "contextModel") &&
+		(projectOpenai["contextModel"] === null ||
+			projectOpenai["contextModel"] === "off")
+	) {
+		mergedOpenai["contextModel"] = null;
+	}
+	return normalizeVoiceConfig(merged, false);
 }

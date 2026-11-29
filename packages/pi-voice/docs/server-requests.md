@@ -1,14 +1,18 @@
 # Starting browser control from another process
 
-`/voice server ensure [UUID] [openai|grok]` starts the LAN listener if stopped and leaves an existing listener untouched. `/voice server status [UUID] [openai|grok]` reports its current state without starting it. Both serialize behind earlier server operations. Bare `/voice server` toggles browser control for the active provider.
+`@howaboua/pi-voice` runs a single unified session-owned LAN HTTPS/WSS server (`lan.port`, default `43120`, TLS certificate in `<agentDir>/lan-voice/`) shared by both OpenAI and Grok voice providers.
+
+`/voice server ensure [UUID] [openai|grok]` starts the unified LAN listener if stopped and leaves an existing idle listener untouched. `/voice server status [UUID] [openai|grok]` reports its current state without starting it or loading any voice provider. Bare `/voice server` toggles browser control for the active provider.
 
 `/voice server connect <browser-route> <UUID-v4-request-id> [server-url] [openai|grok]` ensures the listener, opens a voice tab on the selected Pi Browser route (`@howaboua/pi-browser`), and starts voice once. Use `local` for this machine's browser or an explicitly configured remote route. It reports success only after the page acknowledges listening with the browser microphone connected.
 
-When `[openai|grok]` is omitted, the command uses the configured active provider in `pi-voice.json`. Passing an explicit provider targets that provider directly without mutating the user's saved default provider (disposing the other provider's runtime first if it was loaded).
+When `[openai|grok]` is omitted, the command targets the effective active provider from `pi-voice.json` (plus any trusted `.pi/pi-voice.json` override). Passing an explicit provider targets that provider without mutating the user's saved default provider:
+
+- Read-only `status` never loads, switches, or disposes a voice provider.
+- `ensure` refuses cleanly with an error receipt if a voice call or dictation is currently active on the *other* provider (it never clobbers an active call).
+- `connect` refuses cleanly with an error receipt if any voice call or attached browser audio is already active. Repeating its request ID during the current Pi runtime replays the original receipt without another browser action.
 
 The default URL uses this server's hostname for remote browsers. Local browsers prefer a returned `localhost` URL, falling back to the server hostname. An explicit URL must appear in the running listener's URLs. Remote browsers cannot use loopback URLs.
-
-Connect refuses to replace an active call or attached browser. Repeating its request ID during the current Pi runtime replays the original receipt without another browser action.
 
 ## Machine-readable receipts
 

@@ -117,14 +117,10 @@ async fn execute(
         Some(Ok(audio)) => audio,
         other => {
             let stopped = if other.is_none() && *cancel.borrow() == Some(true) {
-                match options.provider {
-                    Provider::Grok => connection.stop_grok_call().await
-                        .context("Local audio released, but ending the selected host call was not confirmed; stop it from Pi"),
-                    // No transport client owns the browser call yet; do not stop another device's call.
-                    Provider::Openai => Err(anyhow::anyhow!(
-                        "Connection cancelled before host shutdown could be confirmed; stop the selected voice listener from Pi"
-                    )),
-                }
+                // No transport client owns the browser call yet; do not stop another device's call.
+                Err(anyhow::anyhow!(
+                    "Connection cancelled before host shutdown could be confirmed; stop the selected voice listener from Pi"
+                ))
             } else {
                 Ok(())
             };
@@ -147,20 +143,15 @@ async fn execute(
     let audio_closed = audio.close().await;
     let stopped = if end_call {
         let stop = async {
-            match options.provider {
-                Provider::Openai => {
-                    if let Some(transport) = transport.as_mut() {
-                        // HTTP below confirms completion; a failed WS send is not an ACK.
-                        let _ = tokio::time::timeout(
-                            Duration::from_secs(1),
-                            transport.send(json!({"type":"release"})),
-                        )
-                        .await;
-                    }
-                    connection.stop_browser_call(&client).await
-                }
-                Provider::Grok => connection.stop_grok_call().await,
+            if let Some(transport) = transport.as_mut() {
+                // HTTP below confirms completion; a failed WS send is not an ACK.
+                let _ = tokio::time::timeout(
+                    Duration::from_secs(1),
+                    transport.send(json!({"type":"release"})),
+                )
+                .await;
             }
+            connection.stop_browser_call(&client).await
         }
         .await;
         stop.context("Local audio released, but ending the selected host call was not confirmed; stop it from Pi")
@@ -289,7 +280,7 @@ async fn conversation(
     *owned_transport = Some(
         tokio::time::timeout(
             Duration::from_secs(15),
-            Transport::open(connection, options.provider, client, None),
+            Transport::open(connection, client, None),
         )
         .await
         .context("Voice connection timed out; check the selected server and certificate")??,
@@ -324,10 +315,7 @@ async fn conversation(
                     let result = async {
                         if !playback.active { bail!("Voice is still connecting; wait before changing mute"); }
                         playback.mute(muted, audio, status).await?;
-                        match options.provider {
-                            Provider::Openai => transport.send(json!({"type":"mute","muted":muted})).await?,
-                            Provider::Grok => connection.post("/control", json!({"action":"mute","muted":muted})).await?,
-                        }
+                        transport.send(json!({"type":"mute","muted":muted})).await?;
                         Ok(())
                     }.await;
                     let failed = result.is_err();
@@ -368,23 +356,13 @@ async fn conversation(
                     playback.host_diagnostics = value["nativeAudioDiagnostics"].as_u64() == Some(1);
                 },
                 Some("native_audio_diagnostics_ack") => playback.diagnostics.ack(&value),
-                Some("active") if options.provider.is_openai() => {
+                Some("active") => {
                     playback.active = true;
                     playback.input_ready = true;
                     playback.suppressed = value["speakerSuppressed"].as_bool().unwrap_or(false);
                     let muted = playback.resume_muted.take().unwrap_or(value["muted"].as_bool().unwrap_or(false));
                     playback.mute(muted, audio, status).await?;
                     transport.send(json!({"type":"mute","muted":muted})).await?;
-                },
-                Some("ready") if options.provider == Provider::Grok => {
-                    // RemoteAudio is ready to receive PCM before provider startup completes.
-                    playback.input_ready = true;
-                    audio.set_muted(playback.muted).await?;
-                },
-                Some("state") if options.provider == Provider::Grok => {
-                    playback.active = matches!(value["status"].as_str(), Some("listening" | "responding" | "speaking" | "ending"));
-                    playback.mute(value["muted"].as_bool().context("Invalid remote mute state")?, audio, status).await?;
-                    if value["status"].as_str() == Some("idle") { return Ok(()); }
                 },
                 Some("mute") => playback.mute(value["muted"].as_bool().context("Invalid remote mute state")?, audio, status).await?,
                 Some("clear") => playback.clear(audio).await?,
@@ -394,12 +372,8 @@ async fn conversation(
                 },
                 Some("drain") => {
                     let id = &value["id"];
-                    if options.provider == Provider::Grok {
-                        id.as_u64().context("Invalid playback completion request")?;
-                    } else {
-                        uuid::Uuid::parse_str(id.as_str().context("Invalid playback completion request")?)
-                            .context("Invalid playback completion request")?;
-                    }
+                    uuid::Uuid::parse_str(id.as_str().context("Invalid playback completion request")?)
+                        .context("Invalid playback completion request")?;
                     playback.drains.push_back(id.clone());
                     playback.next_drain(audio).await?;
                 },
@@ -408,7 +382,7 @@ async fn conversation(
                     return Ok(());
                 },
                 Some("error") => bail!("{}", value["message"].as_str().unwrap_or("Voice failed; check Pi and reconnect")),
-                Some("takeover") if options.provider.is_openai() => {
+                Some("takeover") => {
                     let token = value["token"].as_str().context("Invalid voice transfer request")?;
                     uuid::Uuid::parse_str(token).context("Invalid voice transfer token")?;
                     playback.resume_muted = Some(playback.muted);
@@ -420,7 +394,7 @@ async fn conversation(
                     playback.status(status).await;
                     transport.send(json!({"type":"takeover.ack","token":token})).await?;
                     transport.close().await;
-                    *transport = Transport::replacement(connection, options.provider, client, token).await?;
+                    *transport = Transport::replacement(connection, client, token).await?;
                     playback.diagnostics = diagnostics::Diagnostics::new(&transport.socket, client, !options.ssh_host.is_empty())?;
                     playback.host_diagnostics = false;
                 },

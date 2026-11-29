@@ -8,14 +8,13 @@ import {
 import {
 	type Component,
 	Input,
-	Key,
-	matchesKey,
 	SelectList,
 	type SettingItem,
 	SettingsList,
 	Text,
 } from "@earendil-works/pi-tui";
 import { normalizeGrokVoiceSection } from "../../config/schema.ts";
+import { createAudioDevicePicker } from "../../shared/device-picker.ts";
 import {
 	GROK_CONTEXT_REASONING_LEVELS,
 	GROK_MODELS,
@@ -39,8 +38,7 @@ function grokPatch(id: GrokFieldKey, value: string): Record<string, unknown> {
 		[id]:
 			id === "webSearch" || id === "autoResume"
 				? trimmed === "on"
-				: (id === "speed" || id === "silenceSeconds" || id === "port") &&
-					  trimmed
+				: (id === "speed" || id === "silenceSeconds") && trimmed
 					? Number(trimmed)
 					: trimmed,
 	};
@@ -173,63 +171,21 @@ export function createGrokSettingsDescriptor(): ProviderSettingsDescriptor {
 				(id: "microphone" | "speaker"): NonNullable<SettingItem["submenu"]> =>
 				(current, back) => {
 					context.setInSubmenu(true);
-					let select: SelectList | undefined;
-					let failure: string | undefined;
-					let closed = false;
-					void listAudioDevices(id)
-						.then((devices) => {
-							if (closed) return;
-							const choices = [
-								{ value: "", label: "System default" },
-								...devices.map((device) => ({
-									value: device.name,
-									label: device.description || device.name,
-									description: device.name,
-								})),
-							];
-							if (current && !devices.some((device) => device.name === current))
-								choices.push({
-									value: current,
-									label: `${current} (saved, unavailable)`,
-								});
-							select = new SelectList(choices, 8, getSelectListTheme());
-							select.setSelectedIndex(
-								choices.findIndex((choice) => choice.value === current),
-							);
-							select.onCancel = () => {
-								closed = true;
-								back();
-							};
-							select.onSelect = (item) => {
-								closed = true;
-								back(item.value);
-							};
-							tui.requestRender();
-						})
-						.catch((error: unknown) => {
-							if (closed) return;
-							failure = error instanceof Error ? error.message : String(error);
-							tui.requestRender();
-						});
-					return {
-						render: (width) => [
-							...wrap(
-								theme.bold(id === "microphone" ? "Microphone" : "Speaker"),
-								width,
-							),
-							"",
-							...(select
-								? select.render(width)
-								: wrap(failure ?? "Loading audio devices…", width)),
-						],
-						invalidate: () => select?.invalidate(),
-						handleInput: (data) => {
-							if (matchesKey(data, Key.escape)) {
-								closed = true;
-								back();
-							} else select?.handleInput(data);
+					return createAudioDevicePicker({
+						title: id === "microphone" ? "Microphone" : "Speaker",
+						current,
+						loadDevices: async () => {
+							const devices = await listAudioDevices(id);
+							return devices.map((device) => ({
+								id: device.name,
+								label: device.description || device.name,
+								description: device.name,
+							}));
 						},
-					};
+						done: (value) => back(value),
+						theme,
+						requestRender: () => tui.requestRender(),
+					});
 				};
 
 			const audioDevices: ProviderSettingField = {
@@ -427,46 +383,30 @@ export function createGrokSettingsDescriptor(): ProviderSettingsDescriptor {
 					description:
 						"xAI executes searches directly, bypassing Pi. Extra provider tool charges apply.",
 				}),
-				field("port", "LAN / Tools", {
-					label: "LAN server port",
-					currentValue: String(grok.port),
-					description:
-						"HTTPS port for Grok browser control (default 43121); applies on next server start.",
-					submenu: (current, back) =>
-						input("port", "LAN server port (1-65535)", current, back, () =>
-							back(),
-						),
-				}),
 			];
 		},
 		buildToolsSummary(context: ProviderSettingsContext): string[] {
-			const tools = collectGrokTools(context.pi).definitions;
-			return [
-				"Registered Grok voice tools · read-only",
-				...(tools.length
-					? tools.map((tool) => `${tool.name} · ${tool.description}`)
-					: ["No custom voice tools registered"]),
-				"Register tools in an extension, then /reload",
-			];
+			try {
+				const tools = collectGrokTools(context.pi).definitions;
+				return [
+					"Registered Grok voice tools · read-only",
+					...(tools.length
+						? tools.map((tool) => `${tool.name} · ${tool.description}`)
+						: ["No custom voice tools registered"]),
+					"Register tools in an extension, then /reload",
+				];
+			} catch (error) {
+				return [
+					`Voice tools error: ${error instanceof Error ? error.message : String(error)}`,
+				];
+			}
 		},
 		buildHelpLines(
-			config: VoiceConfig,
+			_config: VoiceConfig,
 			context: ProviderSettingsContext,
 		): string[] {
 			return [
-				"/voice local · start local Grok voice",
-				"/voice server · toggle browser control",
-				"/voice mute · toggle microphone mute",
-				"/voice stop · stop voice and browser control",
-				"/voice dictate · start/finish dictation into the editor",
-				"/voice cancel · discard dictation",
-				`Voice shortcut: ${config.shortcuts.voice || "disabled"} · toggle voice`,
-				`Dictation shortcut: ${config.shortcuts.dictation || "disabled"} · start/finish dictation`,
-				`Mute shortcut: ${config.shortcuts.mute || "disabled"} · toggle mute`,
-				`Server shortcut: ${config.shortcuts.server || "disabled"} · toggle browser control`,
-				"/reload · apply changed shortcuts and extension tools",
-				"",
-				"API billing",
+				"API billing (Grok)",
 				"Voice: connected time (including silence) and billable text inputs, including context updates.",
 				"Dictation: separate speech-to-text pricing or account allowance.",
 				"Context summaries: selected model pricing or subscription allowance.",

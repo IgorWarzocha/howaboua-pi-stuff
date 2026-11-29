@@ -1,5 +1,5 @@
 import type { AssistantMessage } from "@earendil-works/pi-ai";
-import { completedVoiceReasoningSummary } from "../reasoning-summary.ts";
+import { completedVoiceReasoningSummary } from "../../../shared/reasoning-summary.ts";
 import type { GrokSession } from "../session.ts";
 /** Owns streaming offsets across Pi assistant messages; output always targets the current socket. */
 export class GrokAgentOutput {

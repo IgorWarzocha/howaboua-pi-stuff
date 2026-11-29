@@ -24,7 +24,7 @@ import {
 	type VoiceState,
 } from "./support.ts";
 import type { RealtimePeer } from "../conversation/peer.ts";
-import type { TransferredVoiceControls } from "../handoff-contract.ts";
+import type { TransferredVoiceControls } from "../../../shared/handoff-contract.ts";
 import type { RealtimeConversation } from "../conversation/session.ts";
 import type { CodexVoiceSessionMessages } from "../session-messages.ts";
 import type { CodexVoiceMode } from "../ui.ts";
