@@ -86,7 +86,7 @@ function discover() {
 
 async function settings() {
 	const request = JSON.parse(process.argv[1]);
-	if (!["openai", "grok"].includes(request.provider))
+	if (!["openai", "grok", "gemini"].includes(request.provider))
 		throw new Error("Choose a supported voice provider");
 	const name = "@howaboua/pi-voice";
 	const { agentDir, models, packageRoots } = discover();

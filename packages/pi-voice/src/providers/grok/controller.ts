@@ -4,11 +4,11 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { ActiveVoiceGuard } from "../../active-owner.ts";
-import type { RealtimeAudio } from "./audio.ts";
-import { GrokAgentOutput } from "./call/agent-output.ts";
+import type { RealtimeAudio } from "../../shared/pcm-audio.ts";
+import { AgentVoiceOutput } from "../../shared/agent-voice-output.ts";
 import { asError, GrokCall } from "./call/lifecycle.ts";
 import type { GrokRealtimeConfig } from "./config.ts";
-import { prepareContext } from "./context.ts";
+import { prepareContext } from "../../shared/pcm-context.ts";
 import { GrokControllerHandoff } from "./controller/handoff.ts";
 import { resolveConnection } from "./credentials.ts";
 import { loadVoicePrompt } from "./system-prompt.ts";
@@ -21,7 +21,7 @@ export type PreparedVoice = Awaited<
 export class GrokRealtimeController {
 	private call: GrokCall | undefined;
 	private status = "idle";
-	private readonly output = new GrokAgentOutput(() => this.call?.session);
+	private readonly output = new AgentVoiceOutput(() => this.call?.session);
 	private operation = Promise.resolve();
 	private generation = 0;
 	private readonly handoff: GrokControllerHandoff;
@@ -90,6 +90,9 @@ export class GrokRealtimeController {
 	}
 	get transferredControls() {
 		return this.handoff.controls;
+	}
+	get transferredError(): Error | undefined {
+		return this.handoff.error;
 	}
 	startTransferredCall(): Promise<void> {
 		const controls = this.handoff.controls;

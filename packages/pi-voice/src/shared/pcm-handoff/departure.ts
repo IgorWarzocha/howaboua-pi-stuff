@@ -1,14 +1,14 @@
-import type { GrokRealtimeController } from "./controller.ts";
-import { HandoffAudio } from "./handoff-audio.ts";
+import { HandoffAudio } from "./audio.ts";
 import type {
 	TransferredVoiceControls,
 	VoiceHandoffChannel,
-} from "../../shared/handoff-contract.ts";
-import { asError, decodePcm, VoiceHandoffLink } from "./handoff-wire.ts";
+} from "../handoff-contract.ts";
+import type { PcmHandoffCapture } from "./controller.ts";
+import { asError, decodePcm, VoiceHandoffLink } from "./wire.ts";
 
 export function startVoiceDeparture(options: {
 	channel: VoiceHandoffChannel;
-	captured: ReturnType<GrokRealtimeController["captureHandoffAudio"]>;
+	captured: PcmHandoffCapture;
 	waitForSettled(signal: AbortSignal): Promise<void>;
 	onReleased(controls: TransferredVoiceControls): void;
 	onClosed(error: Error): void;
@@ -89,7 +89,7 @@ export function startVoiceDeparture(options: {
 				if (captured.audio instanceof HandoffAudio) captured.audio.disconnect();
 				cleanup = captured.audio.close();
 			}
-			if (released) captured.closed();
+			if (released) captured.closed(error);
 			void cleanup?.catch(options.onClosed);
 			options.onClosed(error);
 		},
@@ -135,8 +135,9 @@ export function startVoiceDeparture(options: {
 			released = true;
 			if (link.closed) {
 				await captured.audio.close();
-				captured.closed();
-				throw new Error("Voice connection closed during release");
+				const error = new Error("Voice connection closed during release");
+				captured.closed(error);
+				throw error;
 			}
 			options.onReleased(controls);
 			link.stage("activate", {

@@ -2,7 +2,7 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import type { RealtimeAudio } from "../audio.ts";
+import type { RealtimeAudio } from "../../../shared/pcm-audio.ts";
 import { GrokSession } from "../session.ts";
 import type { collectGrokTools } from "../tools.ts";
 import type { GrokCall } from "./lifecycle.ts";

@@ -4,7 +4,7 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { appendDictationToEditor } from "../../shared/dictation-draft.ts";
 import { NativeAudio } from "./audio/native.ts";
-import type { RealtimeAudio } from "./audio.ts";
+import type { RealtimeAudio } from "../../shared/pcm-audio.ts";
 import type { GrokRealtimeConfig } from "./config.ts";
 import { GrokRealtimeController } from "./controller.ts";
 import { GrokDictationController } from "./dictation.ts";

@@ -2,9 +2,12 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import type { AudioCallbacks, RealtimeAudio } from "../audio.ts";
+import type {
+	AudioCallbacks,
+	RealtimeAudio,
+} from "../../../shared/pcm-audio.ts";
 import type { GrokRealtimeConfig } from "../config.ts";
-import { prepareContext } from "../context.ts";
+import { prepareContext } from "../../../shared/pcm-context.ts";
 import type { PreparedVoice } from "../controller.ts";
 import { resolveConnection } from "../credentials.ts";
 import type { GrokSession } from "../session.ts";

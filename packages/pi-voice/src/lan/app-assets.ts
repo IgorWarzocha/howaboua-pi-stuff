@@ -24,9 +24,7 @@ export function getLanVoiceAppAsset(
 	const [filename, contentType] = ASSETS[assetPath];
 	let body = cache.get(assetPath);
 	if (!body) {
-		body = readFileSync(
-			new URL(`../../../src/voice/lan/assets/${filename}`, import.meta.url),
-		);
+		body = readFileSync(new URL(`./assets/${filename}`, import.meta.url));
 		cache.set(assetPath, body);
 	}
 	return { body, contentType };

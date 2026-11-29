@@ -1,8 +1,20 @@
 import { isAbsolute, resolve } from "node:path";
-import { normalizeVoiceProvider } from "./config/schema.ts";
-import { getVoiceConfigPath, readVoiceConfig } from "./config/store.ts";
+import {
+	normalizeGeminiVoiceSection,
+	normalizeVoiceProvider,
+} from "./config/schema.ts";
+import {
+	getVoiceConfigPath,
+	readVoiceConfig,
+	writeVoiceConfig,
+} from "./config/store.ts";
 import { handleGrokHostSettings } from "./providers/grok/host-settings.ts";
 import { handleOpenAIHostSettings } from "./providers/openai/host-settings.ts";
+import {
+	GEMINI_LIVE_MODEL,
+	GEMINI_TRANSCRIBE_MODEL,
+	GEMINI_VOICES,
+} from "./types.ts";
 import type {
 	HostSettingsIdentity,
 	HostSettingsOptions,
@@ -41,7 +53,7 @@ export async function hostSettings(
 	if (options.provider !== undefined) {
 		const normalized = normalizeVoiceProvider(options.provider);
 		if (!normalized) {
-			throw new Error("Voice provider must be openai or grok");
+			throw new Error("Voice provider must be openai, grok, or gemini");
 		}
 		provider = normalized;
 	} else {
@@ -65,6 +77,25 @@ export async function hostSettings(
 		}
 	}
 
+	if (provider === "gemini") {
+		const full = readVoiceConfig(configPath, true);
+		const gemini = options.patch
+			? normalizeGeminiVoiceSection(options.patch, full.gemini, true)
+			: full.gemini;
+		if (options.patch) {
+			const saved = writeVoiceConfig({ ...full, gemini }, configPath);
+			if (!saved.ok) throw new Error(saved.error);
+		}
+		return {
+			config: { ...gemini },
+			scope: "Global",
+			identity,
+			activeProvider: full.provider,
+			voices: GEMINI_VOICES,
+			models: [GEMINI_LIVE_MODEL],
+			dictationModel: GEMINI_TRANSCRIBE_MODEL,
+		};
+	}
 	const result =
 		provider === "grok"
 			? handleGrokHostSettings({

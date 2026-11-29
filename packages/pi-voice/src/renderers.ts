@@ -185,30 +185,42 @@ export function registerVoiceRenderers(pi: ExtensionAPI): void {
 		messageType === "user" && isLanRemoteCreatePrompt(markdown) ? "" : markdown,
 	);
 
-	// Grok realtime session entries
-	pi.registerEntryRenderer<{ role?: "user" | "assistant"; text?: string }>(
-		"grok-realtime-transcript",
-		(entry, _options, theme) => {
+	// Final PCM transcripts are session entries, not Pi model messages.
+	for (const [prefix, provider] of [
+		["grok-realtime", "Grok"],
+		["voice-pcm", "Gemini"],
+	] as const) {
+		pi.registerEntryRenderer<{
+			role?: "user" | "assistant";
+			text?: string;
+			interrupted?: boolean;
+		}>(`${prefix}-transcript`, (entry, _options, theme) => {
 			const label =
-				entry.data?.role === "user" ? "You said · Grok voice" : "Grok voice";
+				entry.data?.role === "user"
+					? `You said · ${provider} voice`
+					: `${provider} voice${entry.data?.interrupted ? " · interrupted" : ""}`;
 			return voiceBox(theme, label, entry.data?.text ?? "");
-		},
-	);
-	pi.registerEntryRenderer<{ text?: string }>(
-		"grok-realtime-context",
-		(entry, _options, theme) =>
-			voiceBox(theme, "Grok voice context", entry.data?.text ?? ""),
-	);
-	pi.registerEntryRenderer<{ request?: string }>(
-		"grok-realtime-delegation",
-		(_entry, _options, theme) => {
-			const box = new Box(1, 1, (text) => theme.bg("customMessageBg", text));
-			box.addChild(
-				new Text(theme.bold(theme.fg("customMessageLabel", "Grok → Pi")), 0, 0),
-			);
-			return box;
-		},
-	);
+		});
+		pi.registerEntryRenderer<{ text?: string }>(
+			`${prefix}-context`,
+			(entry, _options, theme) =>
+				voiceBox(theme, `${provider} voice context`, entry.data?.text ?? ""),
+		);
+		pi.registerEntryRenderer<{ request?: string }>(
+			`${prefix}-delegation`,
+			(_entry, _options, theme) => {
+				const box = new Box(1, 1, (text) => theme.bg("customMessageBg", text));
+				box.addChild(
+					new Text(
+						theme.bold(theme.fg("customMessageLabel", `${provider} → Pi`)),
+						0,
+						0,
+					),
+				);
+				return box;
+			},
+		);
+	}
 	pi.registerEntryRenderer<{ name?: string; args?: Record<string, unknown> }>(
 		"grok-realtime-native-tool",
 		(entry, options, theme) => {

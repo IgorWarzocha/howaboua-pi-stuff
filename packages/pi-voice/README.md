@@ -1,6 +1,6 @@
 # `@howaboua/pi-voice`
 
-Unified realtime voice, dictation, and LAN browser remote control for Pi, supporting **OpenAI** (Codex Live, GPT Live 1.1, GPT-Realtime-2.1) and **Grok** (xAI realtime voice & STT) behind one `/voice` command, one unified LAN server, and a single lazy-loaded extension shell.
+Talk to Pi or dictate into its editor using **OpenAI**, **Grok**, or **Gemini**. Use a local microphone or open the LAN remote in a browser.
 
 ## Installation
 
@@ -17,29 +17,29 @@ Then run `/reload` inside Pi.
 - Reads `<agentDir>/pi-voice.json` once synchronously to register your configured shortcuts (automatically seeding in-memory from legacy `pi-gippity-control.json`, `grok-realtime.json`, or `pi-codex-conversion.json` on first run when `pi-voice.json` does not exist yet).
 - Registers `/voice`, lightweight entry/message renderers (including legacy `gippity-*`, `grok-realtime-*`, and `codex-*` session entries), context message filtering, and EventBus shims (`active-voice`, `voice-handoff`, `realtime-voice-prompt`, `remote-app`, `lan-service`).
 - **Never** eagerly imports `ws`, `undici`, `proxy-from-env`, `selfsigned`, `@earendil-works/pi-ai`, `src/shared/**`, `src/lan/**`, `src/providers/**`, or `src/settings/**`.
-- Loads at most **one** provider runtime (`openai` or `grok`) at a time on first invocation. Starting the LAN server for `pi-pet`, RPC, or draft editing loads zero voice providers until a browser or companion starts voice or dictation.
+- Loads at most **one** provider runtime at a time on first use. Starting the LAN server for `pi-pet`, RPC, or draft editing loads no voice provider until a browser or companion starts voice or dictation.
 
 ## Configuration & Migration
 
-- **Global config**: `<agentDir>/pi-voice.json` (atomic `0600` writes), containing top-level `provider`, `shortcuts`, `lan` (`port`, `customWebApp`, `customWebAppPath`), `openai`, and `grok`.
+- **Global config**: `<agentDir>/pi-voice.json` (atomic `0600` writes), containing `provider`, `shortcuts`, `lan` (`port`, `customWebApp`, `customWebAppPath`), `openai`, `grok`, and `gemini`.
 - **Legacy first-run seeding**: When `pi-voice.json` is absent, existing settings from `pi-gippity-control.json`, `pi-codex-conversion.json` (`voice`), and `grok-realtime.json` are read as a non-destructive fallback and persisted to `pi-voice.json` on the first explicit save. Legacy files are never modified.
-- **Per-project overrides**: In trusted project directories, `<cwd>/.pi/pi-voice.json` (falling back to `<cwd>/.pi/pi-codex-conversion.json`'s `voice` section when absent) layers over global settings for `provider`, `lan`, `openai`, and `grok` (including explicit `"contextModel": null` to turn off summaries for a project). Machine-wide `shortcuts`, `audioSetupCompleted`, and `customRustBinariesDir` stay global-only.
+- **Per-project overrides**: In trusted projects, `<cwd>/.pi/pi-voice.json` can override `provider`, `lan`, and provider settings. If that file is absent, Pi reads the legacy `voice` section from `<cwd>/.pi/pi-codex-conversion.json`. Shortcuts, OpenAI audio setup completion, and custom helper paths stay global.
 
 ## Commands
 
 | Command | Action |
 | --- | --- |
 | `/voice` | Open the tabbed settings TUI modal (`Voice`, `Context`, `LAN / Tools`, `Shortcuts`, `Help`) |
-| `/voice provider [openai\|grok]` | Show or switch the active voice provider |
+| `/voice provider [openai\|grok\|gemini]` | Show or switch the active voice provider |
 | `/voice local` (alias: `realtime`) | Start a local microphone/speaker voice call |
 | `/voice dictate` (alias: `dictation`) | Start/finish speech-to-text dictation into the Pi editor |
 | `/voice cancel` | Discard active dictation |
 | `/voice mute` | Toggle microphone mute during an active call |
 | `/voice stop` | Stop active voice call, dictation, and LAN browser server |
 | `/voice server` | Toggle the session-owned unified LAN HTTPS browser control server |
-| `/voice server ensure [UUID] [openai\|grok]` | Ensure the unified LAN server is running (writes private JSON receipt when UUID is supplied) |
-| `/voice server status [UUID] [openai\|grok]` | Report LAN server status without starting it or loading any provider |
-| `/voice server connect <route> <UUID> [url] [openai\|grok]` | Ensure server and start browser voice via `@howaboua/pi-browser` |
+| `/voice server ensure [UUID] [openai\|grok\|gemini]` | Ensure the unified LAN server is running (writes private JSON receipt when UUID is supplied) |
+| `/voice server status [UUID] [openai\|grok\|gemini]` | Report LAN server status without starting it or loading any provider |
+| `/voice server connect <route> <UUID> [url] [openai\|grok\|gemini]` | Ensure server and start browser voice via `@howaboua/pi-browser` |
 | `/voice setup` | Launch the audio setup helper turn (OpenAI provider) |
 | `/voice create` | Build a custom static LAN web app against `/api/discovery` |
 
@@ -56,7 +56,7 @@ Set any shortcut to `""` to disable it.
 
 ## Unified LAN Browser Remote
 
-Both OpenAI and Grok share a single session-owned HTTPS/WSS server (`lan.port`, default `43120`, TLS certificate cached in `<agentDir>/lan-voice/`):
+All providers share one session-owned HTTPS/WSS server (`lan.port`, default `43120`, TLS certificate cached in `<agentDir>/lan-voice/`):
 
 - Bundled PWA UI with voice/dictation controls, live dictation partial preview, cancel dictation, browser-local **Silence speaker**, paused-audio **Resume audio**, quiet-mic indicator, synced multi-client draft composer, and in-browser provider/settings switching (`GET`/`POST /api/settings`).
 - Custom static web app hosting (`lan.customWebApp` / `lan.customWebAppPath`, `/voice create`), `GippityRemote` browser SDK (`/_gippity/client.js`), `/api/discovery`, SSE `/api/events`, Pi/Context JSON-RPC (`/api/rpc`), and companion extension mini-apps (`/_gippity/apps/<id>/`, used by `@howaboua/pi-pet`).
@@ -77,6 +77,16 @@ Both OpenAI and Grok share a single session-owned HTTPS/WSS server (`lan.port`, 
 - **Dictation**: Streaming xAI STT (`wss://api.x.ai/v1/stt`) with live partial preview widget and `/voice cancel`.
 - **System prompt**: `<agentDir>/GROK-REALTIME-SYSTEM-PROMPT.md` + optional `<cwd>/.pi/GROK-REALTIME-SYSTEM-PROMPT.md`.
 - **Handoff transport**: `pcm24`.
+
+### Gemini (`provider: "gemini"`)
+
+Set `GEMINI_API_KEY` in the environment that launches Pi, restart Pi, then run `/voice provider gemini`. `GOOGLE_API_KEY` takes precedence if both are set. Use a [Google AI Studio API key](https://aistudio.google.com/app/apikey). Google OAuth and Vertex AI credentials do not work here. Browser clients use the Pi host's connection and never receive the key.
+
+- **Conversation**: `gemini-3.8-live`, with Pi task delegation, custom voice tools, and interruption by speech. The Context tab lets you use the current Pi model for a startup summary or turn it off.
+- **Dictation**: `gemini-3.5-transcribe-live`. Preview appears as you speak. Finish inserts finalized text into the draft without sending it.
+- **Audio**: Local calls and dictation use the default system devices. The LAN browser uses its own devices.
+- **Handoff**: Grok and Gemini share the `pcm24` transport. The microphone and speaker stay on the source device. A PCM handoff uses Gemini in the destination Pi session if Gemini is selected there, otherwise Grok.
+- **Call continuity**: Pi reconnects when Google rotates a Live connection. If Google cannot resume the session, Pi starts a new connection with recent context. Pi warns when recent speech or updates may have been missed, without replaying them. Dictation does not reconnect.
 
 ## Public Extension APIs
 

@@ -1,4 +1,6 @@
 import {
+	GEMINI_VOICES,
+	type GeminiVoiceSection,
 	GROK_CONTEXT_REASONING_LEVELS,
 	type GrokContextReasoning,
 	type GrokVoiceSection,
@@ -20,6 +22,7 @@ import {
 } from "../types.ts";
 import {
 	createDefaultVoiceConfig,
+	DEFAULT_GEMINI_VOICE_SECTION,
 	DEFAULT_GROK_VOICE_SECTION,
 	DEFAULT_OPENAI_VOICE_SECTION,
 	DEFAULT_VOICE_CONTEXT_REASONING,
@@ -481,6 +484,33 @@ export function normalizeGrokVoiceSection(
 	return result;
 }
 
+export function normalizeGeminiVoiceSection(
+	value: unknown,
+	base: GeminiVoiceSection = DEFAULT_GEMINI_VOICE_SECTION,
+	strict = false,
+): GeminiVoiceSection {
+	if (!isRecord(value)) {
+		if (strict) throw new Error("Invalid Gemini voice settings");
+		return { ...base };
+	}
+	const result = { ...base };
+	for (const [key, supplied] of Object.entries(value)) {
+		if (key === "voice") {
+			const voice = GEMINI_VOICES.find((voice) => voice === supplied);
+			if (voice) result.voice = voice;
+			else if (strict) throw new Error("Choose a listed Gemini voice");
+		} else if (key === "contextModel") {
+			if (supplied === "current" || supplied === "off")
+				result.contextModel = supplied;
+			else if (strict)
+				throw new Error("Gemini context model must be current or off");
+		} else if (strict) {
+			throw new Error(`Unknown Gemini voice setting: ${key}`);
+		}
+	}
+	return result;
+}
+
 export function normalizeVoiceConfig(
 	value: unknown,
 	strict = false,
@@ -491,7 +521,7 @@ export function normalizeVoiceConfig(
 	}
 	const provider = normalizeVoiceProvider(value["provider"]);
 	if (strict && value["provider"] !== undefined && !provider) {
-		throw new Error("Voice provider must be openai or grok");
+		throw new Error("Voice provider must be openai, grok, or gemini");
 	}
 	// Back-compat: if a pre-consolidation pi-voice.json stored lan under openai.lan or grok.port.
 	const rawOpenai = isRecord(value["openai"]) ? value["openai"] : undefined;
@@ -526,6 +556,14 @@ export function normalizeVoiceConfig(
 			rawGrok !== undefined
 				? normalizeGrokVoiceSection(rawGrok, DEFAULT_GROK_VOICE_SECTION, strict)
 				: { ...DEFAULT_GROK_VOICE_SECTION },
+		gemini:
+			value["gemini"] === undefined
+				? { ...DEFAULT_GEMINI_VOICE_SECTION }
+				: normalizeGeminiVoiceSection(
+						value["gemini"],
+						DEFAULT_GEMINI_VOICE_SECTION,
+						strict,
+					),
 	};
 }
 

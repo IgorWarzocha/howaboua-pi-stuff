@@ -1,4 +1,4 @@
-import { OPENAI_VOICE_MODEL_OPTIONS } from "../types.ts";
+import { OPENAI_VOICE_MODEL_OPTIONS, VOICE_PROVIDER_LABELS } from "../types.ts";
 
 export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
 (() => {
@@ -9,6 +9,7 @@ export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
   const reload = document.querySelector('#reload-settings');
   const openaiSwitches = ['autoResumeRealtime', 'refreshRealtimeAfterCompaction', 'forwardReasoningSummaries'];
   const voiceModels = ${JSON.stringify(OPENAI_VOICE_MODEL_OPTIONS)};
+  const providerLabels = ${JSON.stringify(VOICE_PROVIDER_LABELS)};
   let loaded = false;
   let busy = false;
   const request = async (options) => {
@@ -52,7 +53,7 @@ export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
   form.elements.namedItem('model').addEventListener('change', updateOpenAIModelVisibility);
 
   const display = (data) => {
-    fillSelect('provider', data.providers.map((p) => ({ value:p, label:p === 'grok' ? 'Grok (xAI)' : 'OpenAI' })), data.provider);
+    fillSelect('provider', data.providers.map((p) => ({ value:p, label:providerLabels[p] })), data.provider);
 
     // OpenAI settings
     const openai = data.openai;
@@ -103,6 +104,9 @@ export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
       value, label:value === 'current' ? 'Default' : value === 'off' ? 'Off' : value,
     })), grok.config.contextModel);
     fillSelect('grokContextReasoning', grok.contextReasoningLevels.map((l) => ({ value:l, label:l })), grok.config.contextReasoning);
+    const gemini = data.gemini;
+    fillSelect('geminiVoice', gemini.voices.map((voice) => ({ value:voice, label:voice })), gemini.config.voice);
+    fillSelect('geminiContextModel', [{ value:'current', label:'Current Pi model' }, { value:'off', label:'Off' }], gemini.config.contextModel);
 
     updateProviderVisibility();
     document.querySelector('#settings-scope').textContent = 'Save location: ' + data.scope;
@@ -152,7 +156,7 @@ export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
       }
       for (const key of openaiSwitches) openaiPatch[key] = form.elements.namedItem(key).checked;
       payload.openai = openaiPatch;
-    } else {
+    } else if (provider === 'grok') {
       const silenceRaw = Number(form.elements.namedItem('grokSilenceSeconds').value);
       const speedRaw = Number(form.elements.namedItem('grokSpeed').value);
       payload.grok = {
@@ -168,6 +172,11 @@ export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
         autoResume: form.elements.namedItem('grokAutoResume').checked,
         contextModel: form.elements.namedItem('grokContextModel').value,
         contextReasoning: form.elements.namedItem('grokContextReasoning').value,
+      };
+    } else {
+      payload.gemini = {
+        voice: form.elements.namedItem('geminiVoice').value,
+        contextModel: form.elements.namedItem('geminiContextModel').value,
       };
     }
     setBusy(true);

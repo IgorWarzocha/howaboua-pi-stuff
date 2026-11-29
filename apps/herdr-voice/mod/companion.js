@@ -1,4 +1,5 @@
 import { appHome, readTextFile } from "herdr";
+import { PROVIDERS } from "./state.js";
 
 export async function request(path, body) {
 	let config;
@@ -79,7 +80,9 @@ export function parseStatus(data) {
 		!["idle", "connecting", "listening", "muted", "error"].includes(
 			data.phase,
 		) ||
-		![null, "grok", "openai"].includes(data.provider) ||
+		(data.provider !== null &&
+			(typeof data.provider !== "string" ||
+				!Object.hasOwn(PROVIDERS, data.provider))) ||
 		typeof data.muted !== "boolean" ||
 		!nullableString(data.url) ||
 		!validFailure

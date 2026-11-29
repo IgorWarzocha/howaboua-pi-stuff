@@ -9,7 +9,7 @@ import {
 	notify,
 } from "herdr";
 
-export const PROVIDERS = { grok: "Grok", openai: "OpenAI" };
+export const PROVIDERS = { grok: "Grok", openai: "OpenAI", gemini: "Gemini" };
 const strings = [
 	"microphone",
 	"speaker",

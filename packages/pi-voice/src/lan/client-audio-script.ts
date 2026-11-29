@@ -411,6 +411,7 @@ export const LAN_REMOTE_AUDIO_SCRIPT = String.raw`  const audioWorkletSource = $
       if (command.type === 'error' && (active || busy || socket)) connectionError(command.message);
       if (command.type === 'mute' && mode === 'conversation') setMuted(command.muted, false);
       if (command.type === 'status' && busy && !active && !retryTimer) publish(command.status === 'summarizing…' ? 'summarizing' : 'connecting');
+      if (command.type === 'voice.notice' && active && mode === 'conversation' && typeof command.message === 'string') publish(state, command.message);
       if (command.type === 'microphone') { inputTooQuiet = command.state === 'too-quiet'; if (active && !muted) publish('listening', currentDetail()); }
     };
     return {

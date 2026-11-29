@@ -76,10 +76,7 @@ impl std::error::Error for StartedTerminal {}
 async fn prepare_inner(request: Prepare, created: &mut Option<String>) -> Result<Prepared> {
     let mut core = Core::open()?;
     let id = uuid::Uuid::new_v4().to_string();
-    let provider = match request.provider {
-        Provider::Grok => "grok",
-        Provider::Openai => "openai",
-    };
+    let provider = request.provider.as_str();
     let quickstart = request.terminal.is_none();
     let terminal = match request.terminal {
         Some(terminal) if !terminal.is_empty() => terminal,

@@ -11,7 +11,7 @@ import type {
 	VoiceShortcutAction,
 } from "../../types.ts";
 import { GrokControls } from "./controls.ts";
-import { GrokHandoffManager } from "./handoff.ts";
+import { PcmHandoffManager } from "../../shared/pcm-handoff/manager.ts";
 import { createGrokLanBridge } from "./lan-bridge.ts";
 
 export function createGrokVoiceRuntime(
@@ -26,7 +26,7 @@ export function createGrokVoiceRuntime(
 	const isDictationBusy = () =>
 		["connecting", "recording", "finishing"].includes(dictation.state().status);
 
-	const handoff = new GrokHandoffManager({
+	const handoff = new PcmHandoffManager({
 		pi,
 		voice,
 		getConfig: () => getGrokConfig(),

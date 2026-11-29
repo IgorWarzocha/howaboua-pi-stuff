@@ -25,6 +25,7 @@ import {
 import { getVoiceConfigPath } from "../config/store.ts";
 import type { UnifiedLanStatus } from "../lan/bridge.ts";
 import { collectVoiceTools } from "../tools.ts";
+import { VOICE_PROVIDER_LABELS, VOICE_PROVIDERS } from "../types.ts";
 import type {
 	ProviderSettingField,
 	ProviderSettingsContext,
@@ -66,6 +67,11 @@ export interface OpenVoiceSettingsModalOptions {
 async function loadProviderDescriptor(
 	provider: VoiceProviderId,
 ): Promise<ProviderSettingsDescriptor> {
+	if (provider === "gemini") {
+		const { createGeminiSettingsDescriptor } =
+			await import("../providers/gemini/settings-fields.ts");
+		return createGeminiSettingsDescriptor();
+	}
 	if (provider === "grok") {
 		const { createGrokSettingsDescriptor } =
 			await import("../providers/grok/settings-fields.ts");
@@ -285,8 +291,10 @@ export async function openVoiceSettingsModal(
 			label: "Voice provider",
 			description:
 				"Active voice backend. Switching stops any active call and loads that provider's settings.",
-			currentValue: config.provider === "grok" ? "Grok" : "OpenAI",
-			values: ["OpenAI", "Grok"],
+			currentValue: VOICE_PROVIDER_LABELS[config.provider],
+			values: VOICE_PROVIDERS.map(
+				(provider) => VOICE_PROVIDER_LABELS[provider],
+			),
 		});
 
 		const wrapSubmenu = (
@@ -340,7 +348,7 @@ export async function openVoiceSettingsModal(
 			if (activeTab === "Voice") {
 				target.updateValue(
 					PROVIDER_FIELD_ID,
-					config.provider === "grok" ? "Grok" : "OpenAI",
+					VOICE_PROVIDER_LABELS[config.provider],
 				);
 			}
 			if (activeTab === "LAN / Tools") {
@@ -445,9 +453,15 @@ export async function openVoiceSettingsModal(
 			value: string,
 			target: SettingsList,
 		): void => {
-			const nextProvider: VoiceProviderId =
-				value === "Grok" ? "grok" : "openai";
-			if (nextProvider === config.provider || switchingProvider) return;
+			const nextProvider = VOICE_PROVIDERS.find(
+				(provider) => VOICE_PROVIDER_LABELS[provider] === value,
+			);
+			if (
+				!nextProvider ||
+				nextProvider === config.provider ||
+				switchingProvider
+			)
+				return;
 			switchingProvider = true;
 			tui.requestRender();
 			void (async () => {
@@ -463,7 +477,7 @@ export async function openVoiceSettingsModal(
 					reportError(error);
 					target.updateValue(
 						PROVIDER_FIELD_ID,
-						config.provider === "grok" ? "Grok" : "OpenAI",
+						VOICE_PROVIDER_LABELS[config.provider],
 					);
 				} finally {
 					switchingProvider = false;
@@ -582,7 +596,7 @@ export async function openVoiceSettingsModal(
 				"/voice mute · toggle microphone mute",
 				"/voice stop · stop voice, dictation, and browser server",
 				"/voice server · toggle LAN browser control server",
-				"/voice provider [openai|grok] · show or switch active voice provider",
+				"/voice provider [openai|grok|gemini] · show or switch active voice provider",
 				"/voice setup · run audio setup guide (OpenAI)",
 				"/voice create · build custom LAN web app",
 				"",

@@ -12,12 +12,16 @@ import {
 	requireNonEmptySummary,
 	runAbortableSummary,
 	VOICE_CONTEXT_SYSTEM_PROMPT,
-} from "../../shared/context-summary.ts";
+} from "./context-summary.ts";
 import {
 	projectContextBranch,
 	trySummarizeNativeCompactionBranch,
-} from "../../shared/pcc-bridges.ts";
-import type { GrokRealtimeConfig } from "./config.ts";
+} from "./pcc-bridges.ts";
+
+interface ContextSummaryConfig {
+	contextModel: string;
+	contextReasoning: Parameters<typeof completeContextSummary>[0]["reasoning"];
+}
 
 let cached: { key: string; summary: string } | undefined;
 
@@ -29,7 +33,9 @@ function collectVoiceTranscriptTurns(
 	for (const entry of branch) {
 		if (
 			entry.type !== "custom" ||
-			entry.customType !== "grok-realtime-transcript"
+			!["grok-realtime-transcript", "voice-pcm-transcript"].includes(
+				entry.customType,
+			)
 		)
 			continue;
 		const data = entry.data;
@@ -53,7 +59,7 @@ function collectVoiceTranscriptTurns(
 
 function resolveContextModel(
 	ctx: ExtensionContext,
-	config: GrokRealtimeConfig,
+	config: ContextSummaryConfig,
 ) {
 	const separator = config.contextModel.indexOf("/");
 	const model =
@@ -73,7 +79,7 @@ function resolveContextModel(
 export async function prepareContext(
 	pi: ExtensionAPI,
 	ctx: ExtensionContext,
-	config: GrokRealtimeConfig,
+	config: ContextSummaryConfig,
 	signal: AbortSignal,
 ): Promise<string> {
 	if (config.contextModel === "off") return "";

@@ -35,7 +35,7 @@ export default function voiceBridge(pi: ExtensionAPI) {
 		if (
 			stopped ||
 			!uuid.test(requestId) ||
-			!["grok", "openai"].includes(provider) ||
+			!["grok", "openai", "gemini"].includes(provider) ||
 			handled.has(requestId)
 		)
 			return;

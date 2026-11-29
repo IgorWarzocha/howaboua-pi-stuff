@@ -3,7 +3,7 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import type { Schema, Static } from "@earendil-works/pi-schema";
-import type { VoiceProviderId } from "./types.ts";
+import { VOICE_PROVIDERS, type VoiceProviderId } from "./types.ts";
 
 export type VoiceToolResult =
 	| null
@@ -23,7 +23,7 @@ export interface VoiceToolDefinition<T extends Schema = Schema> {
 	name: string;
 	description: string;
 	parameters: T;
-	/** Optional provider allowlist. Defaults to all providers ("openai" and "grok"). */
+	/** Optional provider allowlist. Defaults to all providers. */
 	providers?: readonly VoiceProviderId[] | undefined;
 	execute(
 		args: Static<T>,
@@ -70,18 +70,20 @@ const GROK_RESERVED_TOOL_NAMES = new Set([
 	"work_landed",
 ]);
 
+const RESERVED_TOOL_NAMES = {
+	openai: OPENAI_RESERVED_TOOL_NAMES,
+	grok: GROK_RESERVED_TOOL_NAMES,
+	gemini: new Set(["send_task"]),
+} satisfies Record<VoiceProviderId, Set<string>>;
+
 function reservedForProviders(
 	providers: readonly VoiceProviderId[] | undefined,
 ): Set<string> {
 	const targets: readonly VoiceProviderId[] =
-		providers && providers.length > 0 ? providers : ["openai", "grok"];
+		providers && providers.length > 0 ? providers : VOICE_PROVIDERS;
 	const reserved = new Set<string>();
 	for (const provider of targets) {
-		const source =
-			provider === "grok"
-				? GROK_RESERVED_TOOL_NAMES
-				: OPENAI_RESERVED_TOOL_NAMES;
-		for (const name of source) reserved.add(name);
+		for (const name of RESERVED_TOOL_NAMES[provider]) reserved.add(name);
 	}
 	return reserved;
 }
@@ -148,8 +150,7 @@ export function collectVoiceTools(
 	pi: ExtensionAPI,
 	provider: VoiceProviderId,
 ): VoiceToolRegistry {
-	const reserved =
-		provider === "grok" ? GROK_RESERVED_TOOL_NAMES : OPENAI_RESERVED_TOOL_NAMES;
+	const reserved = RESERVED_TOOL_NAMES[provider];
 	const registrations = new Map<string, VoiceToolRegistration>();
 	let duplicate: string | undefined;
 
@@ -167,11 +168,10 @@ export function collectVoiceTools(
 	};
 
 	pi.events.emit(VOICE_COLLECT_TOOLS_CHANNEL, accept);
-	const legacyChannel =
-		provider === "grok"
-			? LEGACY_GROK_COLLECT_TOOLS_CHANNEL
-			: LEGACY_OPENAI_COLLECT_TOOLS_CHANNEL;
-	pi.events.emit(legacyChannel, accept);
+	if (provider === "grok")
+		pi.events.emit(LEGACY_GROK_COLLECT_TOOLS_CHANNEL, accept);
+	else if (provider === "openai")
+		pi.events.emit(LEGACY_OPENAI_COLLECT_TOOLS_CHANNEL, accept);
 
 	// EventBus catches listener errors, so report conflicts outside the listener.
 	if (duplicate) {

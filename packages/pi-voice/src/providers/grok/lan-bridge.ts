@@ -1,96 +1,13 @@
 import { normalizeGrokVoiceSection } from "../../config/schema.ts";
 import type {
-	LanAudioSink,
 	LanConversationHandle,
 	LanDictationHandle,
 	LanVoiceProviderBridge,
 } from "../../lan/bridge.ts";
 import type { GrokVoiceSection } from "../../types.ts";
-import type { AudioCallbacks, RealtimeAudio } from "./audio.ts";
+import { LanPcmAudio } from "../../lan/pcm-audio.ts";
 import type { GrokControls } from "./controls.ts";
 import { validateAccess } from "./credentials.ts";
-
-class GrokLanConversationAudio implements RealtimeAudio {
-	private callbacks: AudioCallbacks | undefined;
-	private closed = false;
-	private muted = false;
-	private readonly sink: LanAudioSink;
-	private readonly onMuteChange: (muted: boolean) => void;
-	private readonly onEnded: () => void;
-
-	constructor(
-		sink: LanAudioSink,
-		onMuteChange: (muted: boolean) => void,
-		onEnded: () => void,
-	) {
-		this.sink = sink;
-		this.onMuteChange = onMuteChange;
-		this.onEnded = onEnded;
-	}
-
-	async start(callbacks: AudioCallbacks): Promise<void> {
-		if (this.closed) throw new Error("Browser audio connection closed");
-		this.callbacks = callbacks;
-	}
-
-	pushAudio(pcm: Buffer): void {
-		if (this.closed || this.muted) return;
-		this.callbacks?.onAudio(pcm);
-	}
-
-	play(pcm: Buffer): void {
-		if (this.closed) return;
-		this.sink.play(pcm);
-	}
-
-	clear(): void {
-		if (this.closed) return;
-		this.sink.clear();
-	}
-
-	async drain(): Promise<void> {
-		if (this.closed) return;
-		await this.sink.drain();
-	}
-
-	setMuted(muted: boolean): void {
-		if (this.muted === muted) return;
-		this.muted = muted;
-		this.onMuteChange(muted);
-	}
-
-	async close(): Promise<void> {
-		if (this.closed) return;
-		this.closed = true;
-		this.callbacks = undefined;
-		this.onEnded();
-	}
-}
-
-class GrokLanDictationAudio implements RealtimeAudio {
-	private callbacks: AudioCallbacks | undefined;
-	private closed = false;
-
-	async start(callbacks: AudioCallbacks): Promise<void> {
-		if (this.closed) throw new Error("Dictation audio closed");
-		this.callbacks = callbacks;
-	}
-
-	pushAudio(pcm: Buffer): void {
-		if (this.closed) return;
-		this.callbacks?.onAudio(pcm);
-	}
-
-	play(_pcm: Buffer): void {}
-	clear(): void {}
-	async drain(): Promise<void> {}
-	setMuted(_muted: boolean): void {}
-
-	async close(): Promise<void> {
-		this.closed = true;
-		this.callbacks = undefined;
-	}
-}
 
 export function createGrokLanBridge(options: {
 	controls: GrokControls;
@@ -131,9 +48,13 @@ export function createGrokLanBridge(options: {
 				}
 				onEnded(error);
 			};
-			const audio = new GrokLanConversationAudio(sink, emitMute, () =>
-				notifyEnded(),
-			);
+			const audio = new LanPcmAudio({
+				sink,
+				onMute: emitMute,
+				onClose: () => {
+					if (!lastTransferred) notifyEnded();
+				},
+			});
 			unsubscribeVoice = controls.onVoiceChange(() => {
 				const state = voice.state();
 				if (state.status !== lastStatus) {
@@ -147,6 +68,8 @@ export function createGrokLanBridge(options: {
 					lastTransferred = transferred;
 					if (transferred) sink.onTransferred(transferred);
 				}
+				if (lastTransferred && voice.transferredError)
+					notifyEnded(voice.transferredError);
 			});
 
 			const onAbort = () => controls.cancelStartup();
@@ -200,7 +123,7 @@ export function createGrokLanBridge(options: {
 			onPartial,
 			onError,
 		}): Promise<LanDictationHandle> {
-			const audio = new GrokLanDictationAudio();
+			const audio = new LanPcmAudio();
 			let lastText = "";
 			let reportedError = false;
 			let active = true;

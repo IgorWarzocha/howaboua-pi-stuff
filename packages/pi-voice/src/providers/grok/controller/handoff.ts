@@ -1,5 +1,5 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import type { AudioCallbacks } from "../audio.ts";
+import type { AudioCallbacks } from "../../../shared/pcm-audio.ts";
 import type { GrokCall } from "../call/lifecycle.ts";
 import type { TransferredVoiceControls } from "../../../shared/handoff-contract.ts";
 import { isRecord } from "../../../shared/handoff-link.ts";
@@ -18,6 +18,7 @@ export class GrokControllerHandoff {
 	private reservation: AbortController | undefined;
 	private transferred: TransferredVoiceControls | undefined;
 	private transferredBusy = false;
+	private transferError: Error | undefined;
 	private readonly callbacks: HandoffCallbacks;
 	constructor(callbacks: HandoffCallbacks) {
 		this.callbacks = callbacks;
@@ -31,12 +32,16 @@ export class GrokControllerHandoff {
 	get busy(): boolean {
 		return this.transferredBusy;
 	}
+	get error(): Error | undefined {
+		return this.transferError;
+	}
 	cancelReservation(): void {
 		this.reservation?.abort();
 	}
 	takeTransferred(): TransferredVoiceControls | undefined {
 		const transferred = this.transferred;
 		this.transferred = undefined;
+		this.transferError = undefined;
 		return transferred;
 	}
 	reserveHandoffArrival(): { signal: AbortSignal; release(): void } {
@@ -62,10 +67,11 @@ export class GrokControllerHandoff {
 			inputMuted: call.muted,
 			alternateVoice: call.alternateVoice,
 			sourceActive: () => this.callbacks.currentCall() === call,
-			closed: () => {
+			closed: (error: Error) => {
 				if (this.transferred !== transferredControls) return;
 				// Retain the failed selection: Start must report disconnection, not
 				// silently replace the destination with a call on the audio host.
+				this.transferError = error;
 				this.callbacks.changed();
 			},
 			release: async (
@@ -88,6 +94,7 @@ export class GrokControllerHandoff {
 					call.inputCallbacks = callbacks;
 					this.callbacks.releaseCall(call);
 					this.transferred = controls;
+					this.transferError = undefined;
 					transferredControls = controls;
 					this.transferredBusy = false;
 					controls.onSessionEvent((event, data) => {

@@ -1,7 +1,7 @@
 {
   "name": "@howaboua/pi-voice",
   "version": "0.1.0",
-  "description": "Unified realtime voice, dictation, and LAN remote control for Pi (OpenAI and Grok)",
+  "description": "Realtime voice, dictation, and LAN remote control for Pi (OpenAI, Grok, and Gemini)",
   "keywords": [
     "pi-package",
     "pi-extension",
@@ -9,7 +9,8 @@
     "dictation",
     "lan",
     "openai",
-    "grok"
+    "grok",
+    "gemini"
   ],
   "license": "MIT",
   "type": "module",

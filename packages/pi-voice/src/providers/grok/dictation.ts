@@ -4,10 +4,10 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { WebSocket } from "ws";
 import { ActiveVoiceGuard } from "../../active-owner.ts";
-import type { RealtimeAudio } from "./audio.ts";
+import type { RealtimeAudio } from "../../shared/pcm-audio.ts";
 import type { GrokRealtimeConfig } from "./config.ts";
 import { resolveBearer } from "./credentials.ts";
-import { DictationPcm } from "./dictation-input.ts";
+import { Pcm24To16 } from "../../shared/pcm24-to-16.ts";
 
 interface Run {
 	abort: AbortController;
@@ -146,7 +146,7 @@ export class GrokDictationController {
 				});
 				await run.ready;
 				if (run.closed) throw new Error("Dictation cancelled");
-				const input = new DictationPcm();
+				const input = new Pcm24To16();
 				const starting = audio.start({
 					onAudio: (pcm) => {
 						if (run.closed || this.view.status === "finishing") return;

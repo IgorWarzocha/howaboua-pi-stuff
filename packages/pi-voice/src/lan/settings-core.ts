@@ -1,4 +1,5 @@
 import {
+	normalizeGeminiVoiceSection,
 	normalizeGrokVoiceSection,
 	normalizeOpenAIContextReasoning,
 	normalizeOpenAIV3Voice,
@@ -6,6 +7,7 @@ import {
 	normalizeVoiceProvider,
 } from "../config/schema.ts";
 import {
+	GEMINI_VOICES,
 	GROK_CONTEXT_REASONING_LEVELS,
 	GROK_MODELS,
 	GROK_SPEEDS,
@@ -237,6 +239,7 @@ export function createUnifiedLanSettings(
 				speeds: GROK_SPEEDS,
 				contextReasoningLevels: GROK_CONTEXT_REASONING_LEVELS,
 			},
+			gemini: { config: full.gemini, voices: GEMINI_VOICES },
 		};
 	};
 
@@ -246,18 +249,19 @@ export function createUnifiedLanSettings(
 			const current = readConfig();
 			const availableModels = models();
 			const hasStructuredKeys =
-				"provider" in body || "openai" in body || "grok" in body;
+				"provider" in body ||
+				VOICE_PROVIDERS.some((provider) => provider in body);
 			let nextProvider: VoiceProviderId = current.provider;
 			let nextOpenAI = current.openai;
 			let nextGrok = current.grok;
+			let nextGemini = current.gemini;
 
 			if (hasStructuredKeys) {
 				for (const key of Object.keys(body)) {
 					if (
 						key !== "clientId" &&
 						key !== "provider" &&
-						key !== "openai" &&
-						key !== "grok"
+						!normalizeVoiceProvider(key)
 					) {
 						throw new LanVoiceSettingsError(`Unknown voice setting: ${key}`);
 					}
@@ -266,7 +270,7 @@ export function createUnifiedLanSettings(
 					const parsed = normalizeVoiceProvider(body["provider"]);
 					if (!parsed)
 						throw new LanVoiceSettingsError(
-							"Voice provider must be openai or grok",
+							"Voice provider must be openai, grok, or gemini",
 						);
 					nextProvider = parsed;
 				}
@@ -289,6 +293,19 @@ export function createUnifiedLanSettings(
 						validateGrokAccess,
 					);
 				}
+				if ("gemini" in body) {
+					try {
+						nextGemini = normalizeGeminiVoiceSection(
+							body["gemini"],
+							current.gemini,
+							true,
+						);
+					} catch (error) {
+						throw new LanVoiceSettingsError(
+							error instanceof Error ? error.message : String(error),
+						);
+					}
+				}
 			} else {
 				// Back-compat: flat OpenAI settings patch from custom web apps.
 				nextOpenAI = applyOpenAIPatch(current.openai, body, availableModels);
@@ -299,6 +316,7 @@ export function createUnifiedLanSettings(
 				provider: nextProvider,
 				openai: nextOpenAI,
 				grok: nextGrok,
+				gemini: nextGemini,
 			});
 			return snapshot();
 		},

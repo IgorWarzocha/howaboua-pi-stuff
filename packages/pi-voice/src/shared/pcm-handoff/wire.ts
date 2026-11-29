@@ -1,4 +1,4 @@
-import type { VoiceHandoffChannel } from "../../shared/handoff-contract.ts";
+import type { VoiceHandoffChannel } from "../handoff-contract.ts";
 import {
 	asError,
 	type CommonHandoffNotification,
@@ -6,11 +6,11 @@ import {
 	type HandoffLinkHandlers,
 	isRecord,
 	VoiceHandoffLink as BaseVoiceHandoffLink,
-} from "../../shared/handoff-link.ts";
+} from "../handoff-link.ts";
 
 export { asError, decodePcm, isRecord };
 
-type GrokRequestMethod =
+type PcmRequestMethod =
 	| "audio.drain"
 	| "audio.start"
 	| "audio.close"
@@ -19,15 +19,15 @@ type GrokRequestMethod =
 	| "session.start"
 	| "session.rpc";
 
-type GrokCustomNotification =
+type PcmCustomNotification =
 	| { type: "audio.input" | "audio.play"; pcm: string }
 	| { type: "audio.clear" };
 
 export type HandoffNotification =
-	| GrokCustomNotification
+	| PcmCustomNotification
 	| CommonHandoffNotification;
 
-function isRequestMethod(value: unknown): value is GrokRequestMethod {
+function isRequestMethod(value: unknown): value is PcmRequestMethod {
 	return (
 		value === "audio.drain" ||
 		value === "audio.start" ||
@@ -41,7 +41,7 @@ function isRequestMethod(value: unknown): value is GrokRequestMethod {
 
 function parseNotification(
 	value: Record<string, unknown>,
-): GrokCustomNotification | undefined {
+): PcmCustomNotification | undefined {
 	if (
 		(value["type"] === "audio.input" || value["type"] === "audio.play") &&
 		typeof value["pcm"] === "string"
@@ -57,12 +57,12 @@ function parseNotification(
 
 /** PCM and controls over the authenticated, ordered handoff channel. */
 export class VoiceHandoffLink extends BaseVoiceHandoffLink<
-	GrokRequestMethod,
-	GrokCustomNotification
+	PcmRequestMethod,
+	PcmCustomNotification
 > {
 	constructor(
 		channel: VoiceHandoffChannel,
-		handlers: HandoffLinkHandlers<GrokRequestMethod, GrokCustomNotification>,
+		handlers: HandoffLinkHandlers<PcmRequestMethod, PcmCustomNotification>,
 	) {
 		super(channel, handlers, { isRequestMethod, parseNotification });
 	}

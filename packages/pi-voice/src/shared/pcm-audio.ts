@@ -1,3 +1,4 @@
+/** Pi's bidirectional mono signed i16 LE PCM audio at 24 kHz. */
 export interface AudioCallbacks {
 	onAudio(pcm: Buffer): void;
 	onError(error: Error): void;

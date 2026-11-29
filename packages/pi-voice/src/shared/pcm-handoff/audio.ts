@@ -1,9 +1,9 @@
-import type { AudioCallbacks, RealtimeAudio } from "./audio.ts";
+import type { AudioCallbacks, RealtimeAudio } from "../pcm-audio.ts";
 import {
 	decodePcm,
 	type HandoffNotification,
 	VoiceHandoffLink,
-} from "./handoff-wire.ts";
+} from "./wire.ts";
 
 /** Remote Pi owns the provider socket; the original device owns capture/playout. */
 export class HandoffAudio implements RealtimeAudio {

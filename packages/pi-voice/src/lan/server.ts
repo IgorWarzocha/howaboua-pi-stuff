@@ -245,7 +245,12 @@ export async function startUnifiedLanVoiceServer(options: {
 				if (!owned) return;
 				if (transferred?.controls !== controls) {
 					transferred?.detach();
-					transferred = new LanTransferredSession(controls, clients, activity);
+					transferred = new LanTransferredSession(
+						controls,
+						clients,
+						activity,
+						startedHandle,
+					);
 				}
 			},
 			onTransferEnded: (error) => {
@@ -281,7 +286,8 @@ export async function startUnifiedLanVoiceServer(options: {
 				onEnded: (error) => {
 					if (!owned) return;
 					owned = false;
-					if (activeConversation === handle) detachConversation();
+					if (startedHandle && activeConversation === startedHandle)
+						detachConversation();
 					if (!transferred) {
 						clients.broadcastControl(
 							error
@@ -306,6 +312,7 @@ export async function startUnifiedLanVoiceServer(options: {
 						handle.transferred,
 						clients,
 						activity,
+						handle,
 					);
 				}
 			}
@@ -432,6 +439,8 @@ export async function startUnifiedLanVoiceServer(options: {
 		cancelDictation: (clientId) => cancelDictationSession(clientId),
 		async onConversationActivity(active) {
 			if (active) {
+				// A successful remote Start reopens capture on the same browser handle.
+				if (!transferred?.ended) activeConversation ??= transferred?.audio;
 				activeConversation?.setInputActive(true);
 				return;
 			}

@@ -1,5 +1,4 @@
 import { hostname } from "node:os";
-import type { VoiceProviderId } from "../types.ts";
 import type { LanReceipt } from "./receipt.ts";
 
 export type BrowserReceipt = Pick<
@@ -14,7 +13,6 @@ export type BrowserReceipt = Pick<
 export async function connectBrowserVoice(
 	route: string,
 	urls: string[],
-	provider: VoiceProviderId,
 	explicitUrl?: string,
 	signal?: AbortSignal,
 ): Promise<BrowserReceipt> {
@@ -48,7 +46,6 @@ export async function connectBrowserVoice(
 			await import("@howaboua/pi-browser/voice-start");
 		const result = await startBrowserVoice({
 			url,
-			provider,
 			...(route === "local" ? {} : { host: route }),
 			...(signal ? { signal } : {}),
 		});

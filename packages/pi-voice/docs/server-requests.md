@@ -1,12 +1,12 @@
 # Starting browser control from another process
 
-`@howaboua/pi-voice` runs a single unified session-owned LAN HTTPS/WSS server (`lan.port`, default `43120`, TLS certificate in `<agentDir>/lan-voice/`) shared by both OpenAI and Grok voice providers.
+`@howaboua/pi-voice` runs a single unified session-owned LAN HTTPS/WSS server (`lan.port`, default `43120`, TLS certificate in `<agentDir>/lan-voice/`) shared by OpenAI, Grok, and Gemini.
 
-`/voice server ensure [UUID] [openai|grok]` starts the unified LAN listener if stopped and leaves an existing idle listener untouched. `/voice server status [UUID] [openai|grok]` reports its current state without starting it or loading any voice provider. Bare `/voice server` toggles browser control for the active provider.
+`/voice server ensure [UUID] [openai|grok|gemini]` starts the unified LAN listener if stopped and leaves an existing idle listener untouched. `/voice server status [UUID] [openai|grok|gemini]` reports its current state without starting it or loading any voice provider. Bare `/voice server` toggles browser control for the active provider.
 
-`/voice server connect <browser-route> <UUID-v4-request-id> [server-url] [openai|grok]` ensures the listener, opens a voice tab on the selected Pi Browser route (`@howaboua/pi-browser`), and starts voice once. Use `local` for this machine's browser or an explicitly configured remote route. It reports success only after the page acknowledges listening with the browser microphone connected.
+`/voice server connect <browser-route> <UUID-v4-request-id> [server-url] [openai|grok|gemini]` ensures the listener, opens a voice tab on the selected Pi Browser route (`@howaboua/pi-browser`), and starts voice once. Use `local` for this machine's browser or an explicitly configured remote route. It reports success only after the page acknowledges listening with the browser microphone connected.
 
-When `[openai|grok]` is omitted, the command targets the effective active provider from `pi-voice.json` (plus any trusted `.pi/pi-voice.json` override). Passing an explicit provider targets that provider without mutating the user's saved default provider:
+When `[openai|grok|gemini]` is omitted, the command targets the effective active provider from `pi-voice.json` (plus any trusted `.pi/pi-voice.json` override). Passing an explicit provider targets that provider without mutating the user's saved default provider:
 
 - Read-only `status` never loads, switches, or disposes a voice provider.
 - `ensure` refuses cleanly with an error receipt if a voice call or dictation is currently active on the *other* provider (it never clobbers an active call).
@@ -39,7 +39,7 @@ Append a fresh UUID v4 to write an atomic private receipt to `<agentDir>/runtime
 }
 ```
 
-- `provider` is `"openai"` or `"grok"`.
+- `provider` is `"openai"`, `"grok"`, or `"gemini"`.
 - `status` is `"running"`, `"stopped"`, or `"error"`. Failures add an `error` string, while `running` and `urls` describe the actual listener.
 - `terminalId` is the inherited `HC_TERMINAL_ID`, or `null` outside Core.
 - `browserAttached` means an open browser audio WebSocket, not necessarily a connected voice session.

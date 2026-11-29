@@ -27,9 +27,18 @@ use url::Url;
 pub enum Provider {
     Grok,
     Openai,
+    Gemini,
 }
 
 impl Provider {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Grok => "grok",
+            Self::Openai => "openai",
+            Self::Gemini => "gemini",
+        }
+    }
+
     pub fn accepts(self, actual: Self) -> bool {
         self == actual
     }

@@ -1,10 +1,6 @@
 import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process";
+import type { AudioCallbacks } from "../../../shared/pcm-audio.ts";
 import { audioEnvironment, audioHelperPath } from "./helper.ts";
-
-interface AudioCallbacks {
-	onAudio(pcm: Buffer): void;
-	onError(error: Error): void;
-}
 
 interface Session {
 	process: ChildProcessWithoutNullStreams;

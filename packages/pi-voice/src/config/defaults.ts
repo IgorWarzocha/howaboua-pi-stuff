@@ -1,4 +1,5 @@
 import type {
+	GeminiVoiceSection,
 	GrokVoiceSection,
 	OpenAIContextReasoning,
 	OpenAIVoiceSection,
@@ -66,12 +67,18 @@ export const DEFAULT_GROK_VOICE_SECTION: GrokVoiceSection = {
 	contextReasoning: "high",
 };
 
+export const DEFAULT_GEMINI_VOICE_SECTION: GeminiVoiceSection = {
+	voice: "Kore",
+	contextModel: "current",
+};
+
 const DEFAULT_VOICE_CONFIG: VoiceConfig = {
 	provider: "openai",
 	shortcuts: DEFAULT_VOICE_SHORTCUTS,
 	lan: DEFAULT_VOICE_LAN_SECTION,
 	openai: DEFAULT_OPENAI_VOICE_SECTION,
 	grok: DEFAULT_GROK_VOICE_SECTION,
+	gemini: DEFAULT_GEMINI_VOICE_SECTION,
 };
 
 export function createDefaultVoiceConfig(): VoiceConfig {

@@ -80,7 +80,7 @@ class UnifiedLanServerController implements UnifiedLanControllerHandle {
 		const { isVoiceRequestId, writeLanReceipt } = await import("./receipt.ts");
 		if (requestId && !isVoiceRequestId(requestId)) {
 			ctx.ui.notify(
-				"Usage: /voice server ensure|status [UUID-v4] [openai|grok] or server connect <browser-route> <UUID-v4> [listener-url] [openai|grok]",
+				"Usage: /voice server ensure|status [UUID-v4] [openai|grok|gemini] or server connect <browser-route> <UUID-v4> [listener-url] [openai|grok|gemini]",
 				"warning",
 			);
 			return;
@@ -115,7 +115,6 @@ class UnifiedLanServerController implements UnifiedLanControllerHandle {
 							return connectBrowserVoice(
 								browserRoute,
 								state.urls,
-								provider,
 								explicitUrl,
 								signal,
 							);

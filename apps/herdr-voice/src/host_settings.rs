@@ -33,6 +33,7 @@ const GROK_KEYS: &[&str] = &[
     "language",
     "silenceSeconds",
 ];
+const GEMINI_KEYS: &[&str] = &["voice", "contextModel"];
 
 #[derive(Clone, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -99,10 +100,10 @@ pub async fn save(loaded: &Loaded, request: Save) -> Result<Value> {
 }
 
 fn editable(provider: Provider) -> &'static [&'static str] {
-    if provider == Provider::Grok {
-        GROK_KEYS
-    } else {
-        OPENAI_KEYS
+    match provider {
+        Provider::Grok => GROK_KEYS,
+        Provider::Openai => OPENAI_KEYS,
+        Provider::Gemini => GEMINI_KEYS,
     }
 }
 
@@ -135,10 +136,22 @@ fn normalize(loaded: &Loaded, snapshot: Value) -> Result<Value> {
         "The selected host did not return a settings config; update its voice extension",
     )?;
     let keys = editable(provider);
-    ensure!(
-        source.get("model").is_some_and(Value::is_string),
-        "The selected host did not report a voice model; update its voice extension and reload settings"
-    );
+    if provider == Provider::Gemini {
+        ensure!(
+            source.get("voice").is_some_and(|voice| {
+                voice.is_string()
+                    && snapshot["voices"].as_array().is_some_and(|voices| {
+                        voices.contains(voice) && voices.iter().all(Value::is_string)
+                    })
+            }) && source.get("contextModel").is_some_and(Value::is_string),
+            "The selected host did not report Gemini settings; update its voice extension and reload settings"
+        );
+    } else {
+        ensure!(
+            source.get("model").is_some_and(Value::is_string),
+            "The selected host did not report a voice model; update its voice extension and reload settings"
+        );
+    }
     let keys: Vec<_> = keys
         .iter()
         .copied()
@@ -148,22 +161,22 @@ fn normalize(loaded: &Loaded, snapshot: Value) -> Result<Value> {
         .iter()
         .map(|key| ((*key).to_owned(), source[*key].clone()))
         .collect();
-    if provider != Provider::Grok
+    if provider == Provider::Openai
         && let Some(model) = source.get("taskDelegationModel")
     {
         config.insert("taskDelegationModel".into(), model.clone());
     }
-    let names: &[&str] = if provider == Provider::Grok {
-        &["voices", "models", "contextModels", "speeds"]
-    } else {
-        &[
+    let names: &[&str] = match provider {
+        Provider::Grok => &["voices", "models", "contextModels", "speeds"],
+        Provider::Gemini => &["voices"],
+        Provider::Openai => &[
             "voices",
             "voiceModels",
             "realtimeVoices",
             "contextModels",
             "contextReasoningLevels",
             "webSearchAvailable",
-        ]
+        ],
     };
     let mut catalogs: Map<String, Value> = names
         .iter()

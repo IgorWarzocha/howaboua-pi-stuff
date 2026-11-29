@@ -1,6 +1,7 @@
 import type { TransferredVoiceControls } from "../types.ts";
 import { boundedAssistantText, type LanVoiceActivity } from "./activity.ts";
 import type { LanVoiceBrowserClients } from "./browser-clients.ts";
+import type { LanConversationHandle } from "./bridge.ts";
 
 /** Session events use the same names as Pi's local event bridge. */
 export class LanTransferredSession {
@@ -8,6 +9,7 @@ export class LanTransferredSession {
 	private assistantText: string | undefined;
 	private readonly activity: LanVoiceActivity;
 	readonly controls: TransferredVoiceControls;
+	readonly audio: LanConversationHandle | undefined;
 	ended = false;
 	private sessionInfo: unknown;
 	private agentRunning = false;
@@ -16,8 +18,10 @@ export class LanTransferredSession {
 		controls: TransferredVoiceControls,
 		clients: LanVoiceBrowserClients,
 		activity: LanVoiceActivity,
+		audio: LanConversationHandle | undefined,
 	) {
 		this.controls = controls;
+		this.audio = audio;
 		this.activity = activity;
 		activity.settled();
 		this.removeListener = controls.onSessionEvent((event, data) => {
@@ -26,6 +30,8 @@ export class LanTransferredSession {
 				clients.broadcastControl({ type: "mute", muted: data });
 			} else if (event === "voice_status" && typeof data === "string") {
 				clients.broadcastControl({ type: "status", status: data });
+			} else if (event === "voice_notice" && typeof data === "string") {
+				clients.broadcastControl({ type: "voice.notice", message: data });
 			} else {
 				if (event === "session_info_changed") this.sessionInfo = data;
 				this.updateActivity(event, data);

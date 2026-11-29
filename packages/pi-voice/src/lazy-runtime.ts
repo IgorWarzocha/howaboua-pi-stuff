@@ -111,6 +111,11 @@ export class LazyVoiceRuntime {
 	private async loadProvider(
 		providerId: VoiceProviderId,
 	): Promise<VoiceProviderRuntime> {
+		if (providerId === "gemini") {
+			const { createGeminiVoiceRuntime } =
+				await import("./providers/gemini/runtime.ts");
+			return createGeminiVoiceRuntime(this.deps);
+		}
 		if (providerId === "grok") {
 			const { createGrokVoiceRuntime } =
 				await import("./providers/grok/runtime.ts");

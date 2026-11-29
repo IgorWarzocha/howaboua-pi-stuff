@@ -10,8 +10,13 @@ import type {
 	UnifiedLanStatus,
 } from "./lan/bridge.ts";
 
-export const VOICE_PROVIDERS = ["openai", "grok"] as const;
+export const VOICE_PROVIDERS = ["openai", "grok", "gemini"] as const;
 export type VoiceProviderId = (typeof VOICE_PROVIDERS)[number];
+export const VOICE_PROVIDER_LABELS = {
+	openai: "OpenAI",
+	grok: "Grok",
+	gemini: "Gemini",
+} satisfies Record<VoiceProviderId, string>;
 
 export type VoiceAudioTransport = "webrtc" | "pcm24";
 
@@ -189,12 +194,29 @@ export interface GrokVoiceSection {
 	contextReasoning: GrokContextReasoning;
 }
 
+export const GEMINI_LIVE_MODEL = "gemini-3.8-live";
+export const GEMINI_TRANSCRIBE_MODEL = "gemini-3.5-transcribe-live";
+export const GEMINI_VOICES = [
+	"Aoede",
+	"Charon",
+	"Fenrir",
+	"Kore",
+	"Puck",
+	"Zephyr",
+] as const;
+
+export interface GeminiVoiceSection {
+	voice: (typeof GEMINI_VOICES)[number];
+	contextModel: "current" | "off";
+}
+
 export interface VoiceConfig {
 	provider: VoiceProviderId;
 	shortcuts: VoiceShortcutsConfig;
 	lan: VoiceLanSection;
 	openai: OpenAIVoiceSection;
 	grok: GrokVoiceSection;
+	gemini: GeminiVoiceSection;
 }
 
 export interface RealtimeVoicePromptReport {

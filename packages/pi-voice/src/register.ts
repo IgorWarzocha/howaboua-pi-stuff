@@ -33,12 +33,14 @@ import {
 } from "./realtime-voice.ts";
 import { VoiceRemoteApps } from "./remote-app.ts";
 import { registerVoiceRenderers } from "./renderers.ts";
-import type {
-	VoiceAudioTransport,
-	VoiceConfig,
-	VoiceHandoffChannel,
-	VoicePiEventName,
-	VoiceProviderId,
+import {
+	type VoiceAudioTransport,
+	type VoiceConfig,
+	type VoiceHandoffChannel,
+	type VoicePiEventName,
+	type VoiceProviderId,
+	VOICE_PROVIDER_LABELS,
+	VOICE_PROVIDERS,
 } from "./types.ts";
 
 const VOICE_HANDOFF_PROTOCOL = "@howaboua/pi/voice-handoff/v1";
@@ -50,6 +52,7 @@ const COMMAND_COMPLETIONS = [
 	"provider",
 	"provider openai",
 	"provider grok",
+	"provider gemini",
 	"local",
 	"realtime",
 	"dictate",
@@ -98,11 +101,11 @@ function formatUnloadedStatus(
 	config: VoiceConfig,
 	lanStatus: UnifiedLanStatus,
 ): string {
-	const providerLabel = config.provider === "grok" ? "Grok" : "OpenAI";
+	const providerLabel = VOICE_PROVIDER_LABELS[config.provider];
 	const lanLabel = lanStatus.running
 		? ` · LAN ${lanStatus.urls.join(", ")}`
 		: "";
-	return `Voice (${providerLabel}): idle${lanLabel} · /voice local, /voice dictate, /voice server, or /voice provider [openai|grok]`;
+	return `Voice (${providerLabel}): idle${lanLabel} · /voice local, /voice dictate, /voice server, or /voice provider [openai|grok|gemini]`;
 }
 
 export function registerVoiceExtension(pi: ExtensionAPI): void {
@@ -311,16 +314,17 @@ export function registerVoiceExtension(pi: ExtensionAPI): void {
 		lazyRuntime.current()?.handlePromptAnnouncement(report);
 	});
 
-	// Voice handoff broker — registers both transports ("webrtc" = OpenAI, "pcm24" = Grok)
-	// with shared mutual-exclusion busy state and lazy arrival loading.
+	// Handoff v1 negotiates media, not provider. PCM arrivals use Gemini when
+	// selected on the destination; otherwise keep Grok as the PCM default.
 	const createHandoffDescriptor = (
-		provider: VoiceProviderId,
+		selectProvider: () => VoiceProviderId,
 		audioTransport: VoiceAudioTransport,
 	): VoiceHandoffDescriptor => ({
 		protocol: VOICE_HANDOFF_PROTOCOL,
 		priority: 30,
 		audioTransport,
 		status: () => {
+			const provider = selectProvider();
 			const loaded = lazyRuntime.current();
 			if (!loaded) {
 				return { active: false, busy: lazyRuntime.isSwitching() };
@@ -334,6 +338,7 @@ export function registerVoiceExtension(pi: ExtensionAPI): void {
 			};
 		},
 		depart: async (channel) => {
+			const provider = selectProvider();
 			const loaded = lazyRuntime.current();
 			if (!loaded || loaded.provider !== provider) {
 				throw new Error("No active voice call to transfer");
@@ -341,6 +346,7 @@ export function registerVoiceExtension(pi: ExtensionAPI): void {
 			await loaded.handoffDepart(channel);
 		},
 		arrive: async (channel, continuity) => {
+			const provider = selectProvider();
 			const loaded = lazyRuntime.current();
 			if (
 				loaded &&
@@ -356,12 +362,22 @@ export function registerVoiceExtension(pi: ExtensionAPI): void {
 		},
 	});
 
-	const openaiHandoff = createHandoffDescriptor("openai", "webrtc");
-	const grokHandoff = createHandoffDescriptor("grok", "pcm24");
+	const openaiHandoff = createHandoffDescriptor(() => "openai", "webrtc");
+	const pcmHandoff = createHandoffDescriptor(() => {
+		const loaded = lazyRuntime.current();
+		if (
+			loaded?.audioTransport === "pcm24" &&
+			(loaded.isActive() || loaded.isBusy())
+		)
+			return loaded.provider;
+		return getEffectiveConfig(currentContext).provider === "gemini"
+			? "gemini"
+			: "grok";
+	}, "pcm24");
 	const unregisterHandoff = pi.events.on(VOICE_HANDOFF_REQUEST, (value) => {
 		if (!isVoiceHandoffRequest(value)) return;
 		value.accept(openaiHandoff);
-		value.accept(grokHandoff);
+		value.accept(pcmHandoff);
 	});
 
 	// Shortcuts (read once at startup; /reload applies edits)
@@ -583,19 +599,22 @@ export function registerVoiceExtension(pi: ExtensionAPI): void {
 				if (subcommand === "provider") {
 					if (rest.length === 0) {
 						ctx.ui.notify(
-							`Active voice provider: ${effectiveConfig.provider}. Use /voice provider openai or /voice provider grok.`,
+							`Active voice provider: ${effectiveConfig.provider}. Use /voice provider [${VOICE_PROVIDERS.join("|")}].`,
 							"info",
 						);
 						return;
 					}
 					const nextProvider = normalizeVoiceProvider(rest[0]?.toLowerCase());
 					if (!nextProvider || rest.length > 1) {
-						ctx.ui.notify("Usage: /voice provider [openai|grok]", "warning");
+						ctx.ui.notify(
+							"Usage: /voice provider [openai|grok|gemini]",
+							"warning",
+						);
 						return;
 					}
 					await lazyRuntime.switchProvider(nextProvider);
 					ctx.ui.notify(
-						`Voice provider set to ${nextProvider === "grok" ? "Grok" : "OpenAI"}`,
+						`Voice provider set to ${VOICE_PROVIDER_LABELS[nextProvider]}`,
 						"info",
 					);
 					return;
@@ -912,7 +931,7 @@ async function handleServerSubcommand(
 	if (operation === "ensure" || operation === "status") {
 		if (args.length > 2) {
 			ctx.ui.notify(
-				"Usage: /voice server ensure|status [UUID-v4] [openai|grok]",
+				"Usage: /voice server ensure|status [UUID-v4] [openai|grok|gemini]",
 				"warning",
 			);
 			return;
@@ -924,7 +943,7 @@ async function handleServerSubcommand(
 			const parsedProvider = normalizeVoiceProvider(second.toLowerCase());
 			if (!parsedProvider) {
 				ctx.ui.notify(
-					"Usage: /voice server ensure|status [UUID-v4] [openai|grok]",
+					"Usage: /voice server ensure|status [UUID-v4] [openai|grok|gemini]",
 					"warning",
 				);
 				return;
@@ -941,7 +960,7 @@ async function handleServerSubcommand(
 			await import("./lan/receipt.ts");
 		if (requestId !== undefined && !isVoiceRequestId(requestId)) {
 			ctx.ui.notify(
-				"Usage: /voice server ensure|status [UUID-v4] [openai|grok]",
+				"Usage: /voice server ensure|status [UUID-v4] [openai|grok|gemini]",
 				"warning",
 			);
 			return;
@@ -1046,7 +1065,7 @@ async function handleServerSubcommand(
 		const [browserRoute, requestId, third, fourth, ...extra] = args;
 		if (!browserRoute || !requestId || extra.length > 0) {
 			ctx.ui.notify(
-				"Usage: /voice server connect <browser-route> <UUID-v4> [url] [openai|grok]",
+				"Usage: /voice server connect <browser-route> <UUID-v4> [url] [openai|grok|gemini]",
 				"warning",
 			);
 			return;
@@ -1057,7 +1076,7 @@ async function handleServerSubcommand(
 			const parsedProvider = normalizeVoiceProvider(fourth.toLowerCase());
 			if (!parsedProvider) {
 				ctx.ui.notify(
-					"Usage: /voice server connect <browser-route> <UUID-v4> [url] [openai|grok]",
+					"Usage: /voice server connect <browser-route> <UUID-v4> [url] [openai|grok|gemini]",
 					"warning",
 				);
 				return;
@@ -1074,7 +1093,7 @@ async function handleServerSubcommand(
 			await import("./lan/receipt.ts");
 		if (!isVoiceRequestId(requestId)) {
 			ctx.ui.notify(
-				"Usage: /voice server connect <browser-route> <UUID-v4> [url] [openai|grok]",
+				"Usage: /voice server connect <browser-route> <UUID-v4> [url] [openai|grok|gemini]",
 				"warning",
 			);
 			return;
@@ -1114,7 +1133,7 @@ async function handleServerSubcommand(
 	}
 
 	ctx.ui.notify(
-		"Usage: /voice server [ensure|status [UUID-v4] [openai|grok] | connect <route> <UUID-v4> [url] [openai|grok]]",
+		"Usage: /voice server [ensure|status [UUID-v4] [openai|grok|gemini] | connect <route> <UUID-v4> [url] [openai|grok|gemini]]",
 		"warning",
 	);
 }

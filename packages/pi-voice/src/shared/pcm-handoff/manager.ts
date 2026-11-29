@@ -8,15 +8,11 @@ import {
 	rejectHandoffChannel,
 	sanitizeHandoffPiEvent,
 	waitForAgentSettled,
-} from "../../shared/handoff-helpers.ts";
+} from "../handoff-helpers.ts";
 import type { VoiceHandoffChannel, VoicePiEventName } from "../../types.ts";
-import type { GrokRealtimeConfig } from "./config.ts";
-import type { GrokRealtimeController } from "./controller.ts";
-import {
-	type IncomingVoiceHandoff,
-	startVoiceArrival,
-} from "./handoff-arrival.ts";
-import { startVoiceDeparture } from "./handoff-departure.ts";
+import { type IncomingVoiceHandoff, startVoiceArrival } from "./arrival.ts";
+import { startVoiceDeparture } from "./departure.ts";
+import type { PcmHandoffController } from "./controller.ts";
 
 const FORWARDED_EVENTS = new Set<VoicePiEventName>([
 	"session_info_changed",
@@ -37,22 +33,22 @@ const FORWARDED_EVENTS = new Set<VoicePiEventName>([
 	"turn_end",
 ]);
 
-export class GrokHandoffManager {
+export class PcmHandoffManager<Config, Prepared extends { context: string }> {
 	private context: ExtensionContext | undefined;
 	private pending: object | undefined;
 	private incoming: IncomingVoiceHandoff | undefined;
 	private readonly connections = new Set<{ close(): void }>();
 	private readonly settledListeners = new Set<() => void>();
 	private readonly pi: ExtensionAPI;
-	private readonly voice: GrokRealtimeController;
-	private readonly getConfig: () => GrokRealtimeConfig;
+	private readonly voice: PcmHandoffController<Config, Prepared>;
+	private readonly getConfig: () => Config;
 	private readonly isBusyFn: () => boolean;
 	private readonly getFallbackContext: () => ExtensionContext | undefined;
 
 	constructor(options: {
 		pi: ExtensionAPI;
-		voice: GrokRealtimeController;
-		getConfig(): GrokRealtimeConfig;
+		voice: PcmHandoffController<Config, Prepared>;
+		getConfig(): Config;
 		isBusy(): boolean;
 		getFallbackContext(): ExtensionContext | undefined;
 	}) {
@@ -171,6 +167,10 @@ export class GrokHandoffManager {
 	publishEvent(eventName: VoicePiEventName, event: unknown): void {
 		if (!this.incoming || !FORWARDED_EVENTS.has(eventName)) return;
 		this.incoming.publish(eventName, sanitizeHandoffPiEvent(eventName, event));
+	}
+
+	publishNotice(message: string): void {
+		this.incoming?.publish("voice_notice", message);
 	}
 
 	reset(): void {

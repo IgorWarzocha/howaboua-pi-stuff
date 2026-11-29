@@ -1,11 +1,14 @@
 import type { AssistantMessage } from "@earendil-works/pi-ai";
-import { completedVoiceReasoningSummary } from "../../../shared/reasoning-summary.ts";
-import type { GrokSession } from "../session.ts";
+import { completedVoiceReasoningSummary } from "./reasoning-summary.ts";
 /** Owns streaming offsets across Pi assistant messages; output always targets the current socket. */
-export class GrokAgentOutput {
+export class AgentVoiceOutput {
 	private forwardedText = 0;
-	private readonly currentSession: () => GrokSession | undefined;
-	constructor(currentSession: () => GrokSession | undefined) {
+	private readonly currentSession: () =>
+		| { context(text: string): void }
+		| undefined;
+	constructor(
+		currentSession: () => { context(text: string): void } | undefined,
+	) {
 		this.currentSession = currentSession;
 	}
 	messageStarted(): void {

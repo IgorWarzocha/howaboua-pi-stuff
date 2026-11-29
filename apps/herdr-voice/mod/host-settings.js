@@ -2,7 +2,7 @@ import { div } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Checkbox } from "gpui-base";
 import { theme, machines, shared, setShared } from "herdr";
 import { request } from "./companion.js";
-import { connection, targets } from "./state.js";
+import { connection, PROVIDERS, targets } from "./state.js";
 import { Choice } from "./select.js";
 import { textButton, icon } from "./ui.js";
 
@@ -31,10 +31,10 @@ const labels = {
 };
 const textKeys = ["apiProvider", "speed", "language", "silenceSeconds"];
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const providers = {
-	openai: "OpenAI",
-	grok: "Grok",
-};
+const geminiContextModels = [
+	{ value: "current", label: "Current Pi model" },
+	{ value: "off", label: "Off" },
+];
 const sameTarget = (a, b) =>
 	a && b && a.provider === b.provider && a.machine === b.machine;
 
@@ -45,12 +45,12 @@ export function hostTarget() {
 			saved.provider === "codex" || saved.provider === "gippity"
 				? "openai"
 				: saved.provider;
-		if (Object.hasOwn(providers, provider))
+		if (Object.hasOwn(PROVIDERS, provider))
 			return { provider, machine: saved.machine };
 	}
 	const form = connection();
 	return {
-		provider: form.provider === "grok" ? "grok" : "openai",
+		provider: form.provider,
 		machine: targets().machine,
 	};
 }
@@ -80,7 +80,10 @@ function parseSnapshot(data, target) {
 	}
 	for (const key of data.editableKeys) {
 		const value = data.config[key];
-		if (key === "contextModel" && data.provider !== "grok") {
+		if (key === "contextModel" && data.provider === "gemini") {
+			if (!geminiContextModels.some((model) => model.value === value))
+				throw new Error("The host returned an invalid context model.");
+		} else if (key === "contextModel" && data.provider === "openai") {
 			if (
 				value !== null &&
 				value !== "current" &&
@@ -342,6 +345,13 @@ export class HostSettings {
 			const value = this.draft.contextModel;
 			if (data.provider === "grok")
 				return choice("contextModel", "contextModels");
+			if (data.provider === "gemini")
+				return this.choices.contextModel.render(
+					geminiContextModels,
+					value,
+					(next, cx) => set("contextModel", next, cx),
+					locked,
+				);
 			const models = Array.isArray(data.catalogs.contextModels)
 				? data.catalogs.contextModels
 				: [];
@@ -387,6 +397,20 @@ export class HostSettings {
 					fields.map((field) => v_flex().flex_1().min_w(160).child(field)),
 				);
 		const codex = data && this.draft.model === "codex-live-1.1";
+		const voiceFields = () => {
+			if (data.provider === "gemini") return choice("voice", "voices");
+			if (data.provider === "grok")
+				return row(
+					choice("voice", "voices"),
+					choice("alternateVoice", "voices"),
+				);
+			return codex
+				? row(choice("v3Voice", "voices"), choice("v3AlternateVoice", "voices"))
+				: row(
+						choice("realtimeVoice", "realtimeVoices"),
+						choice("realtimeAlternateVoice", "realtimeVoices"),
+					);
+		};
 		return v_flex()
 			.w_full()
 			.gap(8)
@@ -401,7 +425,7 @@ export class HostSettings {
 							.min_w(0)
 							.child(
 								this.providerChoice.render(
-									Object.entries(providers).map(([value, label]) => ({
+									Object.entries(PROVIDERS).map(([value, label]) => ({
 										value,
 										label,
 									})),
@@ -428,13 +452,15 @@ export class HostSettings {
 							.text_color(t.muted)
 							.child(data.scope + " settings · next call"),
 					)
-					.child(
-						choice(
-							"model",
-							data.provider === "grok" ? "models" : "voiceModels",
+					.when(data.provider !== "gemini", (el) =>
+						el.child(
+							choice(
+								"model",
+								data.provider === "grok" ? "models" : "voiceModels",
+							),
 						),
 					)
-					.when(data.provider !== "grok" && !codex, (el) =>
+					.when(data.provider === "openai" && !codex, (el) =>
 						el
 							.child(field("apiProvider"))
 							.child(
@@ -444,26 +470,7 @@ export class HostSettings {
 									.child("API usage is billed separately."),
 							),
 					)
-					.child(
-						row(
-							choice(
-								data.provider === "grok"
-									? "voice"
-									: codex
-										? "v3Voice"
-										: "realtimeVoice",
-								data.provider === "grok" || codex ? "voices" : "realtimeVoices",
-							),
-							choice(
-								data.provider === "grok"
-									? "alternateVoice"
-									: codex
-										? "v3AlternateVoice"
-										: "realtimeAlternateVoice",
-								data.provider === "grok" || codex ? "voices" : "realtimeVoices",
-							),
-						),
-					)
+					.child(voiceFields())
 					.when(data.provider === "grok", (el) =>
 						el
 							.child(
@@ -472,14 +479,23 @@ export class HostSettings {
 							.child(field("language"))
 							.child(field("silenceSeconds")),
 					)
-					.child(section("Pi context"))
+					.when(data.provider !== "gemini", (el) =>
+						el.child(section("Pi context")),
+					)
 					.child(context())
-					.child(
-						row(
-							choice("contextReasoning", "contextReasoningLevels"),
-							...(codex
-								? [choice("taskDelegationReasoning", "contextReasoningLevels")]
-								: []),
+					.when(data.provider !== "gemini", (el) =>
+						el.child(
+							row(
+								choice("contextReasoning", "contextReasoningLevels"),
+								...(codex
+									? [
+											choice(
+												"taskDelegationReasoning",
+												"contextReasoningLevels",
+											),
+										]
+									: []),
+							),
 						),
 					)
 					.when(Boolean(codex), (el) =>
@@ -489,19 +505,20 @@ export class HostSettings {
 								.child("Task model: " + data.config.taskDelegationModel),
 						),
 					)
-					.child(section("Behaviour"))
-					.child(
-						v_flex()
-							.w_full()
-							.children(
-								data.editableKeys
-									.filter(
-										(key) =>
-											typeof this.draft[key] === "boolean" &&
-											(key !== "webSearch" || !codex),
-									)
-									.map(check),
-							),
+					.when(data.provider !== "gemini", (el) =>
+						el.child(section("Behaviour")).child(
+							v_flex()
+								.w_full()
+								.children(
+									data.editableKeys
+										.filter(
+											(key) =>
+												typeof this.draft[key] === "boolean" &&
+												(key !== "webSearch" || !codex),
+										)
+										.map(check),
+								),
+						),
 					)
 					.when(data.catalogs.webSearchAvailable === false && !codex, (el) =>
 						el.child(

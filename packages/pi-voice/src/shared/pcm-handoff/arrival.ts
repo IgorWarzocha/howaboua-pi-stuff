@@ -2,14 +2,13 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import type { GrokRealtimeConfig } from "./config.ts";
-import type { GrokRealtimeController } from "./controller.ts";
-import { HandoffAudio } from "./handoff-audio.ts";
+import { HandoffAudio } from "./audio.ts";
+import type { PcmHandoffController } from "./controller.ts";
 import type {
 	TransferredVoiceControls,
 	VoiceHandoffChannel,
-} from "../../shared/handoff-contract.ts";
-import { asError, isRecord, VoiceHandoffLink } from "./handoff-wire.ts";
+} from "../handoff-contract.ts";
+import { asError, isRecord, VoiceHandoffLink } from "./wire.ts";
 
 export interface IncomingVoiceHandoff {
 	completion: Promise<void>;
@@ -18,12 +17,15 @@ export interface IncomingVoiceHandoff {
 	close(): void;
 }
 
-export function startVoiceArrival(options: {
+export function startVoiceArrival<
+	Config,
+	Prepared extends { context: string },
+>(options: {
 	pi: ExtensionAPI;
 	ctx: ExtensionContext;
-	voice: GrokRealtimeController;
-	config: GrokRealtimeConfig;
-	getConfig(): GrokRealtimeConfig;
+	voice: PcmHandoffController<Config, Prepared>;
+	config: Config;
+	getConfig(): Config;
 	channel: VoiceHandoffChannel;
 	continuity: string;
 	onClosed(error: Error): void;
