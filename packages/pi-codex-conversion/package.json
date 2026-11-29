@@ -5,12 +5,12 @@
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/IgorWarzocha/howaboua-pi-stuff.git",
+    "url": "git+https://github.com/IgorWarzocha/howaboua-agent-stuff.git",
     "directory": "packages/pi-codex-conversion"
   },
-  "homepage": "https://github.com/IgorWarzocha/howaboua-pi-stuff/tree/main/packages/pi-codex-conversion#readme",
+  "homepage": "https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/main/packages/pi-codex-conversion#readme",
   "bugs": {
-    "url": "https://github.com/IgorWarzocha/howaboua-pi-stuff/issues"
+    "url": "https://github.com/IgorWarzocha/howaboua-agent-stuff/issues"
   },
   "keywords": [
     "pi-package",

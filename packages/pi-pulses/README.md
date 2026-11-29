@@ -11,8 +11,8 @@ This is a private, source-only extension. It is not published to npm or included
 Requires the latest Pi release. Execution needs a compatible worker service. Shepherdr provides one and requires Herdr. Install both packages from this checkout and restart Pi:
 
 ```sh
-pi install /path/to/howaboua-pi-stuff/packages/pi-shepherdr
-pi install /path/to/howaboua-pi-stuff/packages/pi-pulses
+pi install /path/to/howaboua-agent-stuff/packages/pi-shepherdr
+pi install /path/to/howaboua-agent-stuff/packages/pi-pulses
 ```
 
 Shepherdr launches workers in separate Pi processes and panes, reuses their conversations and restores saved workers when their panes have closed. It injects completion reports back into the main agent through its normal waking delivery. Pulses does not duplicate those worker controls.

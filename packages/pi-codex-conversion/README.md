@@ -304,7 +304,7 @@ Codex Live voice, dictation, usage and image descriptions can use the Codex logi
 - **Bundled helper cannot run:** report the platform and error. Custom builds can be selected with `tools.customRustBinariesDir`, followed by `/reload`. Do not replace system glibc.
 - **Configured provider fails:** the endpoint must support the selected API and features, including Responses Lite or native compaction when enabled.
 
-See the [changelog](./CHANGELOG.md) or [report an issue](https://github.com/IgorWarzocha/howaboua-pi-stuff/issues).
+See the [changelog](./CHANGELOG.md) or [report an issue](https://github.com/IgorWarzocha/howaboua-agent-stuff/issues).
 
 </details>
 

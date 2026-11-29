@@ -2,6 +2,8 @@
 
 Open an existing ChatGPT Site's source in Pi, save new versions, and deploy to its current audience. You can also inspect and manage hosting without a local checkout.
 
+Requires the latest Pi release and Node.js 22.19 or newer.
+
 ```sh
 pi install npm:@howaboua/pi-chatgpt-sites
 ```

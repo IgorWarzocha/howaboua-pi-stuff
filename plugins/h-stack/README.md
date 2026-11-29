@@ -39,4 +39,4 @@ After it is listed, install h-stack from the Marketplace. A team marketplace imp
 
 `h-pi-stuff-stack` is not listed. A marketplace install does not include it. This repository loads those skills from `.cursor/skills/`.
 
-To try it before that review, copy this plugin directory into Cursor's local plugin imports and reload the window. Copy the files. Cursor rejects a symlink that points outside the plugin directory, and a marketplace install copies only the plugin tree.
+To try it before that review, copy this plugin directory to `~/.cursor/plugins/local/h-stack` and reload the window. Local plugin imports must be allowed in Cursor. Check Customize to see that h-stack loaded. Copy the files: Cursor rejects a symlink that points outside the plugin directory, and a marketplace install copies only the plugin tree. See [Cursor's local plugin instructions](https://cursor.com/docs/plugins) for details.

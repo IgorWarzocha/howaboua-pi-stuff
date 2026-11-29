@@ -12,9 +12,9 @@ Starting the viewer or opening it with `/observatory` updates the saved index an
 
 Indexing runs in a background worker. Lists, filters and charts read SQLite metadata. Call details and conversation excerpts read the relevant records from the original JSONL files, without scanning whole sessions or keeping another payload copy in SQLite. During collection, the visible overview or usage view updates automatically; hidden views load when opened. Call pages stay put while you inspect them. A refresh icon appears beside Outcome when fresh data is available. Select it to load the newest matching calls.
 
-Add your own tabs with a local collector and a custom web page. Observatory runs collection in the background, stores the latest successful JSON snapshot and hosts the page alongside its built-in views. See [Custom tabs](https://github.com/IgorWarzocha/howaboua-pi-stuff/blob/main/packages/pi-observatory/docs/custom-tabs.md) for the bundle contract and a working machine-health example.
+Add your own tabs with a local collector and a custom web page. Observatory runs collection in the background, stores the latest successful JSON snapshot and hosts the page alongside its built-in views. See [Custom tabs](https://github.com/IgorWarzocha/howaboua-agent-stuff/blob/main/packages/pi-observatory/docs/custom-tabs.md) for the bundle contract and a working machine-health example.
 
-The [PCC cache tab](https://github.com/IgorWarzocha/howaboua-pi-stuff/blob/main/packages/pi-observatory/tabs/pcc-cache/README.md) reads Pi Codex Conversion's diagnostic logs to show cache hits, token reuse, retries and transport history. Enable it separately; it does not change PCC's logging settings. Installed bundles are under the package's `dist/tabs` and `dist/examples` directories. The guides are also included under `dist/docs` and beside each bundle.
+The [PCC cache tab](https://github.com/IgorWarzocha/howaboua-agent-stuff/blob/main/packages/pi-observatory/tabs/pcc-cache/README.md) reads Pi Codex Conversion's diagnostic logs to show cache hits, token reuse, retries and transport history. Enable it separately; it does not change PCC's logging settings. Installed bundles are under the package's `dist/tabs` and `dist/examples` directories. The guides are also included under `dist/docs` and beside each bundle.
 
 ## Run
 

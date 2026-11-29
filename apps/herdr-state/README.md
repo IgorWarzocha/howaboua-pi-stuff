@@ -21,8 +21,8 @@ Requires Linux with `/proc`, Node.js and herdr-core (`hc`) with the `doc.get` an
 Choose a permanent location for this checkout on each machine whose terminals you want to save:
 
 ```sh
-git clone https://github.com/IgorWarzocha/howaboua-pi-stuff.git
-cd howaboua-pi-stuff/apps/herdr-state
+git clone https://github.com/IgorWarzocha/howaboua-agent-stuff.git
+cd howaboua-agent-stuff/apps/herdr-state
 node scripts/install.mjs
 ```
 

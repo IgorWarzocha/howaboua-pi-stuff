@@ -4,6 +4,8 @@ Adds one agent-callable `ask` tool for human input. It handles free-text prompts
 
 ## Install
 
+Requires the latest Pi release and Node.js 22.19 or newer.
+
 ```bash
 pi install npm:@howaboua/pi-ask
 ```
@@ -14,7 +16,7 @@ Try it for one session:
 pi -e npm:@howaboua/pi-ask
 ```
 
-When [Pi Codex](https://www.npmjs.com/package/@howaboua/pi-codex-conversion) 3.0.52 or newer is installed too, `ask` is available inside Code and Notebook Mode as `await tools.ask({ prompts, delivery?, handoff? })`.
+When [Pi Codex](https://www.npmjs.com/package/@howaboua/pi-codex-conversion) 5.1.3 or newer is installed too, `ask` is available inside Code and Notebook Mode as `await tools.ask({ prompts, delivery?, handoff? })`.
 
 ## How it behaves
 

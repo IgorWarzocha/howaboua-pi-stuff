@@ -10,12 +10,14 @@ pi install npm:@howaboua/pi-stuff
 
 This installs:
 
-- extensions: `pi-ask`, `pi-better-skills-tool`, `pi-cache-hit-predictor`, `pi-gippity-control`, `pi-github-watch`, `pi-gpt-switcher`, `pi-shepherdr`, `pi-suggestions`, and `pi-unicode-charts`
-- skills: `agents-md`, `communication`, `skill-creator`, `codebase-hygiene`, `code-review`, `project-reference-research`, `repository-delivery`, `scratchpad`, `agent-session-diagnostics`, `agent-tool-design`, `extension-design`, `harness-checklist`, `instruction-calibration`, `prompt-caching`, and `chrome-cdp`
+- extensions: `pi-ask`, `pi-better-skills-tool`, `pi-cache-hit-predictor`, `pi-gippity-control`, `pi-github-watch`, `pi-gpt-switcher`, `pi-reactions`, `pi-shepherdr`, `pi-suggestions`, and `pi-unicode-charts`
+- skills: `agents-md`, `communication`, `non-code-review`, `skill-creator`, `writing`, `codebase-hygiene`, `code-review`, `project-reference-research`, `repository-delivery`, `scratchpad`, `agent-session-diagnostics`, `agent-tool-design`, `extension-design`, `harness-checklist`, `instruction-calibration`, `prompt-caching`, and `chrome-cdp`
+
+Shepherdr requires Herdr Core and Pi running in a Core terminal. See the [Shepherdr installation guide](https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/main/packages/pi-shepherdr#install).
 
 `pi-browser`, `pi-codex-conversion`, `pi-codex-web-run`, `pi-codex-imagegen`, `pi-subdir-agents`, and `omarchy-help` are intentionally separate installs. These packages cover logged-in browser access, Codex integration, nested agent guidance, and workstation-specific support.
 
-`pi-agent-comms`, `pi-chatgpt-sites`, `pi-codex-guardian` and `pi-sandbox` are also separate installs. They provide notes and boards, Sites management, tool approval reviews, and local VMs with app previews.
+`pi-agent-comms`, `pi-chatgpt-sites`, `pi-codex-guardian`, `pi-observatory` and `pi-sandbox` are also separate installs. They provide notes and boards, Sites management, tool approval reviews, session dashboards, and local VMs with app previews.
 
 `pi-grok-realtime` and `pi-pet` are no longer bundled. To keep using either, install it separately, for example with `pi install npm:@howaboua/pi-pet`.
 

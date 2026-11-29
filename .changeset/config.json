@@ -3,7 +3,7 @@
 	"changelog": [
 		"./changelog.mjs",
 		{
-			"repo": "IgorWarzocha/howaboua-pi-stuff",
+			"repo": "IgorWarzocha/howaboua-agent-stuff",
 			"disableThanks": true,
 			"template": "\n\n- {summary}"
 		}
