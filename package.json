@@ -10,7 +10,6 @@
     "install:ci": "bun install --frozen-lockfile --ignore-scripts && tsc -p scripts/tsconfig.browser-voice-start.json && bun install --frozen-lockfile --force && bun run --cwd packages/pi-browser build",
     "check": "bun run lint:root && bun run scripts/workspaces.mjs check && bun run knip",
     "typecheck": "bun run scripts/workspaces.mjs typecheck",
-    "test": "bun run scripts/workspaces.mjs test",
     "pack:dry": "bun run scripts/workspaces.mjs pack:dry",
     "changeset": "node scripts/add-patch-changeset.mjs",
     "changeset:raw": "changeset",

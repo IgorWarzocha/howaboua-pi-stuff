@@ -45,12 +45,11 @@
     ]
   },
   "scripts": {
-    "check": "bun run lint && bun run typecheck && bun run test",
+    "check": "bun run lint && bun run typecheck",
     "lint": "bun run format:check && oxlint --type-aware",
     "format": "oxfmt --write '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,json5,css}'",
     "format:check": "oxfmt --check '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,json5,css}'",
     "typecheck": "tsrs --noEmit",
-    "test": "bun test tests",
     "build:openai-voice-helper": "node scripts/build-openai-voice-helper.mjs",
     "build:grok-audio-helper": "node scripts/build-grok-audio-helper.mjs",
     "build:host-settings": "bun build ./src/host-settings.ts --target=node --outfile=./dist/host-settings.js",

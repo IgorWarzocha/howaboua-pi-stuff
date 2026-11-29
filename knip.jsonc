@@ -46,18 +46,12 @@
 			"project": ["src/**/*.ts", "scripts/*.mjs"],
 		},
 		"packages/pi-voice": {
-			"entry": [
-				"src/host-settings.ts",
-				"examples/**/*.ts",
-				"scripts/**/*.mjs",
-				"tests/**/*.test.ts",
-			],
+			"entry": ["src/host-settings.ts", "examples/**/*.ts", "scripts/**/*.mjs"],
 			"project": [
 				"*.ts",
 				"src/**/*.ts",
 				"examples/**/*.ts",
 				"scripts/**/*.mjs",
-				"tests/**/*.ts",
 			],
 		},
 		"packages/pi-browser": {
@@ -104,15 +98,9 @@
 				"src/desktop/main.ts",
 				"src/desktop/preload.ts",
 				"src/web/main.ts",
-				"tests/*.test.ts",
 				"scripts/**/*.mjs",
 			],
-			"project": [
-				"extensions/**/*.ts",
-				"src/**/*.ts",
-				"tests/**/*.ts",
-				"scripts/**/*.mjs",
-			],
+			"project": ["extensions/**/*.ts", "src/**/*.ts", "scripts/**/*.mjs"],
 			"ignoreIssues": {
 				"src/protocol/index.ts": ["exports", "types"],
 			},

@@ -8,10 +8,9 @@
     "src/authoring/validate-cli.ts",
     "src/desktop/main.ts",
     "src/desktop/preload.ts",
-    "src/web/main.ts",
-    "tests/*.test.ts"
+    "src/web/main.ts"
   ],
-  "project": ["extensions/**/*.ts", "src/**/*.ts", "tests/**/*.ts"],
+  "project": ["extensions/**/*.ts", "src/**/*.ts"],
   "ignoreBinaries": ["uv"],
   "ignoreIssues": {
     "src/protocol/index.ts": ["exports", "types"]

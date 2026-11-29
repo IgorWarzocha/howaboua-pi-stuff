@@ -107,8 +107,8 @@ The helper accepts `herdr-state save` and `herdr-state restore` for the configur
 
 ## Validation
 
+Validate the desktop mod:
+
 ```sh
 npm run check
 ```
-
-The smoke uses a disposable Core and inert fake executable. It makes no model calls and never reboots the host.
