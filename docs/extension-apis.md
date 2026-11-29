@@ -16,8 +16,8 @@ The examples are integration fragments, not a replacement orchestrator. Your ext
 | Shared notes | Agent Comms in the participants with Notes active | Notes context-sharing discovery, child binding and an authenticated family router |
 | A Pi tool usable from Code or Notebook | A normal Pi tool, with PCC present | Usually no extra registration. Use the Code Mode API for custom behavior |
 | Separate Pi workers with saved-session reuse | [Shepherdr](../packages/pi-shepherdr/README.md#worker-api) | A caller scope, worker keys, task request IDs and lifetime policy |
-| A local tool callable by Grok voice | [Grok Realtime](../packages/pi-grok-realtime/README.md) | A `GrokToolDefinition` |
-| A miniapp in GipPity's browser UI | The standalone [GipPity Control](../packages/pi-gippity-control/README.md) extension | A static app and a state/event provider |
+| A local tool callable by realtime voice | [Pi Voice](../packages/pi-voice/README.md) | A `VoiceToolDefinition` |
+| A miniapp in Pi Voice's browser UI | [Pi Voice](../packages/pi-voice/README.md) | A static app and a state/event provider |
 
 **Without Shepherdr does not mean without an orchestrator.** Board and Notes do not find arbitrary agents, launch processes, invent membership or authenticate another extension's transport. Shepherdr is one consumer of these APIs, not a required process manager.
 
@@ -57,13 +57,13 @@ When switching to Agent Comms, update Shepherdr in controllers and workers toget
 | `@howaboua/pi-codex-conversion/code-mode-preflight` | Supported older preflight import | [`code-mode-preflight.ts`](../packages/pi-codex-conversion/src/code-mode-preflight.ts) |
 | `@howaboua/pi-codex-conversion/developer-messages` | Developer delivery, reminder annotation and context briefings | [`developer-messages.ts`](../packages/pi-codex-conversion/src/developer-messages.ts) |
 | `@howaboua/pi-codex-conversion/apply-patch-display` | Custom patch presentation | [`apply-patch-display.ts`](../packages/pi-codex-conversion/src/apply-patch-display.ts) |
-| `@howaboua/pi-codex-conversion/realtime-voice` | Voice announcements | [`realtime-voice.ts`](../packages/pi-codex-conversion/src/realtime-voice.ts) |
 | `@howaboua/pi-pulses/runner/v1` | Source-only detached-worker protocol, not an npm import | [`integration.ts`](../packages/pi-pulses/integration.ts) |
-| `@howaboua/pi-grok-realtime/tools` | Register local Grok voice tools | [`tools.ts`](../packages/pi-grok-realtime/src/tools.ts) |
-| `@howaboua/pi-gippity-control/remote-app` | Register a browser miniapp | [`remote-app.ts`](../packages/pi-gippity-control/src/voice/lan/remote-app.ts) |
-| `@howaboua/pi-gippity-control/lan-service` | Request the session's LAN service | [`service.ts`](../packages/pi-gippity-control/src/voice/lan/service.ts) |
+| `@howaboua/pi-voice/tools` | Register local voice tools (OpenAI Realtime and Grok) | [`tools.ts`](../packages/pi-voice/src/tools.ts) |
+| `@howaboua/pi-voice/realtime-voice` | Voice announcements | [`realtime-voice.ts`](../packages/pi-voice/src/realtime-voice.ts) |
+| `@howaboua/pi-voice/remote-app` | Register a browser miniapp | [`remote-app.ts`](../packages/pi-voice/src/remote-app.ts) |
+| `@howaboua/pi-voice/lan-service` | Request the session's LAN service | [`lan-service.ts`](../packages/pi-voice/src/lan-service.ts) |
 
-The GipPity root also exports its remote-app, LAN-service and realtime-announcement helpers. PCC's root has additional [tool and tool-selection helpers](#additional-pcc-root-exports).
+The Pi Voice root also exports its local voice tool, remote-app, LAN-service and realtime-announcement helpers. PCC's root has additional [tool and tool-selection helpers](#additional-pcc-root-exports).
 
 When a dependency is optional, load its integration module lazily and handle its absence. Do not treat an arbitrary import or delivery error as an absent dependency. Once a helper has accepted an operation, a later failure is not permission to silently repeat it through another route.
 
@@ -216,7 +216,7 @@ Extensions whose policy or context edits must precede PCC provider work can call
 
 The handler uses Pi's ordinary compaction event and result, including cancellation. Notes uses this generic API to prepare its projected branch and apply its own rollover policy. It is not a Notes ownership hook or a substitute for normal turn preparation.
 
-For context retirement without compaction, register an asynchronous consumer with `registerContextWindowPreparation(pi, handler)`. The context owner awaits `prepareContextWindow(pi, ctx)` before changing the outgoing window, then rechecks session validity. Registration returns an unsubscribe function. PCC uses this boundary to finish configured realtime voice refresh before Notes starts the successor. Ordinary compaction already has its own refresh and must not invoke this boundary again.
+For context retirement without compaction, register an asynchronous consumer with `registerContextWindowPreparation(pi, handler)`. The context owner awaits `prepareContextWindow(pi, ctx)` before changing the outgoing window, then rechecks session validity. Registration returns an unsubscribe function. Pi Voice uses this boundary to finish configured realtime voice refresh before Notes starts the successor. Ordinary compaction already has its own refresh and must not invoke this boundary again.
 
 ### Context for isolated consumers
 
@@ -531,29 +531,29 @@ Start and inspect require the caller's active TUI session after resource discove
 
 ## Voice and browser integrations
 
-### Grok local tools
+### Local voice tools
 
-`registerGrokTool(pi, definition)` from `@howaboua/pi-grok-realtime/tools` accepts `name`, `description`, a TypeBox `parameters` schema and `execute(args, { signal, ctx, callId })`. It returns an unsubscribe function. Arguments are schema-validated before execution. Return JSON-compatible data or a promise of it.
+`registerVoiceTool(pi, definition)` from `@howaboua/pi-voice/tools` (or the `@howaboua/pi-voice` root) accepts `name`, `description`, an `@earendil-works/pi-schema` `parameters` schema, optional `providers?: ("openai" | "grok")[]`, and `execute(args, { signal, ctx, callId })`. It returns an unsubscribe function. Arguments are schema-validated before execution. Return JSON-compatible data or a promise of it.
 
-These tools belong to Grok voice, not Pi's working-model tool list. Registration grants neither authorization nor approval UI. Preserve the approvals your action requires. Interruption of speech does not undo a started operation; cooperate with the shutdown signal.
+These tools belong to the realtime voice model (OpenAI Realtime or Grok), not Pi's working-model tool list. Registration grants neither authorization nor approval UI. Preserve the approvals your action requires. Interruption of speech does not undo a started operation; cooperate with the shutdown signal.
 
-Definitions are collected once at call start. Reloads or registration changes apply to the next call. Duplicate and reserved names fail collection. `send_task`, `end_the_call` and `work_landed` are reserved. A local `web_search` cannot coexist with enabled provider-native web search.
+Definitions are collected once at call start. Reloads or registration changes apply to the next call. Duplicate and reserved names fail collection. For OpenAI Realtime, `send_task` and `end_call` are reserved; for Grok, `send_task`, `end_the_call` and `work_landed` are reserved. A local `web_search` cannot coexist with enabled provider-native web search.
 
-See [local voice tools](../packages/pi-grok-realtime/docs/tools.md) for the exact schema and cancellation contract and its small clock example.
+See [local voice tools](../packages/pi-voice/docs/tools.md) for the exact schema and cancellation contract and its small clock example.
 
 ### Realtime announcements
 
-Import `reportRealtimeVoicePrompt` from PCC's `realtime-voice` subpath or the GipPity root. Call it with `{ id, active, prompt }`. `parseRealtimeVoicePrompt(value)` validates a report without emitting it and returns `undefined` for invalid input. The reporting helper throws for invalid reports. IDs are limited to 160 characters and prompts to 8 KiB.
+Import `reportRealtimeVoicePrompt` from `@howaboua/pi-voice/realtime-voice` or the `@howaboua/pi-voice` root. Call it with `{ id, active, prompt }`. `parseRealtimeVoicePrompt(value)` validates a report without emitting it and returns `undefined` for invalid input. The reporting helper throws for invalid reports. IDs are limited to 160 characters and prompts to 8 KiB. The underlying Pi event channel retains its persisted name `@howaboua/pi-codex-conversion/realtime-voice-prompt/v1`.
 
 For an ongoing state, emit `active: true` at the start and `active: false` at the end. A one-off announcement emits both immediately. This asks an active voice session to speak; it does not create a voice call or substitute for a work assignment.
 
-### GipPity remote apps
+### Browser remote apps
 
-`registerGippityRemoteApp(pi, provider)` is exported by the GipPity root and `remote-app` subpath. A provider has:
+`registerVoiceRemoteApp(pi, provider)` (also exported as `registerGippityRemoteApp`) is exported by the `@howaboua/pi-voice` root and `remote-app` subpath. A provider has:
 
 ```ts
 import type { GippityRemoteAppUpdate } from
-  "@howaboua/pi-gippity-control/remote-app";
+  "@howaboua/pi-voice/remote-app";
 
 interface RemoteAppProvider {
   id: string;
@@ -563,15 +563,13 @@ interface RemoteAppProvider {
 }
 ```
 
-`root` is an absolute static-app directory. An update is either `{ state }` or `{ event, data }`. State/events must be bounded JSON values. App IDs follow the exported implementation's lowercase identifier rules; message payloads are limited to 64 KiB. Registration returns `{ available, dispose() }` and handles load order.
+`root` is an absolute static-app directory. An update is either `{ state }` or `{ event, data }`. State/events must be bounded JSON values. App IDs follow the exported implementation's lowercase identifier rules; message payloads are limited to 64 KiB. Registration returns `{ available, dispose() }` and handles load order over the retained `@howaboua/pi-gippity-control/remote-app/v1` protocol.
 
-GipPity supports one active miniapp provider per session. Registering another replaces the previous provider and unsubscribes it; registrations do not accumulate independent apps.
+Pi Voice supports one active miniapp provider per session. Registering another replaces the previous provider and unsubscribes it; registrations do not accumulate independent apps.
 
-GipPity serves the app at `/_gippity/apps/<id>/`. State snapshots are replayed to reconnecting browsers; events are transient. Use the existing remote mini-SDK and server. Do not add a parallel web server to publish the same app.
+Pi Voice serves the app at `/_gippity/apps/<id>/` alongside the hosted `/_gippity/client.js` (`window.GippityRemote`) mini-SDK. State snapshots are replayed to reconnecting browsers; events are transient. Use the existing remote mini-SDK and server. Do not add a parallel web server to publish the same app.
 
-`ensureGippityLan(pi, ctx)` from `lan-service` returns `Promise<{ running, urls }>` or throws if the service cannot provide a display URL. It requests the session-owned LAN service and is not merely a status read.
-
-These miniapp and LAN-service APIs require the standalone GipPity extension. PCC's built-in voice UI does not provide their brokers; do not assume PCC alone makes them available. [Pi Pet](../packages/pi-pet) is an existing consumer of these APIs.
+`ensureVoiceLan(pi, ctx)` (also exported as `ensureGippityLan`) from `@howaboua/pi-voice/lan-service` returns `Promise<{ running, urls }>` or throws if the service cannot provide a display URL. It requests the session-owned LAN service and is not merely a status read. [Pi Pet](../packages/pi-pet) is an existing consumer of these APIs.
 
 ## Patch presentation and root helpers
 

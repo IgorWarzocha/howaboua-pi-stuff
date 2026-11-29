@@ -35,18 +35,7 @@ const tools = [
 	},
 ];
 
-const voice = {
-	key: "voice",
-	script: "build:voice-helper",
-	roots: [
-		"src/voice/rust/",
-		"scripts/build-voice-helper.mjs",
-		"packages/pi-gippity-control/src/voice/rust/",
-		"packages/pi-gippity-control/scripts/build-voice-helper.mjs",
-	],
-};
-
-const allTargetKeys = new Set([...tools.map((tool) => tool.key), voice.key]);
+const allTargetKeys = new Set(tools.map((tool) => tool.key));
 const allRoots = [
 	"src/tools/Cargo.toml",
 	"src/tools/Cargo.lock",
@@ -155,7 +144,7 @@ for (const file of changed) {
 		for (const tool of tools) selected.add(tool.key);
 		continue;
 	}
-	for (const tool of [...tools, voice]) {
+	for (const tool of tools) {
 		if (tool.roots.some((root) => file.startsWith(root)))
 			selected.add(tool.key);
 	}
@@ -180,4 +169,3 @@ for (const tool of tools) {
 		run("bun", ["run", tool.script, tool.packageName, tool.binName]);
 	}
 }
-if (selected.has(voice.key)) run("bun", ["run", voice.script]);

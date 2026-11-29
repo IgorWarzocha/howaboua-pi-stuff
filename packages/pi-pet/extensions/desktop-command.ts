@@ -120,8 +120,8 @@ async function startDevices(
 ): Promise<string> {
   let status: { running: boolean; urls: string[] };
   try {
-    const { ensureGippityLan } = await import("@howaboua/pi-gippity-control/lan-service");
-    status = await ensureGippityLan(pi, ctx);
+    const { ensureVoiceLan } = await import("@howaboua/pi-voice/lan-service");
+    status = await ensureVoiceLan(pi, ctx);
   } catch (error) {
     if (isMissingGippity(error)) throw new GippityUnavailableError();
     throw error;

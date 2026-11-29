@@ -25,9 +25,6 @@ import { createExecCommandTracker } from "../tools/exec/command-state.ts";
 import { createExecSessionManager } from "../tools/exec/session-manager.ts";
 import { getBundledToolBinaryPath } from "../tools/native/binary.ts";
 import type { BackgroundBashWidgetState } from "../ui/background-bash-widget.ts";
-import { CodexVoiceController } from "../voice/controller.ts";
-import { CodexLanVoiceServerController } from "../voice/lan/controller.ts";
-import { hasRealtimeWebSearch } from "../voice/realtime-web-search.ts";
 import { createLazyCodexDiagnostics } from "../diagnostics/lazy.ts";
 import { CodexDeveloperMessageBridge } from "../adapter/developer-messages.ts";
 import { projectCodexDeveloperHistory } from "../adapter/developer-history.ts";
@@ -52,8 +49,6 @@ export interface CodexExtensionRuntime {
 	tracker: ReturnType<typeof createExecCommandTracker>;
 	sessions: ReturnType<typeof createExecSessionManager>;
 	backgroundWidget: BackgroundBashWidgetState;
-	voice: CodexVoiceController;
-	lanVoice: CodexLanVoiceServerController;
 	projectContextMessages(
 		ctx: CodexContext,
 		messages?: readonly AgentMessage[],
@@ -96,7 +91,6 @@ export function createCodexExtensionRuntime(
 		cwd: process.cwd(),
 		projectTrusted: false,
 	});
-	const voice = new CodexVoiceController(pi);
 	const state: AdapterState = {
 		enabled: false,
 		cwd: process.cwd(),
@@ -141,17 +135,6 @@ export function createCodexExtensionRuntime(
 		tracker,
 		sessions,
 		backgroundWidget: { folded: true },
-		voice,
-		lanVoice: new CodexLanVoiceServerController(
-			voice,
-			() => state.config,
-			(text, ctx) => {
-				if (ctx.isIdle()) pi.sendUserMessage(text);
-				else pi.sendUserMessage(text, { deliverAs: "steer" });
-			},
-			dirname(getCodexConversionConfigPath()),
-			() => hasRealtimeWebSearch(pi),
-		),
 		execEnv(_config = state.config) {
 			return { ...process.env };
 		},

@@ -1,4 +1,3 @@
-import { dirname } from "node:path";
 import type {
 	ExtensionAPI,
 	ExtensionCommandContext,
@@ -27,15 +26,11 @@ import {
 	withModelScopeOverride,
 } from "../../adapter/activation/model-scope.ts";
 import type { AdapterState } from "../../adapter/activation/state.ts";
-import type { CodexVoiceController } from "../../voice/controller.ts";
-import { createCodexVoiceControls } from "../../voice/controls.ts";
-import type { CodexLanVoiceServerController } from "../../voice/lan/controller.ts";
 import {
 	ROUTABLE_SETTINGS_TABS,
 	parseSettingsTab,
 	type SettingsTab,
 } from "./tabs.ts";
-import { hasRealtimeWebSearch } from "../../voice/realtime-web-search.ts";
 import { openCodexSettingsScreen } from "./screen.ts";
 import { COMPACTION_METHOD_LABELS } from "./config-items-context.ts";
 import { MODEL_SCOPE_LABELS } from "./config-items-adapter.ts";
@@ -45,30 +40,16 @@ import { startUsageAnalysis } from "../../codex-usage/report.ts";
 import { isStandardCodexSubscriptionModel } from "../../adapter/prompt/model-support.ts";
 import { NONSTANDARD_CODEX_USAGE_WARNING } from "../../codex-usage/format.ts";
 
-const VOICE_ACTIONS = [
-	"voice realtime",
-	"voice mute",
-	"voice dictation",
-	"voice stop",
-	"voice server",
-	"voice server ensure",
-	"voice server status",
-	"voice server connect",
-	"voice setup",
-] as const;
 const CODEX_COMMAND_COMPLETIONS = [
 	...ROUTABLE_SETTINGS_TABS.map(({ id }) => id),
-	...VOICE_ACTIONS,
 	"usage analyse",
 ];
 const CODEX_USAGE =
-	"Usage: /codex [context|tools|openai|display|voice [realtime|mute|dictation|stop|server [ensure|status [UUIDv4]|connect <browser-route> <UUIDv4> [url]]|setup]|usage [analyse]|about]";
+	"Usage: /codex [context|tools|openai|display|usage [analyse]|about]";
 
 export function registerCodexCommand(
 	pi: ExtensionAPI,
 	state: AdapterState,
-	voice: CodexVoiceController,
-	lanVoice: CodexLanVoiceServerController,
 	onConfigApplied?: (
 		config: CodexConversionConfig,
 		ctx: ExtensionContext,
@@ -188,13 +169,6 @@ export function registerCodexCommand(
 		return true;
 	}
 
-	const voiceControls = createCodexVoiceControls({
-		pi,
-		state,
-		voice,
-		lanVoice,
-	});
-
 	async function openSettings(
 		ctx: ExtensionCommandContext,
 		tab: SettingsTab,
@@ -277,7 +251,6 @@ export function registerCodexCommand(
 		};
 		await openCodexSettingsScreen(ctx, {
 			setModel: (model) => pi.setModel(model),
-			hasWebSearch: () => hasRealtimeWebSearch(pi),
 			waitForIdle: async () => {
 				do {
 					await ctx.waitForIdle();
@@ -351,11 +324,6 @@ export function registerCodexCommand(
 					return readSelectedConfig();
 				},
 			},
-			lanVoiceServer: {
-				status: () => lanVoice.status(),
-				setEnabled: (enabled) =>
-					setLanVoiceServerEnabled(lanVoice, enabled, ctx),
-			},
 		});
 	}
 
@@ -367,74 +335,8 @@ export function registerCodexCommand(
 			).map((value) => ({ label: value, value })),
 		handler: async (args, ctx) => {
 			const arg = args.trim().toLowerCase();
-			if (/^voice\s+server\s+/i.test(args.trim())) {
-				const { runLanVoiceCommand } =
-					await import("../../voice/lan/command.ts");
-				await runLanVoiceCommand(
-					args.trim().replace(/^voice\s+server\s+/i, ""),
-					ctx,
-					lanVoice,
-					dirname(getCodexConversionConfigPath()),
-				);
-				return;
-			}
 			if (arg === "usage analyse") {
 				await startUsageAnalysis(pi, ctx);
-				return;
-			}
-
-			if (arg === "voice setup") {
-				await ctx.waitForIdle();
-				await voiceControls.setup(ctx);
-				return;
-			}
-
-			if (arg === "voice realtime" || arg === "voice dictation") {
-				if (ctx.mode !== "tui") {
-					ctx.ui.notify("Codex voice requires interactive TUI mode", "error");
-					return;
-				}
-				await ctx.waitForIdle();
-				await voiceControls.start(
-					arg === "voice dictation" ? "dictation" : "realtime",
-					ctx,
-				);
-				return;
-			}
-			if (arg === "voice stop") {
-				if (ctx.mode !== "tui") {
-					ctx.ui.notify("Codex voice requires interactive TUI mode", "error");
-					return;
-				}
-				await voiceControls.stop(ctx);
-				return;
-			}
-			if (arg === "voice mute") {
-				if (ctx.mode !== "tui") {
-					ctx.ui.notify("Codex voice requires interactive TUI mode", "error");
-					return;
-				}
-				voiceControls.toggleInputMute(ctx);
-				return;
-			}
-			if (arg === "voice server") {
-				if (ctx.mode !== "tui") {
-					ctx.ui.notify(
-						"LAN voice server requires interactive TUI mode",
-						"error",
-					);
-					return;
-				}
-				const enabled = !lanVoice.status().running;
-				try {
-					await lanVoice.setEnabled(enabled, ctx);
-					if (!enabled) ctx.ui.notify("LAN voice server stopped", "info");
-				} catch (error) {
-					ctx.ui.notify(
-						`Could not ${enabled ? "start" : "stop"} LAN voice: ${error instanceof Error ? error.message : String(error)}`,
-						"error",
-					);
-				}
 				return;
 			}
 
@@ -446,22 +348,6 @@ export function registerCodexCommand(
 			ctx.ui.notify(CODEX_USAGE, "warning");
 		},
 	});
-}
-
-async function setLanVoiceServerEnabled(
-	lanVoice: CodexLanVoiceServerController,
-	enabled: boolean,
-	ctx: ExtensionContext,
-) {
-	try {
-		return await lanVoice.setEnabled(enabled, ctx);
-	} catch (error) {
-		ctx.ui.notify(
-			`Could not ${enabled ? "start" : "stop"} LAN voice: ${error instanceof Error ? error.message : String(error)}`,
-			"error",
-		);
-		throw error;
-	}
 }
 
 function formatCodexSettings(config: CodexConversionConfig): string {

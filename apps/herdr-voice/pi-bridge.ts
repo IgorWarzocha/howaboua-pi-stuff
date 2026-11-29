@@ -35,7 +35,7 @@ export default function voiceBridge(pi: ExtensionAPI) {
 		if (
 			stopped ||
 			!uuid.test(requestId) ||
-			!["grok", "gippity", "codex"].includes(provider) ||
+			!["grok", "openai"].includes(provider) ||
 			handled.has(requestId)
 		)
 			return;
@@ -53,10 +53,7 @@ export default function voiceBridge(pi: ExtensionAPI) {
 				.filter((command) => command.source === "extension")
 				.map((command) => command.name),
 		);
-		// PCC includes GipPity voice. Select once, never retry through another account.
-		const backend =
-			provider === "gippity" && commands.has("codex") ? "codex" : provider;
-		if (!commands.has(backend)) {
+		if (!commands.has("voice")) {
 			await mkdir(receipts, { recursive: true, mode: 0o700 });
 			const temporary = `${receipt}.tmp`;
 			await writeFile(
@@ -69,7 +66,8 @@ export default function voiceBridge(pi: ExtensionAPI) {
 					provider,
 					running: false,
 					urls: [],
-					error: `Install ${provider === "gippity" ? "PCC or standalone GipPity" : backend === "codex" ? "PCC" : "the Grok Pi extension"} and run /reload before starting voice.`,
+					error:
+						"Install @howaboua/pi-voice and run /reload before starting voice.",
 				}),
 				{ mode: 0o600 },
 			);
@@ -77,8 +75,7 @@ export default function voiceBridge(pi: ExtensionAPI) {
 			return;
 		}
 		// Expansion is required: without it this is model input, not a slash command.
-		const command = backend === "codex" ? "codex voice" : backend;
-		pi.sendUserMessage(`/${command} server ensure ${requestId}`, {
+		pi.sendUserMessage(`/voice server ensure ${requestId} ${provider}`, {
 			expandPromptTemplates: true,
 		});
 	}

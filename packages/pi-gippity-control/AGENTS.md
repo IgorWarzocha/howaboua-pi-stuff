@@ -1,8 +1,0 @@
-- No adapter/tool imports from pi-codex-conversion. Byte-identical `src/voice/rust/**` and `scripts/build-voice-helper.mjs`: update and changeset both packages together.
-- DSP: compare `~/Frameworks/codex/codex-rs/voice-host/src/{device_buffers,processing}.rs` at `src/voice/rust/VENDORED.md` pin. Keep local CPAL/WebRTC/IPC boundary. `rust/vendor/` attribution only. Sonora upgrades: `../pi-codex-conversion/AGENTS.md`.
-- `src/register.ts`: Pi lifecycle. Modes own audio, LAN browser/session transport, config persisted settings.
-- Codex Live/public OpenAI Realtime share credential-free WebRTC helper, not wire protocols. Separate manually bounded dictation. Helper stdout protocol-only, external data bounded, cleanup idempotent.
-- Preserve captured speech unless full trimmed text equals Codex delegation input. Never fill gaps or clip novel context.
-- Lazy, session-owned, unauthenticated LAN. Same HTTPS Origin/Host enforcement for HTTP and audio upgrades. Allow originless native clients.
-- Single LAN HTTPS origin: bundled or explicitly configured main UI, namespaced extension miniapps, fixed client/discovery endpoints, Pi/context RPC, events, audio. Custom UIs never start servers or recreate transport state.
-- `/gippity create`: discovery/client GET only. Live RPC, drafts, audio and session operations target current Pi, user testing only.

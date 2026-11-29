@@ -4,12 +4,10 @@ Use your computer's microphone and speakers with Pi sessions on other machines, 
 
 Choose Grok or OpenAI, quickstart Pi in your home directory, or start voice in an existing Herdr pane. Switch audio devices and mute without changing Pi's working environment. The companion keeps running when the panel is hidden or reloaded.
 
-OpenAI uses PCC's bundled GipPity voice or standalone GipPity, whichever is loaded in Pi. If both are loaded, it uses PCC. The panel shows which backend connected. A startup failure does not retry through the other extension.
-
 ## Requirements
 
 - Herdr with `herdr-app` and `herdr-core` installed locally.
-- Pi with the selected voice extension and account access configured on each machine where Pi runs. Install `@howaboua/pi-codex-conversion`, `@howaboua/pi-gippity-control` or `@howaboua/pi-grok-realtime` from the same coordinated release or source revision as this app. An older install may lack host settings or confirmed call shutdown. After updating an extension, run `/reload` in each Pi session you intend to connect.
+- Pi with `@howaboua/pi-voice` (standalone or via `@howaboua/pi-stuff` / `@howaboua/pi-extensions`) and account access configured on each machine where Pi runs. Install `@howaboua/pi-voice` from the same coordinated release or source revision as this app. An older install may lack host settings or confirmed call shutdown. After updating the extension, run `/reload` in each Pi session you intend to connect.
 - `node` and `pi` available on Pi's machine's `PATH`. Pi may use either its Node.js distribution or a standalone executable. The native companion itself does not require Node.js.
 - A working microphone and speakers. Allow microphone access when your OS asks. Linux needs the ALSA runtime and its configuration files. The bundled Linux x64 `grok-audio` helper requires glibc 2.34 or newer.
 - On Linux with PipeWire, a running local PipeWire session, `pw-dump` on the companion's `PATH` and the ALSA PipeWire PCM plugin are required for named device selection. Distribution package names vary. Without a local PipeWire session, the companion uses the audio helper's native device list.
@@ -47,7 +45,7 @@ The lightning icon quickstarts Pi and voice on the focused pane's machine. Pi st
 
 Microphone and speaker choices always belong to the computer running the companion, even when Pi runs remotely. On Linux with PipeWire, the picker shows named local audio devices rather than ALSA plugin endpoints. System default follows this computer's audio configuration. A missing selected device fails instead of switching to another device.
 
-Settings lets you choose a host and its PCC Voice, Gippity Voice or Grok extension independently of the focused pane. Its global settings load through an offline Pi command, without opening an interactive session, loading your normal extensions, contacting a model or starting voice. The extension must be installed and configured globally on that host. **Reload** fetches external changes without background settings polling. **Save host settings** writes there. Project overrides remain unchanged and take precedence. Changes apply to new calls, not the active call. **Connect to focused pane** connects voice to the focused Pi pane, just like the toolbar. The host selection only controls the settings editor, not where voice connects.
+Settings lets you choose a host and its OpenAI or Grok provider settings inside `@howaboua/pi-voice` independently of the focused pane. Its global settings load through an offline Pi command, without opening an interactive session, loading your normal extensions, contacting a model or starting voice. The extension must be installed and configured globally on that host. **Reload** fetches external changes without background settings polling. **Save host settings** writes there. Project overrides remain unchanged and take precedence. Changes apply to new calls, not the active call. **Connect to focused pane** connects voice to the focused Pi pane, just like the toolbar. The host selection only controls the settings editor, not where voice connects.
 
 While connected, the microphone icon mutes or unmutes and the disconnect icon ends the selected host call and releases local audio. The panel waits for the intended Pi session to confirm its voice server before connecting your microphone.
 

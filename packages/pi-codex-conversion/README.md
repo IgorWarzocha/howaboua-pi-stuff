@@ -2,7 +2,7 @@
 
 If you're expecting details about the code, you've come to the wrong place. Clone it and ask your Clanka.
 
-Pi already runs GPT models. This extension gives them Codex-shaped tools and prompt handling, then adds voice, compaction and OpenAI controls without turning the provider request into a schema landfill.
+Pi already runs GPT models. This extension gives them Codex-shaped tools and prompt handling, then adds compaction and OpenAI controls without turning the provider request into a schema landfill.
 
 For the argument and token numbers, read [How I gave Pi 17 tools without loading 17 schemas](https://howaboua.dev/writing/how-i-gave-pi-17-tools-without-loading-17-schemas/). This README is for using the thing.
 
@@ -12,13 +12,12 @@ For the argument and token numbers, read [How I gave Pi 17 tools without loading
 - tools composed in one-shot JavaScript, conversation-local VM Code or a persistent TypeScript notebook
 - foreground, background and interactive shell sessions with resumable output
 - image descriptions for blind models
-- realtime voice, push-to-dictate and a remote voice interface for your phone or browser
 - OpenAI reasoning, verbosity, fast mode, cache controls, usage and compaction
 - compact Pi-native rendering, status and background-shell controls
 
 Pi keeps its sessions, project context, skills and UI. The model gets the dialect it already knows.
 
-Install [Web Run](../pi-codex-web-run) or [Imagegen](../pi-codex-imagegen) for web search or image generation.
+Install [Voice](../pi-voice) for realtime voice, dictation and remote browser control, or [Web Run](../pi-codex-web-run) / [Imagegen](../pi-codex-imagegen) for web search or image generation.
 
 ## Install
 
@@ -53,8 +52,6 @@ Under **Model scope**, choose **Automatic**, **All providers** or **Selected mod
 
 Pi tool allowlists and exclusions still apply. VM Code and Code require `exec` and `wait`. TS Notebook also requires `notebook`. If a required tool is unavailable, the adapter does not activate.
 
-For voice and dictation without the Codex adapter, install [GipPity Control](../pi-gippity-control) instead.
-
 The Codex toolset reads files through the shell and edits with `apply_patch`. If a replacement is unavailable, the corresponding selected Pi tools remain available inside `exec`.
 
 Background shells survive context compaction and Notes rollover. The agent receives a fresh shell inventory without changing the standing prompt. If a command finishes with an uncollected result, PCC wakes the agent only when idle. Normal monitoring remains primary; these notices are a safety net.
@@ -66,7 +63,7 @@ Background shells survive context compaction and Notes rollover. The agent recei
 <details>
 <summary><strong>Settings</strong></summary>
 
-`/codex` saves changes immediately. Changes made during a run apply after it settles. Voice stop, mute and server controls remain immediate.
+`/codex` saves changes immediately. Changes made during a run apply after it settles.
 
 | Tab | Covers |
 | --- | --- |
@@ -75,11 +72,10 @@ Background shells survive context compaction and Notes rollover. The agent recei
 | Tools | Auto reasoning, image descriptions, Code and Notebook shell output |
 | OpenAI | Fast and Ultrafast modes, Daybreak, verbosity, transport, diagnostics, Responses Lite |
 | Display | Statusline, tool naming and details, background shells |
-| Voice | Realtime voice, remote access, summarisation, dictation, shortcuts, prompt paths |
 | Usage | Spend by model and reset window, Codex limits, reset credits |
 | About | GitHub, changelog, Discord, issues |
 
-Open a tab directly with commands such as `/codex tools`, `/codex openai` or `/codex voice`.
+Open a tab directly with commands such as `/codex tools`, `/codex openai` or `/codex usage`.
 
 ### Global or project settings
 
@@ -222,59 +218,6 @@ See the [working examples](./examples/custom-tools/) and [definition contract](.
 
 </details>
 
-<a name="voice-dictation-and-remote-access"></a>
-
-<details>
-<summary><strong>Voice, dictation and remote access</strong></summary>
-
-Choose **Voice model** in `/codex voice` or the browser interface. Changing the Pi model does not interrupt a voice call.
-
-| Voice model | Credential |
-| --- | --- |
-| `codex-live-1.1`, the default | Pi's legacy `openai-codex` login |
-| `api-live-1.1` | An OpenAI API key configured in Pi |
-| `realtime-2.1` | An OpenAI API key configured in Pi |
-| `realtime-2.1-mini` | An OpenAI API key configured in Pi |
-
-Codex Live and dictation use OAuth through `/login openai-codex`. Selecting an API voice model does not change dictation's login. For API voice models, enter the exact, case-sensitive Pi provider name in **API provider** in terminal or LAN voice settings. The default is `openai`. GipPity uses that provider's API key, headers and compatible endpoint without storing or displaying the key. Missing keys, OAuth credentials and invalid endpoints are rejected without falling back to another account. Changes apply on the next call. API voice calls are billed separately through the selected provider. Sign in with ChatGPT does not provide this API access or replace the legacy Codex login.
-
-Codex Live rewrites the current voice conversation interval into a self-contained task before sending it to Pi. **Task delegation model** shows the configured model without a picker. Change `voice.taskDelegationModel` in the JSON configuration to use another `provider/model` value. The default is `openai-codex/gpt-6-luna`. Choose **Task delegation reasoning** separately in terminal or LAN settings. It defaults to `low` and is independent of voice context summarisation. These settings apply only to Codex Live; GPT-Realtime still sends tasks directly through `send_task`.
-
-GPT Live 1.1 on the API uses the current Pi model to prepare voice requests before sending them to Pi. The **Default** context summarisation setting also uses the current Pi model for API Live.
-
-Realtime models use `send_task` to send Pi a self-contained task with relevant voice-discussion decisions and constraints. Busy Pi sessions receive it as steering, with existing tools and confirmations preserved. Realtime models can also use developer-registered voice tools. For optional search, load `@howaboua/pi-codex-web-run`, configure its access and enable **Realtime web search**. Search uses Web Run's configured provider and credentials.
-
-| Shortcut | Action |
-| --- | --- |
-| `Ctrl+Alt+Space` | Toggle realtime voice |
-| `Ctrl+Alt+M` | Mute or unmute |
-| `Ctrl+Alt+D` | Push-to-dictate. Toggle behaviour is available in the Voice tab |
-| `Ctrl+Alt+G` | Toggle the remote voice server |
-
-Audio follows system defaults. Select devices under Voice if needed. Dictation puts an editable transcript in Pi's input.
-
-Choose primary and alternate voices in the Voice tab or browser interface. Codex Live and Realtime keep separate voice choices, defaulting to Cove and Ember for Codex Live, Marin and Cedar for Realtime. Model and voice changes apply to the next call without replacing the current call. With Shepherdr, transferring voice to another session alternates the voice and gives an arrival greeting. **Refresh voice context** summarises and restarts voice after rollover or compaction.
-
-Customise the voice prompt at `~/.pi/agent/REALTIME-SYSTEM-PROMPT.md`. Trusted projects can append `.pi/REALTIME-SYSTEM-PROMPT.md`. Your custom prompts are not rewritten automatically.
-
-### Use voice from another device
-
-**The remote server has no authentication. Keep it on a trusted network.**
-
-Run `/codex voice server`, open its HTTPS address on your phone or another computer, and accept the local certificate. The browser provides voice, mute, editable dictation, typed prompts and Pi activity. Moving between devices does not restart the host's voice call.
-
-For automation, use `/codex voice server ensure` to start the listener only if needed, or `/codex voice server status` to inspect it without changing it. The bare `/codex voice server` command remains a toggle. Starting the listener does not start a voice call.
-
-Append a UUID v4 to either explicit command to write a JSON receipt at `<Pi agent directory>/runtime/voice-requests/<UUID>.json`. Receipts are written atomically with private permissions. Each records `version: 1`, `requestId`, `action`, `provider: "codex"`, `sessionId`, `terminalId`, `status`, `running`, `urls` and `browserAttached`, plus `error` on failure. `terminalId` is null outside Herdr. `status` is `running`, `stopped` or `error`. `browserAttached` means a browser audio socket is open, not that the voice provider is connected. Use a fresh UUID for each request, wait for its receipt and remove it after reading. Without a UUID, results appear in Pi.
-
-Use `/codex voice server connect <browser-route> <UUIDv4> [url]` to ensure the listener and start voice in a new browser tab. Use `local` for this machine's browser or a host configured in Pi Browser, such as `laptop`. The selected browser needs an existing CDP connection, certificate trust and microphone permission. The command does not change those permissions. Remote browsers use this server's hostname URL by default. An optional URL must appear in the listener's reported `urls` and be reachable from the browser.
-
-Connect receipts add `browserRoute`, `browserStatus`, `browserUrl` and, when available, `browserRefId`. `browserStatus` reports the page's acknowledged `listening`, `error` or `timeout` result. Failures include `browserError` and leave the listener's actual `running` state intact. Existing voice or browser audio blocks a new connection to avoid taking its microphone. Repeating a connect UUID does not open another tab or repeat a start click. A failed or timed-out attempt is not retried automatically. Check its tab before making another attempt.
-
-Use `/codex voice stop` to stop voice. The remote server stops when its owning Pi session changes.
-
-</details>
-
 <a name="models-and-providers"></a>
 
 <details>
@@ -288,7 +231,7 @@ Upgrading from **Additional providers**: when you activate a previously enabled 
 
 In JSON, `scope.modelOverrides` maps exact Pi provider IDs to model IDs, for example `{"my-proxy":{"gpt-6-sol":true,"gpt-6-luna":false}}`. Use `true` for **On**, `false` for **Off** and `null` for **Default**. A trusted project's rule takes precedence over the matching global rule. A missing rule can inherit a global rule or import the old provider choice.
 
-Codex Live voice, dictation, usage and image descriptions can use the Codex login while another provider's model is active. Realtime voice models use the API provider selected in voice settings instead. The separate web and image-generation extensions also use their configured access independently.
+Usage and image descriptions can use the Codex login while another provider's model is active. The separate voice, web and image-generation extensions also use their configured access independently.
 
 </details>
 
@@ -297,8 +240,6 @@ Codex Live voice, dictation, usage and image descriptions can use the Codex logi
 <details>
 <summary><strong>Troubleshooting</strong></summary>
 
-- **No voice device:** check the input and output devices under Voice, then restart the call.
-- **Browser microphone blocked:** use the HTTPS address and accept its certificate. Browsers block microphones on plain LAN HTTP.
 - **Runtime download failed:** check npm, registry or proxy access, then retry. Downloaded runtimes are cached.
 - **TS cannot start:** check its platform requirements above and that npm installs optional dependencies.
 - **Bundled helper cannot run:** report the platform and error. Custom builds can be selected with `tools.customRustBinariesDir`, followed by `/reload`. Do not replace system glibc.
@@ -313,9 +254,7 @@ See the [changelog](./CHANGELOG.md) or [report an issue](https://github.com/Igor
 <details>
 <summary><strong>Building an integration</strong></summary>
 
-Normal Pi tools work with PCC without additional registration. For custom tool behaviour, shared agent context, developer messages or voice announcements, use the [extension API guide](../../docs/extension-apis.md) and [Code Mode example](./examples/code-mode-extension).
-
-To expose a tool directly to Realtime voice models, use `registerGippityVoiceTool` from `@howaboua/pi-codex-conversion/realtime-voice` during extension loading. Calls snapshot the registered tools at startup. Ordinary Pi tools are not automatically exposed to the voice model. Standalone GipPity exports the same API from `@howaboua/pi-gippity-control`.
+Normal Pi tools work with PCC without additional registration. For custom tool behaviour, shared agent context or developer messages, use the [extension API guide](../../docs/extension-apis.md) and [Code Mode example](./examples/code-mode-extension).
 
 </details>
 

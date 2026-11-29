@@ -10,7 +10,6 @@
 - README: foldable, user-facing, no duplicate APIs/developer setup. Contracts: `../../docs/extension-apis.md`.
 - Display execution modes from `EXECUTION_MODE_LABELS`.
 - Run bundled helpers directly. Rebuild checkout, don't patch npm install. Web/image: TS packages. `tools.customRustBinariesDir`: filename-based helper override, not Code host. Incompatibility errors point there, no loader noise.
-- `src/voice/rust/**` and `scripts/build-voice-helper.mjs`: byte-identical with `pi-gippity-control`; change and changeset together.
 - Native builds: `github_watch` if help supports Actions URLs, else `gh run watch <id> --exit-status` near 10–15 min. No polling loops, background shells or temp logs.
 - Instructions → `src/developer-messages.ts`. `trySendCodexDeveloperCustomMessage` preserves rendering; false = unsent → `pi.sendMessage`. Delivery errors throw.
 - `src/adapter/developer-messages.ts`: authenticated carriers → in-place Responses developer items. Preserve chronology and UI/history identity independent of provider role. No system-prompt updates.
@@ -24,7 +23,5 @@ Before upstream-derived edits: pin vs `~/Frameworks/codex` HEAD + path history. 
 - `apply-patch/src/`, `utils/absolute-path/src/`, `utils/path-uri/src/`: one pin, `src/tools/rust/UPSTREAM.apply-patch`. Product changes in sync-preserved `standalone_executable.rs` and `pi-apply-patch-fs`. Keep API adaptations in `src/tools/rust/VENDORED.md`.
 - `utils/image/src/` and `utils/cache/src/`: shared pin `src/tools/rust/crates/codex-utils-image/UPSTREAM`. `src/tools/view-image/rust/main.rs`: Pi wrapper.
 - `utils/pty/src/`: `src/tools/rust/crates/codex-utils-pty/UPSTREAM`. Shell adapts `exec-server/src/local_process.rs`, pin `src/tools/exec/rust/UPSTREAM`; not a copied server.
-- `voice-host/src/device_buffers.rs` and `voice-host/src/processing.rs` → `src/voice/rust/src/codex_audio/{buffers,processing}.rs`. Pin/adaptations: `src/voice/rust/VENDORED.md`. Its `vendor/`: licences only.
-- Sonora 0.2.0 pinned. [0.3 changes calling thread floating-point mode during DSP](https://github.com/dignifiedquire/sonora/releases/tag/sonora-v0.3.0): Rust UB. Check 0.4 or earlier fix. Upgrade only if removed or disableable; verify capture/render.
 - TS transport/compaction adaptations: compare Pi stock provider and `core/src/client.rs`, `core/src/client_common.rs`, `core/src/compact_remote_v2*.rs`, `codex-api/src/endpoint/responses*`, `codex-api/src/sse/responses*`, `responses-api-proxy/`, `models-manager/models.json`. Reviewed deltas: `UPSTREAM_SYNC.md`.
 - `vendor/js-tiktoken/` and `vendor/tree-sitter-bash/`: npm tarballs pinned in own `UPSTREAM` files. Selected encodings/WASM only; no native install hooks.

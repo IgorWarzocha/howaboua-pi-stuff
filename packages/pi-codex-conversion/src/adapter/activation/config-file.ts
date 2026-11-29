@@ -9,7 +9,6 @@ import {
 	needsConfigUpgrade,
 	removeLegacyBetaFields,
 	stampConfigDocument,
-	clearAbsentOwnedOptionals,
 	writeConfigDocumentAtomic,
 	withoutProjectOnlyConfig,
 	withoutProjectOnlyDocument,
@@ -65,14 +64,7 @@ export function normalizeGlobalConfigDocument(
 ): CodexConversionConfig {
 	if (parsed === undefined)
 		return structuredClone(DEFAULT_CODEX_CONVERSION_CONFIG);
-	const config = withoutProjectOnlyConfig(
-		normalizeCodexConversionConfig(migrated),
-	);
-	const voice =
-		isRecord(parsed) && isRecord(parsed["voice"]) ? parsed["voice"] : undefined;
-	if (typeof voice?.["audioSetupCompleted"] !== "boolean")
-		config.voice.audioSetupCompleted = true;
-	return config;
+	return withoutProjectOnlyConfig(normalizeCodexConversionConfig(migrated));
 }
 
 export function writeCodexConversionConfig(
@@ -113,7 +105,6 @@ export function writeCodexConversionConfig(
 					withoutGlobalOnlyDocument(document),
 				)
 			: withoutProjectOnlyDocument(document);
-		clearAbsentOwnedOptionals(document, normalized, folderScope);
 		if (!config.notebook.profile && isRecord(document["notebook"]))
 			delete document["notebook"]["profile"];
 		cleanRetiredFields(document, folderScope);
@@ -133,7 +124,6 @@ function cleanRetiredFields(
 	folderScope: boolean,
 ): void {
 	removeLegacyBetaFields(document);
-	delete document["voiceFeaturesOnly"];
 	delete document["applyPatchOnly"];
 	delete document["viewImageOnly"];
 	const scope = document["scope"];

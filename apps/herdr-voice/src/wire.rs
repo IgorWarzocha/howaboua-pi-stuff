@@ -45,7 +45,7 @@ impl Transport {
         }
         let path = match provider {
             Provider::Grok => "/audio".into(),
-            Provider::Gippity | Provider::Codex => format!("/api/audio?client={client}"),
+            Provider::Openai => format!("/api/audio?client={client}"),
         };
         let mut transport = Self {
             socket: connection.websocket(&path).await?,

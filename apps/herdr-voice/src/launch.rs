@@ -78,8 +78,7 @@ async fn prepare_inner(request: Prepare, created: &mut Option<String>) -> Result
     let id = uuid::Uuid::new_v4().to_string();
     let provider = match request.provider {
         Provider::Grok => "grok",
-        Provider::Gippity => "gippity",
-        Provider::Codex => "codex",
+        Provider::Openai => "openai",
     };
     let quickstart = request.terminal.is_none();
     let terminal = match request.terminal {
@@ -190,7 +189,7 @@ async fn prepare_inner(request: Prepare, created: &mut Option<String>) -> Result
     }
     let certificate_dir = match request.provider {
         Provider::Grok => "grok-lan",
-        Provider::Gippity | Provider::Codex => "lan-voice",
+        Provider::Openai => "lan-voice",
     };
     let pem = core
         .read(

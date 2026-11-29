@@ -13,12 +13,14 @@ import {
 } from "../adapter/compaction/types.ts";
 import { findLatestCompactionEntry } from "../adapter/compaction/details-store.ts";
 import { handleCodexSessionBeforeCompact } from "../adapter/compaction/compaction.ts";
+import { summarizeNativeCompactionBranch } from "../adapter/compaction/native-summary.ts";
 import type { CodeModeRegistration } from "../tools/code-mode/tools.ts";
 import { formatCompactionCacheDiagnostic } from "../adapter/compaction/diagnostics.ts";
 import type { CodexExtensionRuntime } from "./runtime.ts";
 import {
 	prepareExtensionCompaction,
 	registerContextWindowPreparation,
+	registerNativeCompactionSummaryHost,
 } from "../compaction.ts";
 import type {
 	ExtensionHandler,
@@ -37,14 +39,19 @@ export function createCodexCompactionLifecycle(
 	const stopWindowPreparation = registerContextWindowPreparation(
 		pi,
 		async (ctx) => {
-			runtime.voice.announceContextTransition("rollover");
-			await runtime.voice.refreshRealtimeContext(ctx, state.config);
 			// Notes-only rollover does not emit session_compact. Retire the outgoing
 			// transport lane here too, including its temporary SSE fallback.
 			runtime.resetTransportForContextWindow(ctx.sessionManager.getSessionId());
 		},
 	);
-	pi.on("session_shutdown", stopWindowPreparation);
+	const stopNativeSummaryHost = registerNativeCompactionSummaryHost(
+		pi,
+		summarizeNativeCompactionBranch,
+	);
+	pi.on("session_shutdown", () => {
+		stopWindowPreparation();
+		stopNativeSummaryHost();
+	});
 
 	return {
 		beforeCompact: async (event, ctx) => {
@@ -72,10 +79,7 @@ export function createCodexCompactionLifecycle(
 					return { cancel: true };
 				}
 			}
-			if (event.reason !== "manual")
-				runtime.voice.announceContextTransition(event.reason);
 			const nativeCompaction = plan.nativeCompaction;
-			if (nativeCompaction) runtime.voice.compactionStarted();
 			try {
 				await codeMode.checkpointNotebook();
 			} catch (error) {
@@ -85,72 +89,49 @@ export function createCodexCompactionLifecycle(
 				);
 			}
 			if (!nativeCompaction && !plan.nativeReplay) return undefined;
-			try {
-				const result = await handleCodexSessionBeforeCompact(
-					event,
-					ctx,
-					state,
-					pi,
-				);
-				if (!result?.compaction) runtime.voice.compactionFinished();
-				return result;
-			} catch (error) {
-				runtime.voice.compactionFinished();
-				throw error;
-			}
+			return handleCodexSessionBeforeCompact(event, ctx, state, pi);
 		},
 		failed: async () => {
 			state.pendingPiCompactionNativeWindow = undefined;
-			runtime.voice.compactionFinished();
 		},
 		compacted: async (event, ctx) => {
-			try {
-				runtime.voice.resetContextAnnouncements();
-				state.pendingPiCompactionNativeWindow = undefined;
-				const compactionEntry = findLatestCompactionEntry(
-					ctx.sessionManager.getBranch(),
-				);
-				if (
-					event.fromExtension &&
-					compactionEntry &&
-					isNativeCompactionDetails(compactionEntry.details)
-				) {
-					const details = compactionEntry.details;
-					const description = hasPortableNativeCompactionSummary(
-						compactionEntry,
-					)
-						? NATIVE_COMPACTION_PORTABLE_DISPLAY_TEXT
-						: NATIVE_COMPACTION_DISPLAY_TEXT;
-					const usage =
-						details.strategy === NATIVE_COMPACTION_STRATEGY
-							? details.usage
-							: undefined;
-					const cacheDiagnostic = usage
-						? formatCompactionCacheDiagnostic(usage, usage.diagnostic)
+			state.pendingPiCompactionNativeWindow = undefined;
+			const compactionEntry = findLatestCompactionEntry(
+				ctx.sessionManager.getBranch(),
+			);
+			if (
+				event.fromExtension &&
+				compactionEntry &&
+				isNativeCompactionDetails(compactionEntry.details)
+			) {
+				const details = compactionEntry.details;
+				const description = hasPortableNativeCompactionSummary(compactionEntry)
+					? NATIVE_COMPACTION_PORTABLE_DISPLAY_TEXT
+					: NATIVE_COMPACTION_DISPLAY_TEXT;
+				const usage =
+					details.strategy === NATIVE_COMPACTION_STRATEGY
+						? details.usage
 						: undefined;
-					// Presentation entries persist and render without entering Pi's turn queue or LLM context.
-					pi.appendEntry<NativeCompactionDisplayEntry>(
-						NATIVE_COMPACTION_DISPLAY_MESSAGE_TYPE,
-						{
-							content:
-								usage && cacheDiagnostic
-									? `${description}\n\nCache read: ${((usage.cachedInputTokens / usage.inputTokens) * 100).toFixed(1)}% ${cacheDiagnostic}`
-									: description,
-							compactionEntryId: compactionEntry.id,
-						},
-					);
-				}
-				runtime.resetTransportForContextWindow(
-					ctx.sessionManager.getSessionId(),
+				const cacheDiagnostic = usage
+					? formatCompactionCacheDiagnostic(usage, usage.diagnostic)
+					: undefined;
+				// Presentation entries persist and render without entering Pi's turn queue or LLM context.
+				pi.appendEntry<NativeCompactionDisplayEntry>(
+					NATIVE_COMPACTION_DISPLAY_MESSAGE_TYPE,
+					{
+						content:
+							usage && cacheDiagnostic
+								? `${description}\n\nCache read: ${((usage.cachedInputTokens / usage.inputTokens) * 100).toFixed(1)}% ${cacheDiagnostic}`
+								: description,
+						compactionEntryId: compactionEntry.id,
+					},
 				);
-				// A retained VM notice may predate bindings created in the compacted window.
-				if (state.bindingStatus?.kind === "vm") state.bindingStatus = undefined;
-				// Pi has not run the next context chain yet. Warm only its final request.
-				runtime.prepareTurn(ctx);
-				await runtime.voice.refreshRealtimeContext(ctx, state.config);
-			} finally {
-				runtime.voice.compactionFinished();
 			}
+			runtime.resetTransportForContextWindow(ctx.sessionManager.getSessionId());
+			// A retained VM notice may predate bindings created in the compacted window.
+			if (state.bindingStatus?.kind === "vm") state.bindingStatus = undefined;
+			// Pi has not run the next context chain yet. Warm only its final request.
+			runtime.prepareTurn(ctx);
 		},
 	} satisfies {
 		beforeCompact: ExtensionHandler<

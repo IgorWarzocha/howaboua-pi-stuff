@@ -8,7 +8,7 @@ Extensions and skills for longer, more useful Pi sessions. Install a general-pur
 
 | Extension | What it adds |
 |---|---|
-| [Pi Codex Conversion](./packages/pi-codex-conversion) | Codex-shaped tools, prompt handling and voice for GPT/Codex models |
+| [Pi Codex Conversion](./packages/pi-codex-conversion) | Codex-shaped tools and prompt handling for GPT/Codex models |
 | [Better Skills Tool](./packages/pi-better-skills-tool) | Progressive discovery of skills and their references |
 | [Unicode Charts](./packages/pi-unicode-charts) | Terminal-native charts in Pi conversations |
 | [Cache Hit Predictor](./packages/pi-cache-hit-predictor) | Estimated prompt-cache reuse when switching models or reasoning levels |
@@ -16,7 +16,7 @@ Extensions and skills for longer, more useful Pi sessions. Install a general-pur
 | [Shepherdr](./packages/pi-shepherdr) | Coordinate Pi agents across a Herdr fleet |
 | [Agent Comms](./packages/pi-agent-comms) | Session notes, context rollover and shared agent boards |
 | [Pi Ask](./packages/pi-ask) | Interactive questions, decisions and human handoffs |
-| [Grok Realtime](./packages/pi-grok-realtime) | Talk to Grok while Pi does the work |
+| [Pi Voice](./packages/pi-voice) | Realtime voice (OpenAI and Grok), dictation and LAN remote control for Pi |
 | [Pi Sandbox](./packages/pi-sandbox) | Persistent local VMs and app previews |
 
 [Browse the Pi packages and installation options](./docs/pi.md). Pi packages run with your local permissions, so read the source before installing them.

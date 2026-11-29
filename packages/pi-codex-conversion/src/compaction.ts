@@ -5,6 +5,13 @@ import type {
 	SessionBeforeCompactResult,
 	SessionEntry,
 } from "@earendil-works/pi-coding-agent";
+import type { NativeCompactionSummaryRequest } from "./adapter/compaction/native-summary.ts";
+
+export type {
+	NativeCompactionSummaryModelSelection,
+	NativeCompactionSummaryReasoning,
+	NativeCompactionSummaryRequest,
+} from "./adapter/compaction/native-summary.ts";
 
 const WINDOW_PREPARATION_CHANNEL =
 	"pi-codex-conversion:context-window-preparation:v1";
@@ -135,4 +142,41 @@ export async function prepareExtensionCompaction(
 		if (result?.cancel) return result;
 	}
 	return result;
+}
+
+const NATIVE_SUMMARY_CHANNEL =
+	"pi-codex-conversion:native-compaction-summary:v1";
+type NativeSummaryHandler = (
+	request: NativeCompactionSummaryRequest,
+) => Promise<string>;
+interface NativeSummaryLookup {
+	protocol: 1;
+	setHandler(handler: NativeSummaryHandler): void;
+}
+
+/** Expose native Responses compaction branch summarization without coupling callers to PCC. */
+export function registerNativeCompactionSummaryHost(
+	pi: ExtensionAPI,
+	handler: NativeSummaryHandler,
+): () => void {
+	return pi.events.on(NATIVE_SUMMARY_CHANNEL, (value) => {
+		const lookup = value as Partial<NativeSummaryLookup> | undefined;
+		if (lookup?.protocol === 1 && typeof lookup.setHandler === "function")
+			lookup.setHandler(handler);
+	});
+}
+
+export async function trySummarizeNativeCompactionBranch(
+	pi: ExtensionAPI,
+	request: NativeCompactionSummaryRequest,
+): Promise<string | undefined> {
+	let handler: NativeSummaryHandler | undefined;
+	pi.events.emit(NATIVE_SUMMARY_CHANNEL, {
+		protocol: 1,
+		setHandler: (registered: NativeSummaryHandler) => {
+			handler = registered;
+		},
+	} satisfies NativeSummaryLookup);
+	// Execute outside Pi's notification bus so summary errors propagate cleanly.
+	return handler ? handler(request) : undefined;
 }

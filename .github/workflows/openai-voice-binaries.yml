@@ -1,0 +1,103 @@
+name: Build OpenAI voice binaries
+
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths:
+      - 'packages/pi-voice/src/providers/openai/rust/**'
+      - 'packages/pi-voice/scripts/build-openai-voice-helper.mjs'
+      - '.github/workflows/openai-voice-binaries.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.platform_arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Preserve the glibc baseline of the shipped Linux binaries.
+          - os: ubuntu-24.04
+            platform_arch: linux-x64
+          - os: ubuntu-24.04-arm
+            platform_arch: linux-arm64
+          - os: macos-15-intel
+            platform_arch: darwin-x64
+          - os: macos-latest
+            platform_arch: darwin-arm64
+          - os: windows-latest
+            platform_arch: win32-x64
+          - os: windows-11-arm
+            platform_arch: win32-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+      - name: Install Linux audio headers
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      - name: Build OpenAI voice helper
+        working-directory: packages/pi-voice
+        env:
+          CMAKE_POLICY_VERSION_MINIMUM: '3.5'
+        run: node scripts/build-openai-voice-helper.mjs
+      - name: Prepare platform artifact
+        shell: bash
+        run: |
+          mkdir -p voice-artifact/${{ matrix.platform_arch }}
+          cp packages/pi-voice/src/providers/openai/bin/${{ matrix.platform_arch }}/pi-codex-voice${{ runner.os == 'Windows' && '.exe' || '' }} voice-artifact/${{ matrix.platform_arch }}/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: openai-voice-${{ matrix.platform_arch }}
+          path: voice-artifact/
+          if-no-files-found: error
+
+  bundle:
+    name: Commit bundled binaries
+    needs: build
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          ref: ${{ github.ref }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: openai-voice-*
+          merge-multiple: true
+          path: packages/pi-voice/src/providers/openai/bin
+      - name: Commit bundled binaries
+        env:
+          BUILT_SHA: ${{ github.sha }}
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: |
+          if ! git merge-base --is-ancestor "$BUILT_SHA" HEAD; then
+            echo "::error::Branch history changed during the voice build; rerun on the current head."
+            exit 1
+          fi
+          if ! git diff --quiet "$BUILT_SHA" HEAD -- packages/pi-voice/src/providers/openai/rust packages/pi-voice/scripts/build-openai-voice-helper.mjs; then
+            echo "::error::Voice helper sources changed during the build; refusing to bundle stale binaries."
+            exit 1
+          fi
+          find packages/pi-voice/src/providers/openai/bin -type f -name pi-codex-voice -exec chmod 755 {} +
+          git add packages/pi-voice/src/providers/openai/bin
+          if git diff --cached --quiet; then
+            echo "No bundled binary changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Bundle OpenAI voice binaries"
+          git push origin "HEAD:$BRANCH_NAME"

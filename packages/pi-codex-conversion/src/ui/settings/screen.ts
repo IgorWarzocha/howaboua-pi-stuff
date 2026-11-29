@@ -10,7 +10,6 @@ import type {
 	CacheKeepaliveIntervalMinutes,
 } from "../../adapter/activation/config.ts";
 import type { CodexConversionConfigScope } from "../../adapter/activation/config-store.ts";
-import type { CodexLanVoiceServerStatus } from "../../voice/lan/controller.ts";
 import { handleAboutTabInput } from "./about-tab.ts";
 import { SETTINGS_TABS, type SettingsTab } from "./tabs.ts";
 import { createUsageTab, type UsageTabOptions } from "./usage-tab.ts";
@@ -19,7 +18,6 @@ import { renderSettingsScreen } from "./screen/view.ts";
 
 export interface CodexSettingsScreenOptions extends UsageTabOptions {
 	setModel: ExtensionAPI["setModel"];
-	hasWebSearch?: () => boolean;
 	waitForIdle: () => Promise<void>;
 	initialConfig: CodexConversionConfig;
 	onChange: (
@@ -44,23 +42,12 @@ export interface CodexSettingsScreenOptions extends UsageTabOptions {
 			scope: CodexConversionConfigScope,
 		) => CodexConversionConfig | undefined;
 	};
-	lanVoiceServer?:
-		| {
-				status: () => CodexLanVoiceServerStatus;
-				setEnabled: (enabled: boolean) => Promise<CodexLanVoiceServerStatus>;
-		  }
-		| undefined;
 }
 
 export async function openCodexSettingsScreen(
 	ctx: ExtensionContext,
 	options: CodexSettingsScreenOptions,
 ): Promise<void> {
-	const availableContextModels = ctx.modelRegistry
-		.getAvailable()
-		.filter((model) => model.input.includes("text"))
-		.map((model) => ({ provider: model.provider, modelId: model.id }));
-
 	const usageAbort = new AbortController();
 	const usageSignal = ctx.signal
 		? AbortSignal.any([ctx.signal, usageAbort.signal])
@@ -79,7 +66,6 @@ export async function openCodexSettingsScreen(
 				tui,
 				theme,
 				done,
-				availableContextModels,
 			);
 			const activateTab = (tab: SettingsTab) => {
 				settings.activateTab(tab);

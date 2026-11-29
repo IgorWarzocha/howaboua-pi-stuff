@@ -14,10 +14,6 @@ import {
 } from "../adapter/provider-request.ts";
 import type { CodeModeProxyProviderRegistration } from "../providers/code-mode-proxy-provider.ts";
 import type { CodeModeRegistration } from "../tools/code-mode/tools.ts";
-import {
-	parseRealtimeVoicePrompt,
-	REALTIME_VOICE_PROMPT_CHANNEL,
-} from "../realtime-voice.ts";
 import type { CodexExtensionRuntime } from "./runtime.ts";
 import type { CodexToolRegistration } from "./tools.ts";
 import type { CodexUiController } from "./ui.ts";
@@ -102,10 +98,6 @@ export function registerCodexEvents(
 		shells,
 	);
 	const compaction = createCodexCompactionLifecycle(pi, runtime, codeMode);
-	pi.events.on(REALTIME_VOICE_PROMPT_CHANNEL, (value) => {
-		const report = parseRealtimeVoicePrompt(value);
-		if (report) runtime.voice.setPrompt(report);
-	});
 	sessions.onSessionExit((sessionId) =>
 		tracker.recordSessionFinished(sessionId),
 	);
@@ -123,8 +115,6 @@ export function registerCodexEvents(
 	pi.on("model_select", session.modelSelected);
 	pi.on("session_tree", session.tree);
 	pi.on("message_start", async (event) => {
-		if (event.message.role === "user" || event.message.role === "custom")
-			runtime.voice.piUserMessage(event.message);
 		if (
 			event.message.role !== "toolResult" &&
 			!isToolCallOnlyAssistantMessage(event.message)
@@ -133,16 +123,8 @@ export function registerCodexEvents(
 	});
 	pi.on("message_end", async (event, ctx) => {
 		if (event.message.role === "assistant") {
-			runtime.voice.finishAgentMessage(
-				event.message,
-				state.config.voice.forwardReasoningSummaries,
-			);
-			runtime.lanVoice.assistantMessage(event.message);
 			await recordCodexProxyMessage(event.message, ctx.modelRegistry);
 		}
-	});
-	pi.on("message_update", async (event) => {
-		runtime.voice.streamUpdate(event.assistantMessageEvent);
 	});
 	pi.on("tool_execution_start", async (event) => {
 		if (event.toolName !== "exec_command") {
@@ -159,12 +141,6 @@ export function registerCodexEvents(
 	pi.on("input", turn.input);
 	pi.on("before_agent_start", turn.beforeAgentStart);
 	pi.on("agent_start", turn.agentStarted);
-	pi.on("ui_prompt_start", async (event) => {
-		runtime.lanVoice.uiPromptStarted(event.title);
-	});
-	pi.on("ui_prompt_end", async (_event, ctx) => {
-		runtime.lanVoice.uiPromptEnded(!ctx.isIdle());
-	});
 	pi.on("agent_settled", turn.agentSettled);
 	pi.on("cache_warming_decision", (_event, ctx) => {
 		const plan = resolveAdapterRuntimePlanForState(ctx, state);

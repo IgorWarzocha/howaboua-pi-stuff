@@ -9,13 +9,9 @@ on:
       - 'packages/pi-codex-conversion/src/tools/rust/**'
       - 'packages/pi-codex-conversion/src/tools/Cargo.toml'
       - 'packages/pi-codex-conversion/src/tools/Cargo.lock'
-      - 'packages/pi-codex-conversion/src/voice/rust/**'
       - 'packages/pi-codex-conversion/scripts/build-apply-patch-binary.mjs'
       - 'packages/pi-codex-conversion/scripts/build-changed-native-tool-binaries.mjs'
       - 'packages/pi-codex-conversion/scripts/build-native-tool-binary.mjs'
-      - 'packages/pi-codex-conversion/scripts/build-voice-helper.mjs'
-      - 'packages/pi-gippity-control/src/voice/rust/**'
-      - 'packages/pi-gippity-control/scripts/build-voice-helper.mjs'
       - '.github/workflows/codex-tool-binaries.yml'
 
 concurrency:
@@ -79,18 +75,12 @@ jobs:
           node-version-file: .node-version
       - uses: actions-rust-lang/setup-rust-toolchain@v2
       - uses: oven-sh/setup-bun@v2
-      - name: Install Linux audio headers
-        if: runner.os == 'Linux' && contains(fromJSON(needs.plan.outputs.targets), 'voice')
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - name: Build bundled tools
         working-directory: packages/pi-codex-conversion
         env:
           CMAKE_POLICY_VERSION_MINIMUM: '3.5'
           CODEX_NATIVE_TARGETS: ${{ needs.plan.outputs.targets }}
-        run: |
-          git diff --no-index --quiet -- src/voice/rust ../pi-gippity-control/src/voice/rust
-          git diff --no-index --quiet -- scripts/build-voice-helper.mjs ../pi-gippity-control/scripts/build-voice-helper.mjs
-          bun run build:changed-native-tools
+        run: bun run build:changed-native-tools
       - uses: actions/upload-artifact@v7
         with:
           name: codex-tool-binaries-${{ matrix.platform_arch }}
@@ -98,7 +88,6 @@ jobs:
             packages/pi-codex-conversion/src/tools/apply-patch/bin/${{ matrix.platform_arch }}/
             packages/pi-codex-conversion/src/tools/view-image/bin/${{ matrix.platform_arch }}/
             packages/pi-codex-conversion/src/tools/exec/bin/${{ matrix.platform_arch }}/
-            packages/pi-codex-conversion/src/voice/bin/${{ matrix.platform_arch }}/
 
   bundle:
     name: Commit bundled binaries
@@ -133,12 +122,8 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          find packages/pi-codex-conversion/src/tools packages/pi-codex-conversion/src/voice/bin -path '*/bin/*' -type f ! -name '*.exe' ! -name '*.provenance.json' -exec chmod 755 {} +
-          rm -rf packages/pi-gippity-control/src/voice/bin
-          cp -a packages/pi-codex-conversion/src/voice/bin packages/pi-gippity-control/src/voice/bin
+          find packages/pi-codex-conversion/src/tools -path '*/bin/*' -type f ! -name '*.exe' ! -name '*.provenance.json' -exec chmod 755 {} +
           git add packages/pi-codex-conversion/src/tools/*/bin
-          git add packages/pi-codex-conversion/src/voice/bin
-          git add packages/pi-gippity-control/src/voice/bin
           if git diff --cached --quiet; then
             echo "No bundled binary changes."
             exit 0

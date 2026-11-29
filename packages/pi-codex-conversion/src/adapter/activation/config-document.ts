@@ -16,11 +16,8 @@ import {
 } from "@earendil-works/pi-schema";
 import {
 	DEFAULT_CODEX_CONVERSION_CONFIG,
-	GIPPITY_VOICE_MODELS,
 	MAX_NOTEBOOK_HEAP_MIB,
 	MIN_NOTEBOOK_HEAP_MIB,
-	REALTIME_V3_VOICES,
-	VOICE_CONTEXT_REASONING_LEVELS,
 	type CodexConversionConfig,
 } from "./config.ts";
 import { normalizeCodexVerbosity } from "./config-normalizers.ts";
@@ -71,7 +68,6 @@ const settingsDocument = compile(
 			responsesCompaction: flag,
 			fast,
 			verbosity: string,
-			voiceFeaturesOnly: flag,
 			applyPatchOnly: flag,
 			viewImageOnly: flag,
 			beta: section({
@@ -133,37 +129,6 @@ const settingsDocument = compile(
 				),
 				plainCommandOutput: flag,
 				profile: string,
-			}),
-			voice: section({
-				model: values(...GIPPITY_VOICE_MODELS),
-				apiProvider: string,
-				realtimeVoice: string,
-				realtimeAlternateVoice: string,
-				v3Voice: values(...REALTIME_V3_VOICES),
-				v3AlternateVoice: values(...REALTIME_V3_VOICES),
-				webSearch: flag,
-				audioSetupCompleted: flag,
-				autoResumeRealtime: flag,
-				refreshRealtimeAfterCompaction: flag,
-				delegationAcknowledgements: flag,
-				forwardReasoningSummaries: flag,
-				dictationShortcut: string,
-				realtimeShortcut: string,
-				muteShortcut: string,
-				serverShortcut: string,
-				dictationShortcutMode: values("push", "toggle"),
-				contextModel: opt(
-					union([
-						nul(),
-						lit("current"),
-						obj({ provider: str(), modelId: str() }, { open: true }),
-					]),
-				),
-				contextReasoning: values(...VOICE_CONTEXT_REASONING_LEVELS),
-				taskDelegationModel: string,
-				taskDelegationReasoning: values(...VOICE_CONTEXT_REASONING_LEVELS),
-				inputDevice: string,
-				outputDevice: string,
 			}),
 			openai: section({
 				fast,
@@ -263,22 +228,6 @@ export function mergeConfigDocument(
 			}),
 		),
 	};
-}
-
-export function clearAbsentOwnedOptionals(
-	document: Record<string, unknown>,
-	owned: Record<string, unknown>,
-	folderScope: boolean,
-): void {
-	const voice = isRecord(document["voice"]) ? document["voice"] : undefined;
-	const ownedVoice = isRecord(owned["voice"]) ? owned["voice"] : undefined;
-	if (!voice || !ownedVoice) return;
-	for (const key of ["contextModel", "inputDevice", "outputDevice"])
-		if (!(key in ownedVoice)) {
-			// A project-level Off must override a globally selected summary model.
-			if (folderScope && key === "contextModel") voice[key] = null;
-			else delete voice[key];
-		}
 }
 
 export function writeConfigDocumentAtomic(

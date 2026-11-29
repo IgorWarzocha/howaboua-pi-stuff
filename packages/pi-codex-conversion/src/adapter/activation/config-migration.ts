@@ -81,7 +81,6 @@ function migrateLegacyConfig(
 	inheritedUi?: Record<string, unknown>,
 ): Record<string, unknown> {
 	if (
-		"voiceFeaturesOnly" in value ||
 		normalizeExecutionMode(value["executionMode"]) ||
 		isObject(value["scope"]) ||
 		isObject(value["tools"]) ||
@@ -97,19 +96,16 @@ function migrateLegacyConfig(
 		const compaction = previous
 			? migrateCompactionOptions(previous, inheritedCompaction)
 			: undefined;
-		const { voiceFeaturesOnly: _voiceFeaturesOnly, ...withoutVoiceOnly } =
-			value;
-		const document = "voiceFeaturesOnly" in value ? withoutVoiceOnly : value;
 		const ui = isObject(value["ui"]) ? value["ui"] : undefined;
 		const display = ui ? migrateToolDetails(ui, inheritedUi) : undefined;
 		const current =
 			compaction !== previous || display !== ui
 				? {
-						...document,
+						...value,
 						...(compaction !== previous ? { compaction } : {}),
 						...(display !== ui ? { ui: display } : {}),
 					}
-				: document;
+				: value;
 		const beta = isObject(value["beta"]) ? value["beta"] : undefined;
 		if (beta) {
 			const openai = isObject(value["openai"]) ? value["openai"] : {};

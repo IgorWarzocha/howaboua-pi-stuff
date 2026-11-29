@@ -26,17 +26,16 @@ use url::Url;
 #[serde(rename_all = "lowercase")]
 pub enum Provider {
     Grok,
-    Gippity,
-    Codex,
+    Openai,
 }
 
 impl Provider {
     pub fn is_openai(self) -> bool {
-        matches!(self, Self::Gippity | Self::Codex)
+        self == Self::Openai
     }
 
     pub fn accepts(self, actual: Self) -> bool {
-        self == actual || (self == Self::Gippity && actual == Self::Codex)
+        self == actual
     }
 }
 

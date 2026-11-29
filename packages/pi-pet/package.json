@@ -76,13 +76,13 @@
   },
   "packageManager": "bun@1.4.2",
   "peerDependencies": {
-    "@howaboua/pi-gippity-control": ">=0.0.36",
+    "@howaboua/pi-voice": ">=0.1.0",
     "@earendil-works/pi-coding-agent": ">=1.7.0",
     "@earendil-works/pi-tui": ">=1.7.0",
     "@howaboua/pi-codex-conversion": ">=5.1.3"
   },
   "peerDependenciesMeta": {
-    "@howaboua/pi-gippity-control": {
+    "@howaboua/pi-voice": {
       "optional": true
     },
     "@howaboua/pi-codex-conversion": {

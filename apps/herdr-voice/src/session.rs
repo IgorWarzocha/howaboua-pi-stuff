@@ -121,7 +121,7 @@ async fn execute(
                     Provider::Grok => connection.stop_grok_call().await
                         .context("Local audio released, but ending the selected host call was not confirmed; stop it from Pi"),
                     // No transport client owns the browser call yet; do not stop another device's call.
-                    Provider::Gippity | Provider::Codex => Err(anyhow::anyhow!(
+                    Provider::Openai => Err(anyhow::anyhow!(
                         "Connection cancelled before host shutdown could be confirmed; stop the selected voice listener from Pi"
                     )),
                 }
@@ -148,7 +148,7 @@ async fn execute(
     let stopped = if end_call {
         let stop = async {
             match options.provider {
-                Provider::Gippity | Provider::Codex => {
+                Provider::Openai => {
                     if let Some(transport) = transport.as_mut() {
                         // HTTP below confirms completion; a failed WS send is not an ACK.
                         let _ = tokio::time::timeout(
@@ -325,7 +325,7 @@ async fn conversation(
                         if !playback.active { bail!("Voice is still connecting; wait before changing mute"); }
                         playback.mute(muted, audio, status).await?;
                         match options.provider {
-                            Provider::Gippity | Provider::Codex => transport.send(json!({"type":"mute","muted":muted})).await?,
+                            Provider::Openai => transport.send(json!({"type":"mute","muted":muted})).await?,
                             Provider::Grok => connection.post("/control", json!({"action":"mute","muted":muted})).await?,
                         }
                         Ok(())

@@ -76,8 +76,6 @@ export function createCodexTurnLifecycle(
 				session.activate(ctx);
 				syncAdapter(pi, ctx, state);
 			}
-			if (event.source !== "extension")
-				runtime.voice.piInput(event.text, event.streamingBehavior);
 		},
 		beforeAgentStart: async (event, ctx) => {
 			session.activate(ctx);
@@ -105,8 +103,6 @@ export function createCodexTurnLifecycle(
 			runtime.cancelCacheKeepalive();
 			// Final serialization sees every extension's prompt and native tool edits.
 			runtime.prepareTurn(ctx);
-			runtime.voice.agentStarted();
-			runtime.lanVoice.agentStarted();
 		},
 		agentSettled: async (_event, ctx) => {
 			runtime.finishTurn();
@@ -115,8 +111,6 @@ export function createCodexTurnLifecycle(
 			const quotaExhausted = await reserve.settled(ctx);
 			session.flushToolRefresh(ctx);
 			state.codexTurnState.reset();
-			runtime.voice.settleTurn();
-			runtime.lanVoice.agentSettled();
 			void ui.refreshUsageStatus(ctx);
 			if (!quotaExhausted) runtime.armCacheKeepalive(ctx);
 		},

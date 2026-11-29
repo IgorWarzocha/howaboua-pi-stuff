@@ -1,9 +1,4 @@
 import {
-	normalizeVoiceApiProvider,
-	normalizeGippityVoiceModel,
-	normalizeOpenAIRealtimeVoice,
-} from "./config-contract.ts";
-import {
 	type CodexConversionConfig,
 	DEFAULT_CODEX_CONVERSION_CONFIG,
 	MAX_NOTEBOOK_HEAP_MIB,
@@ -16,19 +11,14 @@ import {
 	normalizeCompactionMethod,
 	normalizeToolDetailsMode,
 	normalizeCustomRustBinariesDir,
-	normalizeDictationShortcutMode,
 	normalizeLunaCacheKeepaliveMinutes,
-	normalizeRealtimeV3Voice,
 	normalizeV2UserMessageRetention,
-	normalizeVoiceContextReasoning,
 } from "./config-normalizers.ts";
 import {
 	normalizeBoolean,
 	normalizeIntegerInRange,
 	normalizeNotebookProfile,
-	normalizeOptionalString,
 	normalizeString,
-	normalizeVoiceContextModel,
 } from "./config-values.ts";
 import { normalizeExecutionMode } from "./execution-mode.ts";
 import { normalizeFastMode } from "./fast-mode.ts";
@@ -48,14 +38,7 @@ export function normalizeCodexConversionConfig(
 	const ui = isObject(value["ui"]) ? value["ui"] : {};
 	const compaction = isObject(value["compaction"]) ? value["compaction"] : {};
 	const notebook = isObject(value["notebook"]) ? value["notebook"] : {};
-	const voice = isObject(value["voice"]) ? value["voice"] : {};
 	const openai = isObject(value["openai"]) ? value["openai"] : {};
-	const inputDevice = normalizeOptionalString(voice["inputDevice"]);
-	const outputDevice = normalizeOptionalString(voice["outputDevice"]);
-	const contextModel =
-		voice["contextModel"] === "current"
-			? "current"
-			: normalizeVoiceContextModel(voice["contextModel"]);
 	const notebookProfile =
 		value["executionMode"] === "notebook"
 			? undefined
@@ -151,79 +134,6 @@ export function normalizeCodexConversionConfig(
 				DEFAULT_CODEX_CONVERSION_CONFIG.notebook.plainCommandOutput,
 			),
 			...(notebookProfile ? { profile: notebookProfile } : {}),
-		},
-		voice: {
-			model: normalizeGippityVoiceModel(voice["model"]) ?? "codex-live-1.1",
-			apiProvider:
-				voice["apiProvider"] === undefined
-					? "openai"
-					: (normalizeVoiceApiProvider(voice["apiProvider"]) ?? ""),
-			realtimeVoice:
-				normalizeOpenAIRealtimeVoice(voice["realtimeVoice"]) ?? "marin",
-			realtimeAlternateVoice:
-				normalizeOpenAIRealtimeVoice(voice["realtimeAlternateVoice"]) ??
-				"cedar",
-			webSearch: voice["webSearch"] === true,
-			v3Voice:
-				normalizeRealtimeV3Voice(voice["v3Voice"]) ??
-				DEFAULT_CODEX_CONVERSION_CONFIG.voice.v3Voice,
-			v3AlternateVoice:
-				normalizeRealtimeV3Voice(voice["v3AlternateVoice"]) ??
-				DEFAULT_CODEX_CONVERSION_CONFIG.voice.v3AlternateVoice,
-			autoResumeRealtime: normalizeBoolean(
-				voice["autoResumeRealtime"],
-				DEFAULT_CODEX_CONVERSION_CONFIG.voice.autoResumeRealtime,
-			),
-			refreshRealtimeAfterCompaction:
-				normalizeBoolean(
-					voice["refreshRealtimeAfterCompaction"],
-					DEFAULT_CODEX_CONVERSION_CONFIG.voice.refreshRealtimeAfterCompaction,
-				) && contextModel !== undefined,
-			audioSetupCompleted: normalizeBoolean(
-				voice["audioSetupCompleted"],
-				DEFAULT_CODEX_CONVERSION_CONFIG.voice.audioSetupCompleted,
-			),
-			delegationAcknowledgements: normalizeBoolean(
-				voice["delegationAcknowledgements"],
-				DEFAULT_CODEX_CONVERSION_CONFIG.voice.delegationAcknowledgements,
-			),
-			forwardReasoningSummaries: normalizeBoolean(
-				voice["forwardReasoningSummaries"],
-				DEFAULT_CODEX_CONVERSION_CONFIG.voice.forwardReasoningSummaries,
-			),
-			dictationShortcut: normalizeString(
-				voice["dictationShortcut"],
-				DEFAULT_CODEX_CONVERSION_CONFIG.voice.dictationShortcut,
-			),
-			realtimeShortcut: normalizeString(
-				voice["realtimeShortcut"],
-				DEFAULT_CODEX_CONVERSION_CONFIG.voice.realtimeShortcut,
-			),
-			muteShortcut: normalizeString(
-				voice["muteShortcut"],
-				DEFAULT_CODEX_CONVERSION_CONFIG.voice.muteShortcut,
-			),
-			serverShortcut: normalizeString(
-				voice["serverShortcut"],
-				DEFAULT_CODEX_CONVERSION_CONFIG.voice.serverShortcut,
-			),
-			dictationShortcutMode:
-				normalizeDictationShortcutMode(voice["dictationShortcutMode"]) ??
-				DEFAULT_CODEX_CONVERSION_CONFIG.voice.dictationShortcutMode,
-			...(contextModel ? { contextModel } : {}),
-			taskDelegationModel: normalizeString(
-				voice["taskDelegationModel"],
-				DEFAULT_CODEX_CONVERSION_CONFIG.voice.taskDelegationModel,
-			),
-			taskDelegationReasoning: normalizeVoiceContextReasoning(
-				voice["taskDelegationReasoning"],
-				"low",
-			),
-			contextReasoning: normalizeVoiceContextReasoning(
-				voice["contextReasoning"],
-			),
-			...(inputDevice ? { inputDevice } : {}),
-			...(outputDevice ? { outputDevice } : {}),
 		},
 		openai: {
 			fast: normalizeFastMode(openai["fast"]),

@@ -7,7 +7,7 @@ import { BrowserRuntime } from "./runtime.js";
 export interface BrowserVoiceStartOptions {
 	url: string;
 	host?: string;
-	provider: "codex" | "gippity" | "grok";
+	provider: "openai" | "grok";
 	signal?: AbortSignal;
 	timeoutMs?: number;
 }
@@ -78,7 +78,7 @@ export async function startBrowserVoice(
 			"Voice browser timeout must fit a positive signed 32-bit millisecond timer",
 		);
 	assertHttpUrl(options.url);
-	if (!["codex", "gippity", "grok"].includes(options.provider))
+	if (!["openai", "grok"].includes(options.provider))
 		throw new Error("Unsupported voice page provider");
 	const timeout = AbortSignal.timeout(timeoutMs);
 	const signal = options.signal

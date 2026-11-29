@@ -57,12 +57,7 @@
       "types": "./dist/apply-patch-display.d.ts",
       "import": "./dist/apply-patch-display.js"
     },
-    "./realtime-voice": {
-      "types": "./dist/realtime-voice.d.ts",
-      "import": "./dist/realtime-voice.js"
-    },
-    "./*": "./*",
-    "./host-settings": "./dist/host-settings.js"
+    "./*": "./*"
   },
   "pi": {
     "extensions": [
@@ -76,7 +71,6 @@
     "src/**/*.md",
     "src/tools/vm-mode/bunfig.toml",
     "types/**/*.d.ts",
-    "src/voice/lan/assets/**",
     "vendor/tree-sitter-bash/**",
     "vendor/js-tiktoken/**",
     "examples/code-mode-extension",
@@ -86,8 +80,6 @@
     "UPSTREAM_SYNC.md",
     "LICENSE",
     "src/tools/**/bin/**",
-    "src/voice/bin/**",
-    "src/voice/rust/vendor/**",
     "code-mode/UPSTREAM_SYNC.md",
     "code-mode/LICENSE",
     "code-mode/NOTICE",
@@ -96,7 +88,7 @@
     "!src/tools/target/**"
   ],
   "scripts": {
-    "build": "node -e \"const fs=require('node:fs'); fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json && bun run build:host-settings",
+    "build": "node -e \"const fs=require('node:fs'); fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
     "typecheck": "tsrs --noEmit -p tsconfig.json",
     "bench:code-modes": "tsx scripts/bench-code-modes.ts",
     "check": "node ../../scripts/sync-browser-cdp.mjs --check && bun run lint && bun run typecheck",
@@ -112,9 +104,7 @@
     "verify:codex-tool-binaries": "node scripts/verify-codex-tool-binaries.mjs",
     "build:changed-native-tools": "node scripts/build-changed-native-tool-binaries.mjs",
     "build:native-tool": "node scripts/build-native-tool-binary.mjs",
-    "build:voice-helper": "node scripts/build-voice-helper.mjs",
     "verify:code-mode-host-assets": "node scripts/code-mode/verify-host-assets.mjs",
-    "build:host-settings": "bun build ./src/host-settings.ts --target=node --outfile=./dist/host-settings.js",
     "format:check": "oxfmt --check '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,json5,css}'",
     "lint": "bun run format:check && oxlint --type-aware"
   },
@@ -139,12 +129,10 @@
   },
   "dependencies": {
     "@earendil-works/pi-schema": "1.7.0",
-    "@howaboua/pi-browser": "0.0.17",
     "acorn": "8.19.0",
     "https-proxy-agent": "9.1.0",
     "openai": "7.62.0",
     "proxy-from-env": "2.1.0",
-    "selfsigned": "5.5.0",
     "smol-toml": "1.9.1",
     "undici": "8.13.1",
     "web-tree-sitter": "0.27.2",

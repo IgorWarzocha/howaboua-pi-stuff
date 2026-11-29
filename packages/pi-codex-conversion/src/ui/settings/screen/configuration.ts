@@ -4,10 +4,8 @@ import {
 	type Theme,
 } from "@earendil-works/pi-coding-agent";
 import { SettingsList, type TUI } from "@earendil-works/pi-tui";
-import { normalizeVoiceApiProvider } from "../../../adapter/activation/config.ts";
 import type {
 	CodexConversionConfig,
-	VoiceContextModel,
 	LunaCacheKeepaliveMinutes,
 } from "../../../adapter/activation/config.ts";
 import {
@@ -17,9 +15,7 @@ import {
 import type { CodexSettingsScreenOptions } from "../screen.ts";
 import { openCodexConfigInExternalEditor } from "../config-editor.ts";
 import { buildConfigSettings, type ConfigSetting } from "../config-items.ts";
-import { TextSettingSubmenu } from "../config-items-shared.ts";
 import type { SettingsTab } from "../tabs.ts";
-import { nativeDevicePicker } from "../native-device-picker.ts";
 import { contextWindowPicker } from "../context-window-picker.ts";
 
 export function createSettingsConfiguration(
@@ -28,14 +24,11 @@ export function createSettingsConfiguration(
 	tui: TUI,
 	theme: Theme,
 	done: (result: void) => void,
-	availableContextModels: VoiceContextModel[],
 ) {
 	let draft = options.initialConfig;
 	let activeTab: SettingsTab = options.initialTab ?? "adapter";
 	let settingsList: SettingsList;
-	let devicePickerOpen = false;
 	let contextWindowPickerOpen = false;
-	let apiProviderPickerOpen = false;
 
 	const runEditConfig = async () => {
 		if (!options.onChange(draft)) {
@@ -95,62 +88,7 @@ export function createSettingsConfiguration(
 						},
 					]
 				: []),
-			...(activeTab === "voice" && options.lanVoiceServer
-				? [
-						{
-							item: {
-								id: "lanVoiceServer",
-								description:
-									"Serve this session\u0027s voice interface to a browser on your local network. Stops when the session changes.",
-								label: "LAN voice server",
-								currentValue: options.lanVoiceServer.status().running
-									? "on"
-									: "off",
-								values: ["off", "on"],
-							},
-						},
-					]
-				: []),
-			...buildConfigSettings(
-				activeTab,
-				draft,
-				availableContextModels,
-				ctx,
-				options.hasWebSearch?.(),
-			).map((definition): ConfigSetting => {
-				if (definition.item.id === "apiProvider")
-					return {
-						...definition,
-						item: {
-							...definition.item,
-							submenu: (value, back) => {
-								apiProviderPickerOpen = true;
-								return new TextSettingSubmenu(
-									definition.item.label,
-									definition.item.description,
-									value,
-									(selected) => {
-										if (!normalizeVoiceApiProvider(selected)) {
-											ctx.ui.notify(
-												"Enter a name, at most 512 bytes, without surrounding whitespace or control characters.",
-												"error",
-											);
-											return;
-										}
-										apiProviderPickerOpen = false;
-										back(selected);
-									},
-									() => {
-										apiProviderPickerOpen = false;
-										back();
-									},
-									theme,
-								);
-							},
-						},
-					};
-				return definition;
-			}),
+			...buildConfigSettings(activeTab, draft, ctx),
 			...(activeTab === "context"
 				? [
 						{
@@ -176,39 +114,6 @@ export function createSettingsConfiguration(
 							},
 						},
 					]
-				: []),
-			...(activeTab === "voice"
-				? (["inputDevice", "outputDevice"] as const).map(
-						(key): ConfigSetting => ({
-							item: {
-								id: key,
-								label: key === "inputDevice" ? "Microphone" : "Speaker",
-								description:
-									"Native audio only; applies on the next local start. Browser and handed-off audio keep their own devices.",
-								currentValue: draft.voice[key] ?? "System default",
-								submenu: (_value, back) => {
-									devicePickerOpen = true;
-									return nativeDevicePicker(
-										key,
-										draft.voice[key],
-										(value) => {
-											devicePickerOpen = false;
-											back(value);
-										},
-										theme,
-										() => tui.requestRender(),
-										draft.tools.customRustBinariesDir,
-									);
-								},
-							},
-							update: (value, current) => {
-								const voice = { ...current.voice, audioSetupCompleted: true };
-								if (value) voice[key] = value;
-								else delete voice[key];
-								return { ...current, voice };
-							},
-						}),
-					)
 				: []),
 		];
 		list = new SettingsList(
@@ -292,29 +197,13 @@ export function createSettingsConfiguration(
 					tui.requestRender(true);
 					return;
 				}
-				if (id === "lanVoiceServer" && options.lanVoiceServer) {
-					const previousValue = options.lanVoiceServer.status().running
-						? "on"
-						: "off";
-					void options.lanVoiceServer
-						.setEnabled(value === "on")
-						.then((status) => {
-							list.updateValue(id, status.running ? "on" : "off");
-							tui.requestRender();
-						})
-						.catch(() => {
-							list.updateValue(id, previousValue);
-							tui.requestRender();
-						});
-					return;
-				}
 				if (!definition?.update) return;
 				const previousValue = definition.item.currentValue;
 				const nextDraft = definition.update(value, draft);
 				if (options.onChange(nextDraft, draft)) {
 					draft =
 						id === "modelScope" ? options.configScope.reload() : nextDraft;
-					if (activeTab === "context" || id === "voiceModel") {
+					if (activeTab === "context") {
 						settingsList = createSettingsList();
 						settingsList.selectItem(id);
 					} else {
@@ -346,9 +235,7 @@ export function createSettingsConfiguration(
 			return contextWindowPickerOpen;
 		},
 		get pickerOpen() {
-			return (
-				devicePickerOpen || contextWindowPickerOpen || apiProviderPickerOpen
-			);
+			return contextWindowPickerOpen;
 		},
 		activateTab(tab: SettingsTab) {
 			activeTab = tab;

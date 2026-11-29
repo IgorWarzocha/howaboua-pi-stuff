@@ -77,9 +77,6 @@ export function createCodexSessionLifecycle(
 			activate(ctx);
 			state.bindingStatus = undefined;
 			ui.invalidateUsageStatus();
-			await runtime.lanVoice.stop(ctx);
-			runtime.voice.resetContextAnnouncements();
-			runtime.voice.resetSessionContext();
 			initializeBashParser();
 			runtime.resetTransport();
 			state.developerMessages.clear();
@@ -122,10 +119,8 @@ export function createCodexSessionLifecycle(
 			void ui.refreshUsageStatus(ctx);
 			prepareExecutionHost(codeMode, ctx);
 		},
-		tree: async (event, ctx) => {
+		tree: async (_event, ctx) => {
 			activate(ctx);
-			if (event.oldLeafId !== event.newLeafId)
-				runtime.voice.resetVoiceBranch(ctx);
 			runtime.resetTransport(ctx.sessionManager.getSessionId());
 			// Internal rollover preserves the admission that requested it.
 			state.bindingStatus = undefined;
@@ -155,11 +150,6 @@ export function createCodexSessionLifecycle(
 			pendingExtensionToolRefresh = false;
 			await runShutdownStep(failures, unregisterExtensionToolRefresh);
 			await runShutdownStep(failures, () => ui.invalidateBackgroundWidget());
-			await runShutdownStep(failures, () => runtime.lanVoice.stop(ctx));
-			await runShutdownStep(failures, () =>
-				runtime.voice.stop({ announce: true }),
-			);
-			// Voice's persisted end policy still needs the active developer broker.
 			activeContext = undefined;
 			await runShutdownStep(failures, unregisterDeveloperMessageBroker);
 			await runShutdownStep(failures, unregisterContextBriefingHost);

@@ -32,8 +32,7 @@ const labels = {
 const textKeys = ["apiProvider", "speed", "language", "silenceSeconds"];
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const providers = {
-	codex: "PCC Voice",
-	gippity: "Gippity Voice",
+	openai: "OpenAI",
 	grok: "Grok",
 };
 const sameTarget = (a, b) =>
@@ -41,15 +40,17 @@ const sameTarget = (a, b) =>
 
 export function hostTarget() {
 	const saved = shared("voice.settingsTarget");
-	if (
-		saved &&
-		Object.hasOwn(providers, saved.provider) &&
-		(saved.machine === null || typeof saved.machine === "string")
-	)
-		return { provider: saved.provider, machine: saved.machine };
+	if (saved && (saved.machine === null || typeof saved.machine === "string")) {
+		const provider =
+			saved.provider === "codex" || saved.provider === "gippity"
+				? "openai"
+				: saved.provider;
+		if (Object.hasOwn(providers, provider))
+			return { provider, machine: saved.machine };
+	}
 	const form = connection();
 	return {
-		provider: form.provider === "grok" ? "grok" : "codex",
+		provider: form.provider === "grok" ? "grok" : "openai",
 		machine: targets().machine,
 	};
 }
@@ -82,6 +83,7 @@ function parseSnapshot(data, target) {
 		if (key === "contextModel" && data.provider !== "grok") {
 			if (
 				value !== null &&
+				value !== "current" &&
 				(!object(value) ||
 					typeof value.provider !== "string" ||
 					typeof value.modelId !== "string")
@@ -117,11 +119,7 @@ export class HostSettings {
 			this.inputs[key] = state;
 		}
 		this.machineChoice = new Choice("voice-settings-machine", "Host", cx);
-		this.providerChoice = new Choice(
-			"voice-settings-provider",
-			"Extension",
-			cx,
-		);
+		this.providerChoice = new Choice("voice-settings-provider", "Provider", cx);
 		// Pin the initial host; changing pane focus must not change a settings editor.
 		setShared("voice.settingsTarget", hostTarget());
 		this.transfer(cx);
@@ -348,6 +346,7 @@ export class HostSettings {
 				? data.catalogs.contextModels
 				: [];
 			const list = [
+				{ value: JSON.stringify("current"), label: "Current model" },
 				{ value: "null", label: "Off" },
 				...models
 					.filter(
@@ -363,6 +362,7 @@ export class HostSettings {
 			];
 			if (
 				value &&
+				typeof value === "object" &&
 				!list.some((option) => option.value === JSON.stringify(value))
 			)
 				list.push({
