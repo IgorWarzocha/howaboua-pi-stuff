@@ -16,6 +16,7 @@ pi install npm:@howaboua/pi-extensions
 - `pi-gippity-control` — realtime voice and LAN remote control for any Pi model
 - `pi-github-watch`: opt-in notifications for GitHub issue and pull request comments
 - `pi-gpt-switcher`: `/sol`, `/luna` and `/astra` shortcuts for Codex models with configurable reasoning defaults
+- `pi-reactions` — configurable reactions to Pi replies
 - `pi-shepherdr` — Herdr-native multi-agent orchestration
 - `pi-suggestions`: opt-in next-prompt drafts
 - `pi-unicode-charts` — terminal-native Unicode charts for Pi Markdown

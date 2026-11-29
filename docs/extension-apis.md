@@ -622,4 +622,4 @@ These APIs are for extension code. Agents call tools; users operate commands and
 
 For Board and Notes tool operation names, call their help entry points. For ChatGPT Sites' changing service schema, use `sites_documentation` rather than copying it into an integration. Other installable packages, including Ask, Browser, web search, image generation, skills, charts and Sandbox, document their user/tool surface in their package READMEs. A package exposing its extension entrypoint alone is not offering a generic programmatic client.
 
-Use the [package catalog](../README.md#extensions) for those surfaces and the linked TypeScript contracts above when implementing an extension adapter.
+Use the [package catalog](./pi.md#extensions) for those surfaces and the linked TypeScript contracts above when implementing an extension adapter.
