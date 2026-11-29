@@ -47,4 +47,4 @@ The [extension API guide](./docs/extension-apis.md) covers Pi Board and Notes in
 
 See the [monorepo changelog](./CHANGELOG.md) or the changelog beside each package. Individual packages include their own licence files and are MIT-licensed unless noted in the package directory.
 
-[![Star history](https://api.star-history.com/svg?repos=IgorWarzocha/howaboua-pi-stuff&type=Date)](https://star-history.com/#IgorWarzocha/howaboua-pi-stuff&Date)
+[![Star history](https://api.star-history.com/svg?repos=IgorWarzocha/howaboua-agent-stuff&type=Date)](https://star-history.com/#IgorWarzocha/howaboua-agent-stuff&Date)

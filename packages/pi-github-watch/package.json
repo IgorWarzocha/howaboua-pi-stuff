@@ -7,7 +7,7 @@
   "author": "Igor Warzocha",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/IgorWarzocha/howaboua-pi-stuff.git",
+    "url": "git+https://github.com/IgorWarzocha/howaboua-agent-stuff.git",
     "directory": "packages/pi-github-watch"
   },
   "keywords": [

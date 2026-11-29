@@ -66,9 +66,9 @@ These packages are deprecated on npm. Existing versions remain available. The li
 
 | Package | Last published source | Current approach |
 |---|---|---|
-| `pi-auto-trees` | [0.1.19](https://github.com/IgorWarzocha/howaboua-pi-stuff/tree/d67cb69b22decc4ea024236ba59dc4ddae9a2334/packages/pi-auto-trees) | Notes-based compaction in [Agent Comms](../packages/pi-agent-comms) |
-| `pi-smart-btw` | [0.2.8](https://github.com/IgorWarzocha/howaboua-pi-stuff/tree/a6c908cf17ce92decc54a26f753bc6c6831695b7/packages/pi-smart-btw) | A separate Pi session for side questions |
-| `pi-subagent-review` | [0.2.27](https://github.com/IgorWarzocha/howaboua-pi-stuff/tree/debd4aa3139a4fda993f9a5213cfa58eff6f21aa/packages/pi-subagent-review) | The `reviewer` profile in [Shepherdr](../packages/pi-shepherdr) |
+| `pi-auto-trees` | [0.1.19](https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/d67cb69b22decc4ea024236ba59dc4ddae9a2334/packages/pi-auto-trees) | Notes-based compaction in [Agent Comms](../packages/pi-agent-comms) |
+| `pi-smart-btw` | [0.2.8](https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/a6c908cf17ce92decc54a26f753bc6c6831695b7/packages/pi-smart-btw) | A separate Pi session for side questions |
+| `pi-subagent-review` | [0.2.27](https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/debd4aa3139a4fda993f9a5213cfa58eff6f21aa/packages/pi-subagent-review) | The `reviewer` profile in [Shepherdr](../packages/pi-shepherdr) |
 
 ## Skills
 

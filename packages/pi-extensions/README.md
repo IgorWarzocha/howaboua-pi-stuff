@@ -21,7 +21,7 @@ pi install npm:@howaboua/pi-extensions
 - `pi-suggestions`: opt-in next-prompt drafts
 - `pi-unicode-charts` — terminal-native Unicode charts for Pi Markdown
 
-Shepherdr requires Herdr Core and Pi running in a Core terminal. See the [Shepherdr installation guide](https://github.com/IgorWarzocha/howaboua-pi-stuff/tree/main/packages/pi-shepherdr#install).
+Shepherdr requires Herdr Core and Pi running in a Core terminal. See the [Shepherdr installation guide](https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/main/packages/pi-shepherdr#install).
 
 `pi-browser`, `pi-codex-conversion`, `pi-codex-web-run`, `pi-codex-imagegen`, and `pi-subdir-agents` are not included. Install them separately for logged-in browser access, Codex integration, or nested agent guidance.
 
