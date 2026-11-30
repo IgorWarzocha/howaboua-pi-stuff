@@ -45,14 +45,14 @@ jobs:
           bun run --cwd packages/pi-codex-conversion verify:codex-tool-binaries
           bun run --cwd packages/pi-codex-conversion verify:code-mode-host-assets
           npm pack --dry-run --ignore-scripts ./packages/pi-codex-conversion
-      - name: Verify Pi Voice release assets
+      - name: Verify Pi Live Voice release assets
         env:
           CHANGED_BASE: ${{ steps.changed-base.outputs.base }}
         run: |
-          if git diff --quiet "$CHANGED_BASE...HEAD" -- packages/pi-voice; then
+          if git diff --quiet "$CHANGED_BASE...HEAD" -- packages/pi-live-voice; then
             exit 0
           fi
-          manifest=$(npm pack --dry-run --json --ignore-scripts ./packages/pi-voice)
+          manifest=$(npm pack --dry-run --json --ignore-scripts ./packages/pi-live-voice)
           for asset in \
             src/providers/openai/bin/darwin-arm64/pi-codex-voice \
             src/providers/openai/bin/darwin-x64/pi-codex-voice \

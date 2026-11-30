@@ -4,11 +4,11 @@ import howabouaPiBetterSkillsTool from "@howaboua/pi-better-skills-tool";
 import howabouaPiCacheHitPredictor from "@howaboua/pi-cache-hit-predictor";
 import howabouaPiGithubWatch from "@howaboua/pi-github-watch";
 import howabouaPiGptSwitcher from "@howaboua/pi-gpt-switcher";
+import howabouaPiLiveVoice from "@howaboua/pi-live-voice";
 import howabouaPiReactions from "@howaboua/pi-reactions";
 import howabouaPiShepherdr from "@howaboua/pi-shepherdr";
 import howabouaPiSuggestions from "@howaboua/pi-suggestions";
 import howabouaPiUnicodeCharts from "@howaboua/pi-unicode-charts";
-import howabouaPiVoice from "@howaboua/pi-voice";
 
 export default async function (pi: ExtensionAPI) {
 	await howabouaPiAsk(pi);
@@ -16,9 +16,9 @@ export default async function (pi: ExtensionAPI) {
 	await howabouaPiCacheHitPredictor(pi);
 	await howabouaPiGithubWatch(pi);
 	await howabouaPiGptSwitcher(pi);
+	await howabouaPiLiveVoice(pi);
 	await howabouaPiReactions(pi);
 	await howabouaPiShepherdr(pi);
 	await howabouaPiSuggestions(pi);
 	await howabouaPiUnicodeCharts(pi);
-	await howabouaPiVoice(pi);
 }

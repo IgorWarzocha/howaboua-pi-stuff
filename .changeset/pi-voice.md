@@ -1,9 +1,0 @@
----
-"@howaboua/pi-voice": patch
----
-
-Added unified realtime voice, dictation, custom voice tools, and LAN remote control for Pi under `/voice`, replacing `@howaboua/pi-gippity-control` and `@howaboua/pi-grok-realtime`.
-
-- Supports OpenAI, Grok, and Gemini with lazy provider loading. Gemini uses Google AI Studio API keys for Gemini 3.8 Live calls with automatic reconnection and Gemini 3.5 Transcribe Live dictation.
-- All providers share one LAN HTTPS/WSS browser server (`/voice server`), `/voice` settings and shortcuts, session voice handoff, and headless host settings. Use `@howaboua/pi-voice/tools` for custom voice tools and the `remote-app` and `lan-service` exports for browser integrations.
-- Seeds initial global defaults read-only from existing `pi-gippity-control.json`, `grok-realtime.json`, or `pi-codex-conversion.json` (`voice`) files when `pi-voice.json` does not yet exist, and supports trust-gated `.pi/pi-voice.json` (and legacy `.pi/pi-codex-conversion.json` `voice`) project overrides.

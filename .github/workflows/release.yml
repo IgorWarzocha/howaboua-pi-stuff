@@ -51,7 +51,7 @@ jobs:
       - name: Verify the packed Pi Sandbox extension loads in isolation
         run: node scripts/verify-pi-extension-artifact.mjs packages/pi-sandbox
       - name: Verify bundled Grok audio binaries
-        run: node packages/pi-voice/scripts/plan-grok-audio-binaries.mjs --check
+        run: node packages/pi-live-voice/scripts/plan-grok-audio-binaries.mjs --check
       - name: Bootstrap aggregate package changesets
         run: bun run changeset:aggregates --bootstrap
       - name: Changesets release

@@ -6,7 +6,7 @@ import { Container, Text } from "@earendil-works/pi-tui";
 import { type PetRuntime, resolvePetRuntime } from "../src/pet-storage.ts";
 import { type PetCatalog, type PetState, parseActionName, parseNote } from "../src/protocol/index.ts";
 import { registerPetDevices } from "./desktop-command.ts";
-import { GIPPITY_REQUIRED_TOOL_MESSAGE, GIPPITY_REQUIRED_USER_MESSAGE } from "./gippity.ts";
+import { LIVE_VOICE_REQUIRED_TOOL_MESSAGE, LIVE_VOICE_REQUIRED_USER_MESSAGE } from "./live-voice.ts";
 import { registerRemoteApp } from "./remote-app.ts";
 
 const PetParameters = obj(
@@ -82,7 +82,7 @@ function registerPetRuntime(pi: ExtensionAPI, runtime: PetRuntime) {
         };
       }
       if (!registration.available) {
-        throw new Error(GIPPITY_REQUIRED_TOOL_MESSAGE);
+        throw new Error(LIVE_VOICE_REQUIRED_TOOL_MESSAGE);
       }
       const next = setAction(params.action, parseNote(params.note));
       return {
@@ -138,6 +138,6 @@ export default async function piPetExtension(pi: ExtensionAPI): Promise<void> {
     }
     current = registerPetRuntime(pi, resolution.runtime);
     refresh();
-    if (!current.available && ctx.hasUI) ctx.ui.notify(GIPPITY_REQUIRED_USER_MESSAGE, "error");
+    if (!current.available && ctx.hasUI) ctx.ui.notify(LIVE_VOICE_REQUIRED_USER_MESSAGE, "error");
   });
 }

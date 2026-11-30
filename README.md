@@ -16,7 +16,7 @@ Extensions and skills for longer, more useful Pi sessions. Install a general-pur
 | [Shepherdr](./packages/pi-shepherdr)                     | Coordinate Pi agents across a Herdr fleet                                 |
 | [Agent Comms](./packages/pi-agent-comms)                 | Session notes, context rollover and shared agent boards                   |
 | [Pi Ask](./packages/pi-ask)                              | Interactive questions, decisions and human handoffs                       |
-| [Pi Voice](./packages/pi-voice)                          | Realtime voice (OpenAI and Grok), dictation and LAN remote control for Pi |
+| [Pi Live Voice](./packages/pi-live-voice)                          | Realtime voice (OpenAI and Grok), dictation and LAN remote control for Pi |
 | [Pi Sandbox](./packages/pi-sandbox)                      | Persistent local VMs and app previews                                     |
 
 [Browse the Pi packages and installation options](./docs/pi.md). Pi packages run with your local permissions, so read the source before installing them.

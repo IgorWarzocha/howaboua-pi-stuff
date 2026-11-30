@@ -53,7 +53,7 @@ export default function voiceBridge(pi: ExtensionAPI) {
 				.filter((command) => command.source === "extension")
 				.map((command) => command.name),
 		);
-		if (!commands.has("voice")) {
+		if (!commands.has("live-voice")) {
 			await mkdir(receipts, { recursive: true, mode: 0o700 });
 			const temporary = `${receipt}.tmp`;
 			await writeFile(
@@ -67,7 +67,7 @@ export default function voiceBridge(pi: ExtensionAPI) {
 					running: false,
 					urls: [],
 					error:
-						"Install @howaboua/pi-voice and run /reload before starting voice.",
+						"Install @howaboua/pi-live-voice and run /reload before starting voice.",
 				}),
 				{ mode: 0o600 },
 			);
@@ -75,7 +75,7 @@ export default function voiceBridge(pi: ExtensionAPI) {
 			return;
 		}
 		// Expansion is required: without it this is model input, not a slash command.
-		pi.sendUserMessage(`/voice server ensure ${requestId} ${provider}`, {
+		pi.sendUserMessage(`/live-voice server ensure ${requestId} ${provider}`, {
 			expandPromptTemplates: true,
 		});
 	}
@@ -99,6 +99,7 @@ export default function voiceBridge(pi: ExtensionAPI) {
 			"label",
 			terminalId,
 			"herdr.voice=1",
+			"herdr.voice.command=live-voice",
 			`herdr.voice.agent-dir=${agentDir}`,
 			`herdr.voice.session=${ctx.sessionManager.getSessionId()}`,
 		]);
@@ -179,6 +180,7 @@ export default function voiceBridge(pi: ExtensionAPI) {
 				"label",
 				terminalId,
 				"herdr.voice=",
+				"herdr.voice.command=",
 				"herdr.voice.agent-dir=",
 				"herdr.voice.session=",
 			]);

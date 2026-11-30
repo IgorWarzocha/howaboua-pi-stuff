@@ -18,11 +18,11 @@
     "@howaboua/pi-cache-hit-predictor": "0.0.1",
     "@howaboua/pi-github-watch": "0.0.10",
     "@howaboua/pi-gpt-switcher": "0.1.7",
+    "@howaboua/pi-live-voice": "0.1.0",
     "@howaboua/pi-reactions": "0.0.3",
     "@howaboua/pi-shepherdr": "1.0.6",
     "@howaboua/pi-suggestions": "0.0.4",
-    "@howaboua/pi-unicode-charts": "0.1.6",
-    "@howaboua/pi-voice": "0.1.0"
+    "@howaboua/pi-unicode-charts": "0.1.6"
   },
   "files": [
     "README.md",

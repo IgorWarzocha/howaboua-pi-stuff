@@ -2,7 +2,7 @@
 
 ```mermaid
 flowchart LR
-    Pi[Pi session] --> G[Pi Voice]
+    Pi[Pi session] --> G[Pi Live Voice]
     Pi --> Route[Folder device selection]
     Route --> Local[Owned local Node child]
     Route --> SSH[Owned SSH command]
@@ -19,8 +19,8 @@ flowchart LR
 
 ## Ownership
 
-- Pi Voice (`@howaboua/pi-voice`) owns the HTTPS server, active Pi session, browser events, prompts, drafts, voice, reconnection, and namespaced static delivery under `/_gippity/apps/pi-pet/`.
-- `extensions/` registers Pi Pet's built web root and one bounded reaction snapshot through Pi Voice's remote-app bridge. It also owns each folder-selected local or SSH device process for exactly the lifetime of that Pi session.
+- Pi Live Voice (`@howaboua/pi-live-voice`) owns the HTTPS server, active Pi session, browser events, prompts, drafts, voice, reconnection, and namespaced static delivery under `/_gippity/apps/pi-pet/`.
+- `extensions/` registers Pi Pet's built web root and one bounded reaction snapshot through Pi Live Voice's remote-app bridge. It also owns each folder-selected local or SSH device process for exactly the lifetime of that Pi session.
 - `src/web/` owns catalog loading, canvas animation, pointer direction, local previews, prompt presentation, and voice controls. It uses only the hosted `GippityRemote` SDK.
 - `src/desktop/` owns the transparent native window, local attention preferences, navigation confinement, and a cursor-only sandboxed preload.
 - `src/protocol/` owns pet/catalog and reaction-state shapes.
@@ -32,9 +32,9 @@ An attached device keeps Pi Pet at `~/.pi/agent/pi-pet` without installing an ap
 
 ## State flow
 
-Pi Voice sends its retained `idle`, `working`, and `settled` activity plus ordinary Pi events. The miniapp maps them onto the pet's standard actions and derives waiting/failure presentation from tool events. Settled assistant text becomes one bounded temporary bubble.
+Pi Live Voice sends its retained `idle`, `working`, and `settled` activity plus ordinary Pi events. The miniapp maps them onto the pet's standard actions and derives waiting/failure presentation from tool events. Settled assistant text becomes one bounded temporary bubble.
 
-`pet_show` publishes the latest explicit reaction through the in-process remote-app bridge. Its versioned state identifies the pet catalog and carries a revision, action, and optional note. Pi Voice broadcasts it as `app.state` and replays the snapshot to newly connected or reconnecting renderers whether or not Electron is attached. The browser SDK requires no pet-specific transport.
+`pet_show` publishes the latest explicit reaction through the in-process remote-app bridge. Its versioned state identifies the pet catalog and carries a revision, action, and optional note. Pi Live Voice broadcasts it as `app.state` and replays the snapshot to newly connected or reconnecting renderers whether or not Electron is attached. The browser SDK requires no pet-specific transport.
 
 ## Pet flow
 

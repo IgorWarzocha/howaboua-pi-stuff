@@ -61,7 +61,7 @@
 			"entry": ["index.ts", "scripts/*.mjs"],
 			"project": ["src/**/*.ts", "scripts/*.mjs"],
 		},
-		"packages/pi-voice": {
+		"packages/pi-live-voice": {
 			"entry": ["src/host-settings.ts", "examples/**/*.ts", "scripts/**/*.mjs"],
 			"project": [
 				"*.ts",
@@ -105,7 +105,7 @@
 			"entry": ["src/daemon.ts"],
 		},
 		"packages/pi-pet": {
-			"ignoreDependencies": ["@howaboua/pi-voice"],
+			"ignoreDependencies": ["@howaboua/pi-live-voice"],
 			"entry": [
 				".htmlvalidate.cjs",
 				"src/authoring/prepare-cli.ts",

@@ -123,6 +123,12 @@ async fn prepare_inner(request: Prepare, created: &mut Option<String>) -> Result
                 .await?,
         )?;
         if pane.labels.get("herdr.voice").map(String::as_str) == Some("1") {
+            // An older bridge dispatches /voice, which may belong to Earendil's extension.
+            if pane.labels.get("herdr.voice.command").map(String::as_str) != Some("live-voice") {
+                bail!(
+                    "This Pi pane has an older voice bridge. Install the current bundle's pi-bridge.ts and run /reload"
+                );
+            }
             break pane;
         }
         if !quickstart {
@@ -176,6 +182,7 @@ async fn prepare_inner(request: Prepare, created: &mut Option<String>) -> Result
     if current.address != pane.address
         || [
             "herdr.voice",
+            "herdr.voice.command",
             "herdr.voice.agent-dir",
             "herdr.voice.session",
         ]

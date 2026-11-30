@@ -4,20 +4,20 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - 'packages/pi-voice/src/providers/grok/audio/rust/**'
-      - 'packages/pi-voice/src/providers/grok/audio/bin/**'
-      - 'packages/pi-voice/scripts/**'
+      - 'packages/pi-live-voice/src/providers/grok/audio/rust/**'
+      - 'packages/pi-live-voice/src/providers/grok/audio/bin/**'
+      - 'packages/pi-live-voice/scripts/**'
       - '.github/workflows/grok-audio-binaries.yml'
       - '.node-version'
   push:
     branches-ignore: [main]
     paths:
-      - 'packages/pi-voice/src/providers/grok/audio/rust/**'
-      - 'packages/pi-voice/src/providers/grok/audio/bin/**'
-      - 'packages/pi-voice/scripts/build-grok-audio-helper.mjs'
-      - 'packages/pi-voice/scripts/plan-grok-audio-binaries.mjs'
-      - 'packages/pi-voice/scripts/verify-grok-audio-binaries.mjs'
-      - 'packages/pi-voice/scripts/licenses/**'
+      - 'packages/pi-live-voice/src/providers/grok/audio/rust/**'
+      - 'packages/pi-live-voice/src/providers/grok/audio/bin/**'
+      - 'packages/pi-live-voice/scripts/build-grok-audio-helper.mjs'
+      - 'packages/pi-live-voice/scripts/plan-grok-audio-binaries.mjs'
+      - 'packages/pi-live-voice/scripts/verify-grok-audio-binaries.mjs'
+      - 'packages/pi-live-voice/scripts/licenses/**'
       - '.github/workflows/grok-audio-binaries.yml'
       - '.node-version'
 
@@ -48,7 +48,7 @@ jobs:
         env:
           FORCE_BUILD: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
         run: |
-          node packages/pi-voice/scripts/plan-grok-audio-binaries.mjs > audio-plan.json
+          node packages/pi-live-voice/scripts/plan-grok-audio-binaries.mjs > audio-plan.json
           node --input-type=module <<'NODE'
           import { readFileSync, appendFileSync } from 'node:fs';
           const plan = JSON.parse(readFileSync('audio-plan.json', 'utf8'));
@@ -92,19 +92,19 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - name: Build audio helper
-        working-directory: packages/pi-voice
+        working-directory: packages/pi-live-voice
         run: node scripts/build-grok-audio-helper.mjs
       - name: Check audio helper without devices
         timeout-minutes: 1
         shell: bash
-        working-directory: packages/pi-voice
+        working-directory: packages/pi-live-voice
         run: src/providers/grok/audio/bin/${{ matrix.platform_arch }}/grok-audio${{ runner.os == 'Windows' && '.exe' || '' }} --check
       - name: Prepare platform artifact
         shell: bash
         run: |
           mkdir -p audio-artifact/${{ matrix.platform_arch }}
-          cp packages/pi-voice/src/providers/grok/audio/bin/${{ matrix.platform_arch }}/grok-audio${{ runner.os == 'Windows' && '.exe' || '' }} audio-artifact/${{ matrix.platform_arch }}/
-          cp packages/pi-voice/src/providers/grok/audio/bin/${{ matrix.platform_arch }}/LICENSES.txt audio-artifact/${{ matrix.platform_arch }}/
+          cp packages/pi-live-voice/src/providers/grok/audio/bin/${{ matrix.platform_arch }}/grok-audio${{ runner.os == 'Windows' && '.exe' || '' }} audio-artifact/${{ matrix.platform_arch }}/
+          cp packages/pi-live-voice/src/providers/grok/audio/bin/${{ matrix.platform_arch }}/LICENSES.txt audio-artifact/${{ matrix.platform_arch }}/
       - uses: actions/upload-artifact@v7
         with:
           name: grok-audio-${{ matrix.platform_arch }}
@@ -130,7 +130,7 @@ jobs:
         with:
           pattern: grok-audio-*
           merge-multiple: true
-          path: packages/pi-voice/src/providers/grok/audio/bin
+          path: packages/pi-live-voice/src/providers/grok/audio/bin
       - name: Reject stale builds
         env:
           BUILT_SHA: ${{ github.sha }}
@@ -140,18 +140,18 @@ jobs:
             echo "::error::Branch history changed during the audio build; rerun on the current head."
             exit 1
           fi
-          current_inputs=$(node packages/pi-voice/scripts/plan-grok-audio-binaries.mjs | node -e 'let data=""; process.stdin.on("data", chunk => data += chunk); process.stdin.on("end", () => console.log(JSON.parse(data).inputs));')
+          current_inputs=$(node packages/pi-live-voice/scripts/plan-grok-audio-binaries.mjs | node -e 'let data=""; process.stdin.on("data", chunk => data += chunk); process.stdin.on("end", () => console.log(JSON.parse(data).inputs));')
           if [ "$current_inputs" != "$BUILT_INPUTS" ]; then
             echo "::error::Audio build inputs changed during the build; refusing to bundle stale binaries."
             exit 1
           fi
       - name: Prepare and verify bundled binaries
         run: |
-          find packages/pi-voice/src/providers/grok/audio/bin -type f -name grok-audio -exec chmod 755 {} +
-          node packages/pi-voice/scripts/verify-grok-audio-binaries.mjs
-          node packages/pi-voice/scripts/plan-grok-audio-binaries.mjs --stamp
+          find packages/pi-live-voice/src/providers/grok/audio/bin -type f -name grok-audio -exec chmod 755 {} +
+          node packages/pi-live-voice/scripts/verify-grok-audio-binaries.mjs
+          node packages/pi-live-voice/scripts/plan-grok-audio-binaries.mjs --stamp
       - name: Stage bundled binaries
-        run: git add packages/pi-voice/src/providers/grok/audio/bin
+        run: git add packages/pi-live-voice/src/providers/grok/audio/bin
       - name: Commit bundled binaries
         env:
           BRANCH_NAME: ${{ github.ref_name }}

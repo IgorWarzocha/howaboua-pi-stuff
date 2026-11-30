@@ -17,7 +17,7 @@ For the argument and token numbers, read [How I gave Pi 17 tools without loading
 
 Pi keeps its sessions, project context, skills and UI. The model gets the dialect it already knows.
 
-Install [Voice](../pi-voice) for realtime voice, dictation and remote browser control, or [Web Run](../pi-codex-web-run) / [Imagegen](../pi-codex-imagegen) for web search or image generation.
+Install [Pi Live Voice](../pi-live-voice) for realtime voice, dictation and remote browser control, or [Web Run](../pi-codex-web-run) / [Imagegen](../pi-codex-imagegen) for web search or image generation.
 
 ## Install
 

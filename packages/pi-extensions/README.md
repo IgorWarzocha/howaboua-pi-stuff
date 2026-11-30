@@ -19,7 +19,7 @@ pi install npm:@howaboua/pi-extensions
 - `pi-shepherdr` — Herdr-native multi-agent orchestration
 - `pi-suggestions`: opt-in next-prompt drafts
 - `pi-unicode-charts` — terminal-native Unicode charts for Pi Markdown
-- `pi-voice` — unified realtime voice (OpenAI and Grok), dictation, custom voice tools, and LAN remote control for Pi
+- `pi-live-voice` — unified realtime voice (OpenAI and Grok), dictation, custom voice tools, and LAN remote control for Pi
 
 Shepherdr requires Herdr Core and Pi running in a Core terminal. See the [Shepherdr installation guide](https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/main/packages/pi-shepherdr#install).
 
@@ -27,6 +27,6 @@ Shepherdr requires Herdr Core and Pi running in a Core terminal. See the [Shephe
 
 `pi-agent-comms`, `pi-chatgpt-sites`, `pi-codex-guardian`, `pi-observatory` and `pi-sandbox` are also separate installs. They provide notes and boards, Sites management, tool approval reviews, session dashboards, and local VMs with app previews.
 
-`pi-pet` is a standalone install: `pi install npm:@howaboua/pi-pet`. `pi-voice` replaces the retired `pi-gippity-control` and `pi-grok-realtime` packages.
+`pi-pet` is a standalone install: `pi install npm:@howaboua/pi-pet`. `pi-live-voice` replaces the retired `pi-gippity-control` and `pi-grok-realtime` packages.
 
 Installing this bundle loads every extension above. Install individual packages instead if you only want part of the set.

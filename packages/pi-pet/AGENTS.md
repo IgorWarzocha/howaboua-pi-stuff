@@ -1,4 +1,4 @@
-Pi Voice (`@howaboua/pi-voice`): network/session/prompt/voice/browser transport. Pet: static miniapp + reaction snapshot. Catalog/reaction contracts only in `src/protocol/`.
+Pi Live Voice (`@howaboua/pi-live-voice`): network/session/prompt/voice/browser transport. Pet: static miniapp + reaction snapshot. Catalog/reaction contracts only in `src/protocol/`.
 
 Build: bound/validate untrusted manifests/assets; realpath containment, frame bounds vs decoded size. No pet code. HTML whole-attribute merge: HTML5→ARIA→platform; preserve ARIA validators/ID refs.
 

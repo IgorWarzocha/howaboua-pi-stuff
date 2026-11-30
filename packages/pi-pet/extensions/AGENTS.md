@@ -1,4 +1,4 @@
-- Built web root → Pi Voice (`@howaboua/pi-voice`) remote-app bridge. No parallel server or transport. Keep `remote-app.ts` dependency-free and versioned event-bus handshake compatible. Pi Pet loads without Pi Voice.
-- `pet_show` only model tool. Pi Voice owns lifecycle activity, final text and reconnection. Bounded reaction snapshot restores latest explicit action on connect.
+- Built web root → Pi Live Voice (`@howaboua/pi-live-voice`) remote-app bridge. No parallel server or transport. Keep `remote-app.ts` dependency-free and versioned event-bus handshake compatible. Pi Pet loads without Pi Live Voice.
+- `pet_show` only model tool. Pi Live Voice owns lifecycle activity, final text and reconnection. Bounded reaction snapshot restores latest explicit action on connect.
 - One local Node or SSH process per folder-selected device. Same bounded bootstrap over stdin. Honour user SSH config. Stop children with Pi.
 - Single `/pet` route: strict reserved device actions, other bounded text → installed guide on demand.
