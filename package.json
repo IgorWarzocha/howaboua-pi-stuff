@@ -9,6 +9,8 @@
     "mcp/*/*"
   ],
   "scripts": {
+    "prepare": "bun run build:codex",
+    "build:codex": "bun run --filter @howaboua/pi-codex-wire --filter @howaboua/pi-codex-conversion --filter @howaboua/pi-codex-provider build",
     "install:ci": "bun install --frozen-lockfile --ignore-scripts && tsc -p scripts/tsconfig.browser-voice-start.json && bun install --frozen-lockfile --force && bun run --cwd packages/pi-browser build",
     "check": "bun run lint:root && bun run scripts/workspaces.mjs check && bun run knip",
     "typecheck": "bun run scripts/workspaces.mjs typecheck",

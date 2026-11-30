@@ -51,8 +51,7 @@
     "typecheck": "tsrs --noEmit -p tsconfig.json",
     "format:check": "oxfmt --check '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,json5,css}'",
     "lint": "bun run format:check && oxlint --type-aware",
-    "prepack": "bun run check",
-    "prepare": "node ../../scripts/prepare-codex-package.mjs",
+    "prepack": "node ../../scripts/build-codex-pack.mjs && bun run check",
     "prepublishOnly": "bun run build && bun run verify:extension-artifact",
     "verify:extension-artifact": "node ../../scripts/verify-pi-extension-artifact.mjs --no-build packages/pi-codex-provider"
   },

@@ -8,7 +8,7 @@ import {
 	customDeveloperMessageMetadata,
 	isCodexDeveloperMessageDetails,
 	type CodexDeveloperCustomMessage,
-} from "./contract.ts";
+} from "./contract.js";
 
 // Accepted entries are durable even when the session is resumed without its original provider.
 export const PENDING_DEVELOPER_MESSAGE_TYPE = "codex-pending-developer-message";

@@ -3,9 +3,9 @@ import type { resizeImage as piResizeImage } from "@earendil-works/pi-coding-age
 import {
 	namespaceResponsesLiteInputTools,
 	namespaceResponsesLiteTools,
-} from "./responses-lite-tools.ts";
+} from "./responses-lite-tools.js";
 
-export { RESPONSES_LITE_HEADER } from "./constants.ts";
+export { RESPONSES_LITE_HEADER } from "./constants.js";
 type ResizeImage = typeof piResizeImage;
 const RESPONSES_LITE_WS_METADATA_KEY =
 	"ws_request_header_x_openai_internal_codex_responses_lite";

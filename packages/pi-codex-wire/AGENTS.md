@@ -1,3 +1,5 @@
 - Shared Codex Responses wire primitives and developer-message delivery. Keep host registration, provider retries and continuation outside this package.
 - Published library, not a Pi extension. No toolkit or provider-extension dependencies.
 - Runtime has no Pi SDK imports. Consumers inject the Pi image resizer across the native loader boundary.
+- Package exports compiled JavaScript and declarations only. Keep source specifiers NodeNext-compatible.
+- Root `prepare` builds Wire before both hosts. After editing Wire locally, run `bun run build:codex` from the root. No per-workspace install hooks for this build graph.

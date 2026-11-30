@@ -11,48 +11,40 @@
   },
   "exports": {
     "./developer-carriers": {
-      "types": "./src/developer-carriers.ts",
-      "bun": "./src/developer-carriers.ts",
+      "types": "./dist/developer-carriers.d.ts",
       "default": "./dist/developer-carriers.js"
     },
     "./developer-delivery": {
-      "types": "./src/developer-delivery.ts",
-      "bun": "./src/developer-delivery.ts",
+      "types": "./dist/developer-delivery.d.ts",
       "default": "./dist/developer-delivery.js"
     },
     "./headers": {
-      "types": "./src/headers.ts",
-      "bun": "./src/headers.ts",
+      "types": "./dist/headers.d.ts",
       "default": "./dist/headers.js"
     },
     "./lite": {
-      "types": "./src/responses-lite.ts",
-      "bun": "./src/responses-lite.ts",
+      "types": "./dist/responses-lite.d.ts",
       "default": "./dist/responses-lite.js"
     },
     "./sse": {
-      "types": "./src/sse.ts",
-      "bun": "./src/sse.ts",
+      "types": "./dist/sse.d.ts",
       "default": "./dist/sse.js"
     },
     "./tool-route": {
-      "types": "./src/tool-route.ts",
-      "bun": "./src/tool-route.ts",
+      "types": "./dist/tool-route.d.ts",
       "default": "./dist/tool-route.js"
     }
   },
   "files": [
     "dist",
-    "src/**/*.ts",
     "LICENSE"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "node -e \"const fs=require('node:fs'); fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
     "check": "bun run lint && bun run typecheck",
     "lint": "oxfmt --check 'src/**/*.ts' '*.json' && oxlint --type-aware",
     "typecheck": "tsrs --noEmit",
-    "prepare": "node ../../scripts/prepare-codex-package.mjs",
-    "prepublishOnly": "bun run build"
+    "prepack": "bun run build"
   },
   "peerDependencies": {
     "@earendil-works/pi-ai": ">=1.7.0",

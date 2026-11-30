@@ -2,11 +2,11 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import { createDeveloperMessageBroker } from "./broker.ts";
+import { createDeveloperMessageBroker } from "./broker.js";
 import {
 	CUSTOM_DEVELOPER_MESSAGE_CHANNEL,
 	DEVELOPER_MESSAGE_CHANNEL,
-} from "./contract.ts";
+} from "./contract.js";
 
 const HOST_DISCOVERY = "pi-codex:developer-delivery-hosts:v1";
 const HOST_PRIORITY = { provider: 0, toolkit: 1, legacy: 2 };

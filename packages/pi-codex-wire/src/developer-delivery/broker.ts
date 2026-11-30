@@ -4,18 +4,18 @@ import type {
 	ExtensionContext,
 	SessionStartEvent,
 } from "@earendil-works/pi-coding-agent";
-import { admitCustomTurn } from "./custom-turn-admission.ts";
+import { admitCustomTurn } from "./custom-turn-admission.js";
 import {
 	CODEX_DEVELOPER_MESSAGE_TYPE,
 	CUSTOM_DEVELOPER_DETAILS_KEY,
 	isDeveloperMessageRequest,
 	type CodexDeveloperMessageDetails,
-} from "./contract.ts";
+} from "./contract.js";
 
 import {
 	PENDING_DEVELOPER_MESSAGE_TYPE,
 	restorePendingDeveloperMessages,
-} from "./journal.ts";
+} from "./journal.js";
 
 interface DeveloperMessageBrokerPolicy {
 	isActive(ctx: ExtensionContext): boolean;

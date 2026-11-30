@@ -3,11 +3,11 @@ import {
 	JWT_CLAIM_PATH,
 	OPENAI_BETA_RESPONSES_WEBSOCKETS,
 	RESPONSES_LITE_HEADER,
-} from "./constants.ts";
-import { osInfo } from "./node-runtime.ts";
-export { DEFAULT_CODEX_BASE_URL, JWT_CLAIM_PATH } from "./constants.ts";
-export { osInfoReady } from "./node-runtime.ts";
-export { headersToRecord } from "./header-record.ts";
+} from "./constants.js";
+import { osInfo } from "./node-runtime.js";
+export { DEFAULT_CODEX_BASE_URL, JWT_CLAIM_PATH } from "./constants.js";
+export { osInfoReady } from "./node-runtime.js";
+export { headersToRecord } from "./header-record.js";
 
 type RoutingRequest = { model: string; service_tier?: string | undefined };
 

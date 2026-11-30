@@ -1,6 +1,6 @@
 import type { Api, Model, ProviderHeaders } from "@earendil-works/pi-ai";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { DEFAULT_CODEX_BASE_URL, extractAccountId } from "./headers.ts";
+import { DEFAULT_CODEX_BASE_URL, extractAccountId } from "./headers.js";
 
 type CodexToolContext = Pick<ExtensionContext, "model" | "modelRegistry">;
 

@@ -1,6 +1,6 @@
-export * from "./developer-delivery/contract.ts";
-export { admitCustomTurn } from "./developer-delivery/custom-turn-admission.ts";
+export * from "./developer-delivery/contract.js";
+export { admitCustomTurn } from "./developer-delivery/custom-turn-admission.js";
 export {
 	hasProviderDeveloperMessageHost,
 	registerDeveloperMessageHost,
-} from "./developer-delivery/hosts.ts";
+} from "./developer-delivery/hosts.js";
