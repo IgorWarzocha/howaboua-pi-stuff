@@ -100,6 +100,30 @@ async function ensureServer(config: ViewerConfig): Promise<string> {
 	);
 }
 
+export async function openBoardUrl(
+	pi: ExtensionAPI,
+	ctx: ExtensionContext,
+	url: string,
+): Promise<void> {
+	const config = await loadConfig();
+	ctx.ui.notify(url, "info");
+	if (config.openCommand) {
+		const [command, ...commandArgs] = config.openCommand;
+		if (!command) return;
+		try {
+			const result = await pi.exec(command, [...commandArgs, url], {
+				timeout: 5_000,
+			});
+			if (result.code !== 0) throw new Error("Browser opener failed");
+		} catch {
+			ctx.ui.notify(
+				"The viewer is ready, but the browser did not open. Open the link above.",
+				"warning",
+			);
+		}
+	}
+}
+
 export async function openBoardViewer(
 	pi: ExtensionAPI,
 	ctx: ExtensionContext,
@@ -136,23 +160,7 @@ export async function openBoardViewer(
 					: "Could not open the board viewer",
 			);
 		}
-		const url = value.url;
-		ctx.ui.notify(url, "info");
-		if (config.openCommand) {
-			const [command, ...commandArgs] = config.openCommand;
-			if (!command) return;
-			try {
-				const result = await pi.exec(command, [...commandArgs, url], {
-					timeout: 5_000,
-				});
-				if (result.code !== 0) throw new Error("Browser opener failed");
-			} catch {
-				ctx.ui.notify(
-					"The viewer is ready, but the browser did not open. Open the link above.",
-					"warning",
-				);
-			}
-		}
+		await openBoardUrl(pi, ctx, value.url);
 	} catch (error) {
 		ctx.ui.notify(
 			`Board viewer: ${error instanceof Error ? error.message : String(error)}`,

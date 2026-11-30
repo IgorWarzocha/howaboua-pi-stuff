@@ -1,0 +1,42 @@
+{
+  "name": "@howaboua/board-viewer",
+  "version": "0.0.1",
+  "description": "Terminal viewer for Board HTTP servers with thread status controls and summary settings",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/IgorWarzocha/howaboua-agent-stuff.git",
+    "directory": "mcp/board/viewer"
+  },
+  "engines": {
+    "bun": ">=1.4.0"
+  },
+  "bin": {
+    "board-viewer": "./dist/cli.js"
+  },
+  "dependencies": {
+    "@opentui/core": "0.9.9"
+  },
+  "devDependencies": {
+    "@howaboua/agent-board-core": "0.0.1"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && bun build src/cli.ts src/tui.ts --target bun --splitting --external @opentui/core --outdir dist",
+    "prepack": "bun run build",
+    "check": "bun run lint && bun run typecheck",
+    "format:check": "oxfmt --check '**/*.{ts,json}'",
+    "lint": "bun run format:check && oxlint --type-aware",
+    "typecheck": "tsrs --noEmit",
+    "pack:dry": "npm pack --dry-run"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

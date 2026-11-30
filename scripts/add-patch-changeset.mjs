@@ -1,16 +1,11 @@
 #!/usr/bin/env node
 import { randomBytes } from "node:crypto";
-import {
-	existsSync,
-	mkdirSync,
-	readFileSync,
-	readdirSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { spawnSync } from "node:child_process";
 import { changesetText, readPendingChangesets } from "./pending-changesets.mjs";
+import { listChangedWorkspaceDirs } from "./workspace-dirs.mjs";
 
 const root = process.cwd();
 const args = process.argv.slice(2).filter((arg) => arg !== "--");
@@ -25,15 +20,7 @@ const aggregatePackages = new Set([
 
 const diff = spawnSync(
 	"git",
-	[
-		"diff",
-		"--name-only",
-		base,
-		"--",
-		"packages",
-		".changeset",
-		".changesets-pending",
-	],
+	["diff", "--name-only", "--no-renames", "-z", base],
 	{
 		cwd: root,
 		encoding: "utf8",
@@ -52,6 +39,7 @@ const untracked = spawnSync(
 		"ls-files",
 		"--others",
 		"--exclude-standard",
+		"-z",
 		"--",
 		".changeset",
 		".changesets-pending",
@@ -67,24 +55,18 @@ if (untracked.status !== 0) {
 	);
 	process.exit(untracked.status ?? 1);
 }
-const changedFiles = new Set(`${diff.stdout}\n${untracked.stdout}`.split("\n"));
-
-const packageDirs = new Set(
-	diff.stdout
-		.split("\n")
-		.map((path) => /^packages\/([^/]+)\//.exec(path)?.[1])
-		.filter(Boolean),
-);
-const changedPackages = [...packageDirs]
-	.map((dir) => {
-		const path = join(root, "packages", dir, "package.json");
-		return existsSync(path)
-			? JSON.parse(readFileSync(path, "utf8"))
-			: undefined;
-	})
+const trackedFiles = diff.stdout.split("\0").filter(Boolean);
+const changedFiles = new Set([
+	...trackedFiles,
+	...untracked.stdout.split("\0"),
+]);
+const changedPackages = listChangedWorkspaceDirs(root, trackedFiles)
+	.map((dir) =>
+		JSON.parse(readFileSync(join(root, dir, "package.json"), "utf8")),
+	)
 	.filter(
 		(pkg) =>
-			pkg?.name && pkg.private !== true && !aggregatePackages.has(pkg.name),
+			pkg.name && pkg.private !== true && !aggregatePackages.has(pkg.name),
 	)
 	.map((pkg) => pkg.name)
 	.sort();

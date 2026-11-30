@@ -54,10 +54,8 @@ export async function spawnAgent(
 		await board.execute(
 			ctx,
 			{
-				action: "read_thread",
-				thread_id: boardThreadId,
-				limit: 1,
-				max_chars_per_post: 1,
+				action: "read",
+				thread: boardThreadId,
 			},
 			crypto.randomUUID(),
 		);
@@ -112,7 +110,7 @@ export async function spawnAgent(
 		if (boardThreadId !== undefined)
 			attributedMessage.context = [
 				attributedMessage.context,
-				`Task context: board({action:"read_thread",thread_id:${JSON.stringify(boardThreadId)}}). Subscribe to the thread to follow replies.`,
+				`Task context: board({action:"read",thread:${JSON.stringify(boardThreadId)}}). Subscribe to the thread to follow replies.`,
 			]
 				.filter(Boolean)
 				.join("\n\n");

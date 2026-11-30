@@ -12,6 +12,26 @@ export interface ThreadSummary {
 	text: string;
 }
 
+export type GeneratedThreadSummary = Omit<
+	ThreadSummary,
+	"thread_id" | "status_message_id" | "through_message_id"
+>;
+
+export function validateSummary(summary: GeneratedThreadSummary) {
+	if (
+		!summary.text.trim() ||
+		!summary.text.isWellFormed() ||
+		Buffer.byteLength(summary.text) > 65536
+	)
+		throw new Error("Summary must be 1-65536 UTF-8 bytes of nonempty text");
+	if (
+		![summary.provider, summary.model, summary.reasoning].every((value) =>
+			value.trim(),
+		)
+	)
+		throw new Error("Summary model metadata is required");
+}
+
 /** Derived closure snapshots, separate from posts and their activity/subscriptions. */
 export class ThreadSummaries {
 	readonly available: boolean;
@@ -52,18 +72,7 @@ export class ThreadSummaries {
 	}
 	/** A late completion cannot restore a reopened/reclosed or changed snapshot. */
 	save(board: string, summary: ThreadSummary): boolean {
-		if (
-			!summary.text.trim() ||
-			!summary.text.isWellFormed() ||
-			Buffer.byteLength(summary.text) > 65536
-		)
-			throw new Error("Summary must be 1-65536 UTF-8 bytes of nonempty text");
-		if (
-			![summary.provider, summary.model, summary.reasoning].every((value) =>
-				value.trim(),
-			)
-		)
-			throw new Error("Summary model metadata is required");
+		validateSummary(summary);
 		const result = this.db
 			.prepare(`INSERT INTO thread_summaries
 			(board_id,thread_id,status_message_id,through_message_id,created_at,provider,model,reasoning,text,body_search)
@@ -110,6 +119,7 @@ export function summaryPreview(
 		provider: _provider,
 		model: _model,
 		reasoning: _reasoning,
+		has_newer_posts,
 		...metadata
 	}: ThreadSummary & { has_newer_posts: boolean },
 	chars: number,
@@ -117,8 +127,9 @@ export function summaryPreview(
 	const points = Array.from(text);
 	return {
 		...metadata,
+		...(has_newer_posts ? { has_newer_posts } : {}),
 		text_preview: points.slice(0, chars).join(""),
 		n_chars: points.length,
-		truncated: points.length > chars,
+		...(points.length > chars ? { truncated: true } : {}),
 	};
 }

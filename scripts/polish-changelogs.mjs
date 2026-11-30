@@ -2,11 +2,15 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
-import { listActivePackageDirs } from "./active-packages.mjs";
+import { listWorkspaceDirs } from "./workspace-dirs.mjs";
 
 const root = process.cwd();
-const packageDirs = listActivePackageDirs(root);
-const aggregateDirs = new Set(["pi-stuff", "pi-skills", "pi-extensions"]);
+const packageDirs = listWorkspaceDirs(root);
+const aggregateDirs = new Set([
+	"packages/pi-stuff",
+	"packages/pi-skills",
+	"packages/pi-extensions",
+]);
 
 function removeDependencyBlocks(markdown, dependencyOnlyCopy) {
 	return markdown
@@ -35,7 +39,7 @@ function removeDependencyBlocks(markdown, dependencyOnlyCopy) {
 }
 
 for (const dir of packageDirs) {
-	const changelogPath = join(root, "packages", dir, "CHANGELOG.md");
+	const changelogPath = join(root, dir, "CHANGELOG.md");
 	if (!existsSync(changelogPath)) continue;
 	const before = readFileSync(changelogPath, "utf8");
 	const headingsPolished = before
@@ -48,7 +52,7 @@ for (const dir of packageDirs) {
 			: "Updated package dependencies.",
 	);
 	if (after !== before) writeFileSync(changelogPath, after);
-	const packageDir = join(root, "packages", dir);
+	const packageDir = join(root, dir);
 	if (after !== before) {
 		const result = spawnSync(
 			join(root, "node_modules", ".bin", "oxfmt"),

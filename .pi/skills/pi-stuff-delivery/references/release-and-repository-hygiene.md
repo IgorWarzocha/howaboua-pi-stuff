@@ -1,4 +1,4 @@
-Add a changeset only when a package change is intended to alter published behavior or payload. Documentation, tests, ignored build output, and repository plumbing do not need one merely because they live under `packages/*`.
+Add a changeset only when a workspace change is intended to alter published behavior or payload. Documentation, tests, ignored build output, and repository plumbing do not need one merely because they live in a published workspace.
 
 Use `.changeset` for the next release and `.changesets-pending` for deliberately deferred publication. Keep deferred notes rather than deleting them or bypassing the changeset gate. Deferral does not deliver source changes to installed users. Read `.changesets-pending/README.md` for helper commands and coverage rules.
 

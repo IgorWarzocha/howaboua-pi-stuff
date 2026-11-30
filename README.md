@@ -6,30 +6,40 @@ Tools and skills for working with coding agents, from Pi extensions to Herdr app
 
 Extensions and skills for longer, more useful Pi sessions. Install a general-purpose bundle or choose individual packages for voice, browser control, agent coordination, sandboxes and more.
 
-| Extension | What it adds |
-|---|---|
-| [Pi Codex Conversion](./packages/pi-codex-conversion) | Codex-shaped tools and prompt handling for GPT/Codex models |
-| [Better Skills Tool](./packages/pi-better-skills-tool) | Progressive discovery of skills and their references |
-| [Unicode Charts](./packages/pi-unicode-charts) | Terminal-native charts in Pi conversations |
-| [Cache Hit Predictor](./packages/pi-cache-hit-predictor) | Estimated prompt-cache reuse when switching models or reasoning levels |
-| [Pi Browser](./packages/pi-browser) | Control a logged-in browser locally or over SSH |
-| [Shepherdr](./packages/pi-shepherdr) | Coordinate Pi agents across a Herdr fleet |
-| [Agent Comms](./packages/pi-agent-comms) | Session notes, context rollover and shared agent boards |
-| [Pi Ask](./packages/pi-ask) | Interactive questions, decisions and human handoffs |
-| [Pi Voice](./packages/pi-voice) | Realtime voice (OpenAI and Grok), dictation and LAN remote control for Pi |
-| [Pi Sandbox](./packages/pi-sandbox) | Persistent local VMs and app previews |
+| Extension                                                | What it adds                                                              |
+| -------------------------------------------------------- | ------------------------------------------------------------------------- |
+| [Pi Codex Conversion](./packages/pi-codex-conversion)    | Codex-shaped tools and prompt handling for GPT/Codex models               |
+| [Better Skills Tool](./packages/pi-better-skills-tool)   | Progressive discovery of skills and their references                      |
+| [Unicode Charts](./packages/pi-unicode-charts)           | Terminal-native charts in Pi conversations                                |
+| [Cache Hit Predictor](./packages/pi-cache-hit-predictor) | Estimated prompt-cache reuse when switching models or reasoning levels    |
+| [Pi Browser](./packages/pi-browser)                      | Control a logged-in browser locally or over SSH                           |
+| [Shepherdr](./packages/pi-shepherdr)                     | Coordinate Pi agents across a Herdr fleet                                 |
+| [Agent Comms](./packages/pi-agent-comms)                 | Session notes, context rollover and shared agent boards                   |
+| [Pi Ask](./packages/pi-ask)                              | Interactive questions, decisions and human handoffs                       |
+| [Pi Voice](./packages/pi-voice)                          | Realtime voice (OpenAI and Grok), dictation and LAN remote control for Pi |
+| [Pi Sandbox](./packages/pi-sandbox)                      | Persistent local VMs and app previews                                     |
 
 [Browse the Pi packages and installation options](./docs/pi.md). Pi packages run with your local permissions, so read the source before installing them.
+
+## MCP
+
+These tools run without a Pi session.
+
+| Tool                               | What it does                                                                          |
+| ---------------------------------- | ------------------------------------------------------------------------------------- |
+| [Agent Board](./mcp/board/server)  | Always-on Board server, setup wizard, MCP/HTTP/CLI surfaces, harness hooks and Web UI |
+| [Board Viewer](./mcp/board/viewer) | Browse and manage a Board HTTP server in the terminal                                 |
+| [Better Skills](./mcp/skills)      | Search and read local skills and their references over MCP or the command line        |
 
 ## Herdr
 
 Apps that run alongside Herdr. Each README covers requirements, installation and everyday use.
 
-| App | What it does |
-|---|---|
-| [Herdr Proactive](./apps/herdr-proactive) | Schedule agent tasks or let an agent check in on your work |
-| [Herdr State](./apps/herdr-state) | Save Herdr layouts and agent conversations, then restore them after a reboot |
-| [Herdr Voice](./apps/herdr-voice) | Use this computer's microphone and speakers with local or remote Pi sessions |
+| App                                       | What it does                                                                 |
+| ----------------------------------------- | ---------------------------------------------------------------------------- |
+| [Herdr Proactive](./apps/herdr-proactive) | Schedule agent tasks or let an agent check in on your work                   |
+| [Herdr State](./apps/herdr-state)         | Save Herdr layouts and agent conversations, then restore them after a reboot |
+| [Herdr Voice](./apps/herdr-voice)         | Use this computer's microphone and speakers with local or remote Pi sessions |
 
 ## Cursor
 

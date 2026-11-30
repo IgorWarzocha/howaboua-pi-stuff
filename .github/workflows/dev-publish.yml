@@ -43,7 +43,12 @@ jobs:
         env:
           PACKAGE_NAME: ${{ steps.preview.outputs.name }}
           PACKAGE_VERSION: ${{ steps.preview.outputs.version }}
+          PACKAGE_DIRECTORY: ${{ steps.preview.outputs.directory }}
           PREVIEW_TAG: ${{ steps.preview.outputs.tag }}
         run: |
           echo "Published $PACKAGE_NAME@$PACKAGE_VERSION under @$PREVIEW_TAG" >> "$GITHUB_STEP_SUMMARY"
-          echo "Install: pi install npm:$PACKAGE_NAME@$PREVIEW_TAG" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$PACKAGE_DIRECTORY" == mcp/* ]]; then
+            echo "[Package README]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_SHA/$PACKAGE_DIRECTORY)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Install: pi install npm:$PACKAGE_NAME@$PREVIEW_TAG" >> "$GITHUB_STEP_SUMMARY"
+          fi

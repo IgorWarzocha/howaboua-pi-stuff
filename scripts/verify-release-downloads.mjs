@@ -1,20 +1,18 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout } from "node:timers/promises";
-import { listActivePackageDirs } from "./active-packages.mjs";
+import { listWorkspaceDirs } from "./workspace-dirs.mjs";
 
 // Verify the release checkout, not only the packages uploaded by this attempt.
 // npm may have recorded every version before any tarball is downloadable.
 const root = process.cwd();
 const packages = new Map();
-for (const dir of listActivePackageDirs(root)) {
+for (const dir of listWorkspaceDirs(root)) {
 	const {
 		name,
 		version,
 		private: isPrivate,
-	} = JSON.parse(
-		readFileSync(join(root, "packages", dir, "package.json"), "utf8"),
-	);
+	} = JSON.parse(readFileSync(join(root, dir, "package.json"), "utf8"));
 	if (!isPrivate) packages.set(`${name}@${version}`, { name, version });
 }
 

@@ -2,7 +2,7 @@
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
-import { listActivePackageDirs } from "./active-packages.mjs";
+import { listWorkspaceDirs } from "./workspace-dirs.mjs";
 
 const args = process.argv.slice(2);
 if (args.includes("--help")) {
@@ -22,9 +22,18 @@ if (!match)
 	throw new Error(
 		"Preview releases require a dev/<package>/<commit> or core/<package>/<commit> Git tag",
 	);
-const [, tag, packageDir, revision] = match;
-if (!listActivePackageDirs(root).includes(packageDir))
-	throw new Error(`Unknown package: ${packageDir}`);
+const [, tag, packageName, revision] = match;
+const target = listWorkspaceDirs(root)
+	.map((directory) => {
+		const manifest = join(root, directory, "package.json");
+		return {
+			directory,
+			manifest,
+			pkg: JSON.parse(readFileSync(manifest, "utf8")),
+		};
+	})
+	.find(({ pkg }) => pkg.name === `@howaboua/${packageName}`);
+if (!target) throw new Error(`Unknown package: ${packageName}`);
 const sha = execFileSync("git", ["rev-parse", "HEAD"], {
 	cwd: root,
 	encoding: "utf8",
@@ -35,12 +44,10 @@ for (const field of ["GITHUB_RUN_NUMBER", "GITHUB_RUN_ATTEMPT"]) {
 	if (!/^[1-9][0-9]*$/.test(process.env[field] ?? ""))
 		throw new Error(`Missing or invalid ${field}`);
 }
-const directory = `packages/${packageDir}`;
-const manifest = join(root, directory, "package.json");
-const pkg = JSON.parse(readFileSync(manifest, "utf8"));
-if (pkg.private || pkg.name !== `@howaboua/${packageDir}`)
+const { directory, manifest, pkg } = target;
+if (pkg.private)
 	throw new Error("Preview target must be a public package in this repository");
-if (["pi-stuff", "pi-extensions", "pi-skills"].includes(packageDir))
+if (["pi-stuff", "pi-extensions", "pi-skills"].includes(packageName))
 	throw new Error(
 		"Publish previews of individual packages, not aggregate bundles",
 	);

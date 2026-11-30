@@ -2,24 +2,28 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, posix } from "node:path";
-import { listActivePackageDirs } from "./active-packages.mjs";
+import { listWorkspaceDirs } from "./workspace-dirs.mjs";
 import { bundleExcludedPackages } from "./aggregate-package-policy.mjs";
 import { piPeerDependencies } from "./pi-sdk-policy.mjs";
 
 const root = process.cwd();
 const packagesDir = join(root, "packages");
-const aggregateDirs = new Set(["pi-stuff", "pi-skills", "pi-extensions"]);
-const packages = listActivePackageDirs(root)
+const aggregateDirs = new Set([
+	"packages/pi-stuff",
+	"packages/pi-skills",
+	"packages/pi-extensions",
+]);
+const packages = listWorkspaceDirs(root)
 	.filter((dir) => !aggregateDirs.has(dir))
 	.map((dir) => ({
 		dir,
-		pkg: JSON.parse(
-			readFileSync(join(packagesDir, dir, "package.json"), "utf8"),
-		),
+		pkg: JSON.parse(readFileSync(join(root, dir, "package.json"), "utf8")),
 	}))
 	.filter(
 		(entry) =>
-			entry.pkg.private !== true && !bundleExcludedPackages.has(entry.pkg.name),
+			entry.pkg.private !== true &&
+			!bundleExcludedPackages.has(entry.pkg.name) &&
+			(has("extensions", entry) || has("skills", entry)),
 	)
 	.sort((a, b) => a.pkg.name.localeCompare(b.pkg.name));
 
@@ -125,9 +129,7 @@ execFileSync(
 		"run",
 		"oxfmt",
 		"--write",
-		...Array.from(aggregateDirs, (dir) =>
-			join(packagesDir, dir, "package.json"),
-		),
+		...Array.from(aggregateDirs, (dir) => join(root, dir, "package.json")),
 	],
 	{ stdio: "inherit" },
 );

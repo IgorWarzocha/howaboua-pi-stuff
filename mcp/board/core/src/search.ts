@@ -1,8 +1,18 @@
 import { caseFold } from "unicode-case-folding";
-import { agentPath, type BoardParams } from "./contract.js";
-import { budget, type PostRecord, page, preview, window } from "./paging.js";
-import type { BoardStore } from "./store.js";
-import { summaryPreview } from "./summaries.js";
+import { agentPath, type BoardParams } from "./contract.ts";
+import {
+	assertCursorKeys,
+	BROWSE_PAGE_LIMIT,
+	compactPreview,
+	decodeCursor,
+	type PostRecord,
+	PREVIEW_CHARS,
+	packPage,
+	readCursorInt,
+} from "./paging.ts";
+import { MAX_BROWSE_BYTES } from "./response.ts";
+import type { BoardStore } from "./store.ts";
+import { summaryPreview } from "./summaries.ts";
 
 /** Summaries replace their source posts, never supplement them in default search. */
 export function searchBoard(
@@ -10,13 +20,15 @@ export function searchBoard(
 	board: string,
 	params: BoardParams,
 ) {
-	const { limit, offset } = window(params);
+	const cursor = decodeCursor(params.cursor);
+	assertCursorKeys(cursor, ["offset"]);
+	const offset = readCursorInt(cursor, "offset", 0) ?? 0;
 	const summarized = store.summaries.available && !params.full;
 	const clauses = ["board_id=?"];
 	const args: (string | number)[] = [board];
-	if (params.channel_name !== undefined) {
+	if (params.channel !== undefined) {
 		clauses.push("channel_name=?");
-		args.push(params.channel_name);
+		args.push(params.channel);
 	}
 	if (params.author !== undefined) {
 		clauses.push(`(author IN (SELECT value FROM json_each(?)) OR (kind='summary' AND EXISTS (
@@ -29,16 +41,6 @@ export function searchBoard(
 	if (params.query !== undefined) {
 		clauses.push("instr(body_search,?)>0");
 		args.push(caseFold(params.query));
-	}
-	if (params.after_message_id !== undefined) {
-		const after = store.one<{ seq: number }>(
-			"SELECT seq FROM posts WHERE board_id=? AND id=?",
-			board,
-			params.after_message_id,
-		);
-		if (!after) throw new Error("Post not found in this board");
-		clauses.push("seq>?");
-		args.push(after.seq);
 	}
 	const rows = store.all<
 		| (PostRecord & { kind: "post" })
@@ -58,38 +60,41 @@ export function searchBoard(
 		) SELECT * FROM candidates c WHERE ${clauses.join(" AND ")}
 		ORDER BY seq DESC LIMIT ? OFFSET ?`,
 		...args,
-		limit + 1,
+		BROWSE_PAGE_LIMIT + 1,
 		offset,
 	);
-	const chars = budget(params, Math.min(rows.length, limit));
-	return page(
-		rows.map((row) => {
-			const status = store.threadStatus(board, row.thread_id);
-			if (row.kind === "summary") {
-				const summary = store.summaries.get(board, row.thread_id);
-				if (!summary)
-					throw new Error(
-						"Thread summary is no longer available; repeat the search",
-					);
-				return {
-					kind: "summary",
-					thread_id: row.thread_id,
-					channel_name: row.channel_name,
-					...status,
-					summary: summaryPreview(summary, chars),
-				};
-			}
-			// Do not expose SQL-only columns as post metadata.
-			const post: PostRecord = {
-				message_id: row.message_id,
-				channel_name: row.channel_name,
-				author: row.author,
+	const items = rows.slice(0, BROWSE_PAGE_LIMIT).map((row) => {
+		const status = store.publicThreadStatus(board, row.thread_id);
+		if (row.kind === "summary") {
+			const summary = store.summaries.get(board, row.thread_id);
+			if (!summary)
+				throw new Error(
+					"Thread summary is no longer available; repeat the search",
+				);
+			return {
+				kind: "summary",
 				thread_id: row.thread_id,
-				created_at: row.created_at,
-				text: row.text,
+				channel_name: row.channel_name,
+				...status,
+				summary: summaryPreview(summary, PREVIEW_CHARS),
 			};
-			return { kind: "post", ...preview(post, chars), ...status };
-		}),
-		params,
+		}
+		// Do not expose SQL-only columns as post metadata.
+		const post: PostRecord = {
+			message_id: row.message_id,
+			channel_name: row.channel_name,
+			author: row.author,
+			thread_id: row.thread_id,
+			created_at: row.created_at,
+			text: row.text,
+		};
+		return { kind: "post", ...compactPreview(post, PREVIEW_CHARS), ...status };
+	});
+	return packPage(
+		items,
+		BROWSE_PAGE_LIMIT,
+		rows.length > BROWSE_PAGE_LIMIT,
+		MAX_BROWSE_BYTES,
+		(returned) => ({ offset: offset + returned }),
 	);
 }

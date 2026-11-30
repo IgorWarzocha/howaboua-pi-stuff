@@ -4,7 +4,7 @@ Latest released Pi only. Update root SDK pins → `bun run pi:sdk:sync` → refr
 
 Use the real names of settings, modes, actions and data in identifiers. Name shared code for the capability it actually serves. When you encounter a misleading name in scope, rename it and its callers so readers can follow the code. Keep public and persisted names stable unless deliberately changing their contracts.
 
-Unique package fragment→immediate `packages/` subdir→refs. Substantial merge: check dependency currency. Exact direct npm/Cargo registry pins; ranged npm peers.
+Package fragment→root workspace globs→refs. Pi packages: immediate `packages/` children. Standalone MCP products and their companions: `mcp/`, grouped by product when they span packages. Substantial merge: check dependency currency. Exact direct npm/Cargo registry pins; ranged npm peers.
 
 Sandbox/live TUI ONLY on explicit request→`sandbox-reviewer`, consecutive real Pi turns via Herdr. Probes need no sandbox and aren't TUI review. Release acceptance: candidate bundled native helpers, no overrides.
 

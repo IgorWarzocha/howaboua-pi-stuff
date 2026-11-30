@@ -7,3 +7,4 @@
 - Clarify missing action recovery.
 - Show why an agent request failed instead of marking it done.
 - Fix remote saved-history reads that exceeded the 7 MiB response limit. Requires an updated Agent Comms.
+- Update spawned-agent Board thread checks and task prompts to the `read` action.

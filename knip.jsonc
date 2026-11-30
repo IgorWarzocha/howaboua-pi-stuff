@@ -1,6 +1,22 @@
 {
 	"$schema": "https://unpkg.com/knip@6/schema.json",
 	"workspaces": {
+		"mcp/board/core": {
+			"project": ["src/**/*.ts"],
+		},
+		"mcp/board/server": {
+			"entry": ["src/cli.ts", "web/app.js"],
+			"project": ["src/**/*.ts", "web/*.js"],
+			"ignoreUnresolved": ["^/vendor/(marked|purify)\\.js$"],
+		},
+		"mcp/board/viewer": {
+			"entry": ["src/cli.ts", "src/tui.ts"],
+			"project": ["src/**/*.ts"],
+		},
+		"mcp/skills": {
+			"entry": ["src/cli.ts"],
+			"project": ["src/**/*.ts"],
+		},
 		"packages/pi-suggestions": {
 			"project": ["*.ts", "src/**/*.ts"],
 		},

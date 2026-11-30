@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
-import { listActivePackageDirs } from "./active-packages.mjs";
+import { listWorkspaceDirs } from "./workspace-dirs.mjs";
 
 const root = process.cwd();
 const args = process.argv.slice(2);
@@ -28,8 +28,8 @@ try {
 	if (version !== 1 || !Array.isArray(plan))
 		throw new Error("Unsupported Changesets publish plan");
 	const packages = new Map(
-		listActivePackageDirs(root).map((dir) => {
-			const cwd = join(root, "packages", dir);
+		listWorkspaceDirs(root).map((dir) => {
+			const cwd = join(root, dir);
 			const pkg = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"));
 			return [pkg.name, { pkg, cwd }];
 		}),

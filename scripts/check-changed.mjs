@@ -13,14 +13,20 @@ const changedJson = spawnSync(
 	["run", "scripts/changed-workspaces.mjs", base],
 	{ encoding: "utf8" },
 );
-const packages = JSON.parse(changedJson.stdout || "[]");
+if (changedJson.status !== 0) {
+	console.error(
+		changedJson.stderr || changedJson.error || "Workspace discovery failed.",
+	);
+	process.exit(changedJson.status ?? 1);
+}
+const packages = JSON.parse(changedJson.stdout);
 if (packages.length === 0) {
 	console.log("No changed workspace packages.");
 	process.exit(0);
 }
 let failed = false;
 for (const dir of packages) {
-	const cwd = join(process.cwd(), "packages", dir);
+	const cwd = join(process.cwd(), dir);
 	const pkg = JSON.parse(readFileSync(join(cwd, "package.json"), "utf8"));
 	if (pkg.scripts?.check) {
 		console.log(`\n==> ${pkg.name}: check`);
@@ -30,11 +36,19 @@ for (const dir of packages) {
 		});
 		if (result.status !== 0) failed = true;
 	}
+	if (pkg.scripts?.build && !Array.isArray(pkg.pi?.extensions)) {
+		console.log(`\n==> ${pkg.name}: build`);
+		const result = spawnSync("bun", ["run", "build"], {
+			cwd,
+			stdio: "inherit",
+		});
+		if (result.status !== 0) failed = true;
+	}
 	if (pkg.scripts?.build && Array.isArray(pkg.pi?.extensions)) {
 		console.log(`\n==> ${pkg.name}: extension artifact`);
 		const result = spawnSync(
 			"node",
-			["scripts/verify-pi-extension-artifact.mjs", join("packages", dir)],
+			["scripts/verify-pi-extension-artifact.mjs", dir],
 			{ stdio: "inherit" },
 		);
 		if (result.status !== 0) failed = true;

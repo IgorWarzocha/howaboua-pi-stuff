@@ -7,6 +7,7 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { Text, truncateToWidth } from "@earendil-works/pi-tui";
 import type { BoardParams } from "./contract.js";
+import { EXTERNAL_NOTICE } from "./runtime/external-admission.js";
 
 const BOARD_POST_MARKER = "shepherdr-board-post-marker";
 
@@ -18,15 +19,17 @@ export function recordBoardActivityMarker(
 	requestId: string,
 ): void {
 	const labels: Partial<Record<BoardParams["action"], string>> = {
-		create_channel: "Created board channel",
-		post: params.thread_id ? "Posted board reply" : "Created board thread",
-		set_status: `Marked board thread ${params.status}`,
-		read_thread: "Read board thread",
-		read_post: "Read board post",
-		list_boards: "Read board list",
-		get_channels: "Read board channels",
-		list_threads: "Read board threads",
-		search_posts: "Searched board posts",
+		post: "Created board thread",
+		reply: "Posted board reply",
+		status: `Marked board thread ${params.status}`,
+		read: "Read board thread",
+		list:
+			params.of === "channels"
+				? "Read board channels"
+				: params.of === "boards"
+					? "Read board list"
+					: "Read board threads",
+		search: "Searched board posts",
 	};
 	const label = labels[params.action];
 	if (!label || !value || typeof value !== "object") return;
@@ -57,11 +60,10 @@ export function recordBoardActivityMarker(
 		operation: params.action,
 		label,
 		requestId,
-		boardId: params.board_id,
-		messageId: field("message_id") ?? params.message_id,
-		threadId: field("thread_id") ?? params.thread_id,
-		channelName:
-			field("channel_name") ?? params.channel_name ?? params.new_channel_name,
+		boardId: params.board,
+		messageId: field("message_id"),
+		threadId: field("thread_id") ?? params.thread,
+		channelName: field("channel_name") ?? params.channel,
 	});
 }
 
@@ -77,7 +79,9 @@ interface BoardRow {
 function boardRow(entry: SessionEntry): BoardRow | undefined {
 	if (
 		entry.type === "custom_message" &&
-		(entry.customType === BOARD_NOTICE || entry.customType === BOARD_CATCHUP)
+		(entry.customType === BOARD_NOTICE ||
+			entry.customType === BOARD_CATCHUP ||
+			entry.customType === EXTERNAL_NOTICE)
 	) {
 		return {
 			id: entry.id,
@@ -111,7 +115,8 @@ function boardRow(entry: SessionEntry): BoardRow | undefined {
 		entry.type === "message" &&
 		entry.message.role === "custom" &&
 		(entry.message.customType === BOARD_NOTICE ||
-			entry.message.customType === BOARD_CATCHUP)
+			entry.message.customType === BOARD_CATCHUP ||
+			entry.message.customType === EXTERNAL_NOTICE)
 	) {
 		const content = entry.message.content;
 		return {
@@ -272,4 +277,5 @@ export function registerBoardActivityRenderer(pi: ExtensionAPI): void {
 		);
 	pi.registerMessageRenderer(BOARD_NOTICE, incoming);
 	pi.registerMessageRenderer(BOARD_CATCHUP, incoming);
+	pi.registerMessageRenderer(EXTERNAL_NOTICE, incoming);
 }

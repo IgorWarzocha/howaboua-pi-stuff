@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - 'packages/**'
+      - 'mcp/**'
       - '.changeset/**'
       - 'scripts/**'
       - 'package.json'
@@ -43,8 +44,10 @@ jobs:
       # npm provides its bundled node-gyp before Bun starts native install hooks.
       - run: npm run install:ci
       # Sandbox's optional Code integration and other package checks import Codex dist.
-      - name: Build Codex Conversion for workspace consumers
-        run: bun run --cwd packages/pi-codex-conversion build
+      - name: Build shared workspace dependencies
+        run: |
+          bun run --cwd packages/pi-codex-conversion build
+          bun run --cwd mcp/board/core build
       - name: Verify the packed Pi Sandbox extension loads in isolation
         run: node scripts/verify-pi-extension-artifact.mjs packages/pi-sandbox
       - name: Verify bundled Grok audio binaries

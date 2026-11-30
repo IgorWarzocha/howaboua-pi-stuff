@@ -29,6 +29,7 @@ export async function createBoardEngine(
 		(ctx, request) => runtime.toOwner(ctx, request),
 		availability,
 		(ctx, ids) => awareness.markSeen(ctx, ids),
+		(ctx) => awareness.seen(ctx),
 	);
 	const summarizer = new BoardSummarizer();
 	await activateBoard(pi, runtime);
