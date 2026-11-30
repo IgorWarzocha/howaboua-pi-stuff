@@ -264,6 +264,16 @@ export function appendNoteReceipt(
 	}
 }
 
+export function appendNoteText(
+	previous: string | undefined,
+	chunk: string,
+): string {
+	if (!previous) return chunk;
+	return !previous.endsWith("\n") && chunk && !chunk.startsWith("\n")
+		? `${previous}\n${chunk}`
+		: `${previous}${chunk}`;
+}
+
 export function mutateLocalNote(
 	pi: ExtensionAPI,
 	store: NotesStore,
@@ -316,14 +326,7 @@ export function mutateLocalNote(
 		const content = params["content"];
 		if (typeof content !== "string")
 			throw new Error("notes append requires content");
-		const updated = previous
-			? previous.text &&
-				!previous.text.endsWith("\n") &&
-				content &&
-				!content.startsWith("\n")
-				? `${previous.text}\n${content}`
-				: `${previous.text}${content}`
-			: content;
+		const updated = appendNoteText(previous?.text, content);
 		const bytes = Buffer.byteLength(updated, "utf8");
 		if (bytes > MAX_NOTE_BYTES)
 			throw new Error("Note file exceeds the 1,000,000-byte limit");

@@ -557,11 +557,9 @@ async function setupClient(
 
 	if (targets.has("claude")) {
 		const mcpEntry = {
-			type: "http",
-			url: `${saved.url}/mcp`,
-			...(saved.token
-				? { headers: { Authorization: `Bearer ${saved.token}` } }
-				: {}),
+			type: "stdio",
+			command: "agent-comms",
+			args: ["mcp"],
 		};
 		const claudeSettings = join(homedir(), ".claude", "settings.json");
 		const claudeJson = join(homedir(), ".claude.json");
