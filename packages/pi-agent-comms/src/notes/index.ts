@@ -77,14 +77,7 @@ export async function createNotesRuntime(pi: ExtensionAPI, store: NotesStore) {
 		() => lifecycle.active && activation.settings.noteSaveMarkers,
 		() => lifecycle.windows.current?.currentWindowId,
 	);
-	await registerNotesHooks(
-		pi,
-		activation,
-		lifecycle,
-		owner,
-		checkpoints,
-		markers,
-	);
+	registerNotesHooks(pi, activation, lifecycle, owner, checkpoints, markers);
 	const sessionPruning = new SessionPruning(
 		pi,
 		store,

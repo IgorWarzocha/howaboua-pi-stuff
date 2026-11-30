@@ -14,6 +14,6 @@ Notes and History read local Pi SQLite/JSONL, shared family sessions, or (for `n
 
 The optional `pi-notes-compaction:owner:v1` discovery channel exposes Notes identity, sharing and projection to consumers such as Suggestions. It does not transfer tool registration or session authority. PCC may check this channel for Notes availability during upgrade admission. Normal turn context delivery uses ordinary Pi context hooks.
 
-For ordered compaction preparation and read-only branch projection, Notes uses Pi Codex Provider's `compaction` export when available, or PCC's equivalent export otherwise. If neither is installed, Notes registers its usual Pi compaction hook directly.
+Notes always registers its native Pi compaction hook and listens for the shared compaction preparation and branch projection events. Provider and PCC coordinate with those listeners through Pi, even when installed in a different scope. No provider or toolkit import is needed for Notes compaction.
 
 Pi owns session lifecycle. Notes decides when to request or cancel compaction. Pi Codex Provider implements the selected provider compaction method and respects context changes from extensions. No extension replaces another extension's preparation.

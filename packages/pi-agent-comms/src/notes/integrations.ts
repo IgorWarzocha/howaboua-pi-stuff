@@ -1,10 +1,10 @@
 import type {
 	AgentToolResult,
 	ExtensionAPI,
-	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { annotateDeveloperMessage } from "../developer-message-metadata.js";
 import type { NotesActivation } from "./activation.js";
+import { registerNotesCompactionProtocol } from "./compaction-protocol.js";
 import type { NotesLifecycle } from "./lifecycle.js";
 import {
 	HISTORY_USAGE,
@@ -109,32 +109,20 @@ function historyResultValue(result: AgentToolResult<unknown>): unknown {
 	return { content: result.content };
 }
 
-export async function registerNotesCompactionIntegration(
+export function registerNotesCompactionIntegration(
 	pi: ExtensionAPI,
 	activation: NotesActivation,
 	lifecycle: NotesLifecycle,
 	checkpoints: WindowCheckpoints,
 ) {
-	let prepareProviderWindow:
-		| ((ctx: ExtensionContext) => Promise<void>)
-		| undefined;
-	const prepareCompaction = (
-		event: import("@earendil-works/pi-coding-agent").SessionBeforeCompactEvent,
-		ctx: ExtensionContext,
-	) =>
-		activation.available
-			? (checkpoints.prepare(event, ctx) ?? lifecycle.beforeCompact(event, ctx))
-			: undefined;
-	const protocol = await loadOptionalCompactionProtocol();
-	if (protocol) {
-		const {
-			registerCompactionPreparation,
-			registerContextBranchProjection,
-			prepareContextWindow,
-		} = protocol;
-		prepareProviderWindow = (ctx) => prepareContextWindow(pi, ctx);
-		const registration = registerCompactionPreparation(pi, prepareCompaction);
-		const stopProjection = registerContextBranchProjection(pi, (entries, ctx) =>
+	return registerNotesCompactionProtocol(
+		pi,
+		(event, ctx) =>
+			activation.available
+				? (checkpoints.prepare(event, ctx) ??
+					lifecycle.beforeCompact(event, ctx))
+				: undefined,
+		(entries, ctx) =>
 			activation.available
 				? projectTreeHandoffBranch(
 						lifecycle.windows.projectBranch(
@@ -145,48 +133,10 @@ export async function registerNotesCompactionIntegration(
 						),
 					)
 				: entries,
-		);
-		pi.on("session_shutdown", stopProjection);
-		pi.on("session_before_compact", registration.prepare);
-		pi.on("session_shutdown", () => registration.dispose());
-	} else {
-		pi.on("session_before_compact", prepareCompaction);
-	}
-
-	return prepareProviderWindow;
-}
-
-type CompactionProtocol = Pick<
-	typeof import("@howaboua/pi-codex-conversion/compaction"),
-	| "registerCompactionPreparation"
-	| "registerContextBranchProjection"
-	| "prepareContextWindow"
->;
-
-async function loadOptionalCompactionProtocol(): Promise<
-	CompactionProtocol | undefined
-> {
-	const provider = "@howaboua/pi-codex-provider";
-	const providerProtocol = `${provider}/compaction`;
-	try {
-		// Same lightweight event contract; neither package needs the other installed.
-		return await import(providerProtocol);
-	} catch (error) {
-		if (!optionalPackageMissing(error, provider)) throw error;
-	}
-	try {
-		return await import("@howaboua/pi-codex-conversion/compaction");
-	} catch (error) {
-		if (!optionalPccMissing(error)) throw error;
-		return undefined;
-	}
+	);
 }
 
 function optionalPccMissing(error: unknown): boolean {
-	return optionalPackageMissing(error, "@howaboua/pi-codex-conversion");
-}
-
-function optionalPackageMissing(error: unknown, packageName: string): boolean {
 	return (
 		error instanceof Error &&
 		"code" in error &&
@@ -195,6 +145,6 @@ function optionalPackageMissing(error: unknown, packageName: string): boolean {
 			"MODULE_NOT_FOUND",
 			"ERR_PACKAGE_PATH_NOT_EXPORTED",
 		].includes(String(error.code)) &&
-		error.message.includes(packageName)
+		error.message.includes("@howaboua/pi-codex-conversion")
 	);
 }

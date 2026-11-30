@@ -13,7 +13,7 @@ import {
 import { projectTreeHandoffReads } from "./tree-handoff-read.js";
 import type { WindowCheckpoints } from "./window-checkpoint.js";
 
-export async function registerNotesHooks(
+export function registerNotesHooks(
 	pi: ExtensionAPI,
 	activation: NotesActivation,
 	lifecycle: NotesLifecycle,
@@ -167,7 +167,7 @@ export async function registerNotesHooks(
 			throw error;
 		}
 	});
-	const prepareProviderWindow = await registerNotesCompactionIntegration(
+	const prepareContextWindow = registerNotesCompactionIntegration(
 		pi,
 		activation,
 		lifecycle,
@@ -175,7 +175,7 @@ export async function registerNotesHooks(
 	);
 	lifecycle.prepareWindow = async (ctx) => {
 		activation.refreshHistorySearch(ctx, true);
-		await prepareProviderWindow?.(ctx);
+		await prepareContextWindow(ctx);
 	};
 	pi.on("session_compact_failed", async (event, ctx) => {
 		if (lifecycle.active) await lifecycle.compactFailed(event, ctx);
