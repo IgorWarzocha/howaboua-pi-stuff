@@ -100,7 +100,7 @@ export function renderAgentWidget(
 			machine.monitoringIssue.state === "degraded"
 				? "incomplete"
 				: "unavailable";
-		const recovery = machine.local ? "retrying" : "/herdr → Status";
+		const recovery = machine.local ? "retrying" : "/herdr in Pi → Status";
 		lines.push(
 			`${theme.fg("muted", "│")} ${theme.fg("warning", `${machine.id} monitoring ${status} · ${recovery}`)}`,
 		);

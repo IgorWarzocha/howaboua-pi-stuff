@@ -1,4 +1,5 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { PI_RECONNECT_HINT } from "../fleet/reconnect.js";
 import { addSshConnection, type SshSetupDraft } from "../ssh-setup.js";
 import { PanelActions, type PanelOptions } from "./actions.js";
 import type { PanelTab as Tab } from "./items.js";
@@ -14,11 +15,9 @@ export function controlPanelStatus(options: PanelOptions): string {
 					`${machine.label ?? machine.id} [${machine.id}]: ${machine.status}${machine.reason ? `\n${machine.reason}` : ""}${machine.monitoringIssue ? `\nMonitoring: ${machine.monitoringIssue.message}` : ""}${machine.contextRelayError ? `\nSharing: ${machine.contextRelayError}` : ""}`,
 			),
 		...(!options.fleet.isActive()
-			? [
-					"Fleet inactive. Run Pi inside a Core terminal; open /herdr → Status to reconnect.",
-				]
+			? ["Fleet inactive. Run Pi inside a Core terminal to connect Shepherdr."]
 			: []),
-		"Open /herdr in TUI for Settings, Status and Connections.",
+		`In interactive Pi, type /herdr for Settings, Status and Connections. ${PI_RECONNECT_HINT}`,
 	].join("\n");
 }
 

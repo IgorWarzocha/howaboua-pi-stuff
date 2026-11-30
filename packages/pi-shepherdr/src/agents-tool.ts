@@ -67,14 +67,22 @@ export function createAgentsTool(
 			}
 			if (params.commands && params.target === undefined)
 				return toolResult({ commands: commands.available() });
-			if (params.action === "list") {
-				return toolResult(await listFleetAgents(fleet, params));
-			}
-			if (params.action === "find") {
-				return toolResult(await findFleetAgents(fleet, params));
+			const machine = await fleet.prepareSelectedMachine(
+				params.machine,
+				executionSignal,
+			);
+			if (params.action === "list" || params.action === "find") {
+				const discover =
+					params.action === "list" ? listFleetAgents : findFleetAgents;
+				return toolResult(
+					await discover(
+						fleet,
+						machine === undefined ? params : { ...params, machine },
+					),
+				);
 			}
 
-			let runtime = fleet.connected(params.machine);
+			let runtime = fleet.connected(machine);
 			if (params.action === "spawn") {
 				return spawnAgent(
 					pi,
@@ -106,7 +114,7 @@ export function createAgentsTool(
 					? await resumer.resolve(
 							ctx,
 							target,
-							params.machine,
+							machine,
 							executionSignal,
 							!/^\/quit(?:\s|$)/.test(outgoing.text),
 						)
@@ -118,7 +126,7 @@ export function createAgentsTool(
 			if (target === "/root") {
 				const root = await sharedContext.resolveRoot(
 					ctx,
-					params.machine,
+					machine,
 					executionSignal,
 				);
 				runtime = root.runtime;
@@ -127,7 +135,7 @@ export function createAgentsTool(
 				const native = await resolveNativeAgent(
 					fleet,
 					target,
-					params.machine,
+					machine,
 					executionSignal,
 				);
 				runtime = native.runtime;

@@ -5,6 +5,7 @@ import type {
 import type { CoreConnection } from "../core/backend.js";
 import { AgentMonitor } from "../monitor.js";
 import { errorMessage, LOCAL_MACHINE, type MachineRuntime } from "./machine.js";
+import { PI_RECONNECT_HINT } from "./reconnect.js";
 
 interface FleetMonitorEvents {
 	isAttached(): boolean;
@@ -44,7 +45,7 @@ export function createMachineMonitor(
 			events
 				.context()
 				?.ui.notify(
-					`${machine}: ${issue.message}${runtime.local ? "" : "\nOpen /herdr → Status to reconnect"}`,
+					`${machine}: ${issue.message}${runtime.local ? "" : `\n${PI_RECONNECT_HINT}`}`,
 					"warning",
 				);
 		},

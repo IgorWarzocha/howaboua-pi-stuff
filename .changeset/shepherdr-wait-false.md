@@ -6,5 +6,7 @@
 - Accept `wait: false` when delegating a task without waiting for its result.
 - Clarify missing action recovery.
 - Show why an agent request failed instead of marking it done.
+- Fixed remote agent actions such as `spawn` requiring a manual refresh after Herdr Core reconnects.
+- Clarified how to reconnect from the controller Pi session's `/herdr` panel and when to use `hc machine login`.
 - Fix remote saved-history reads that exceeded the 7 MiB response limit. Requires an updated Agent Comms.
 - Update spawned-agent Board thread checks and task prompts to the `read` action.

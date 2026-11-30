@@ -47,13 +47,20 @@ export class CoreConnection {
 		socketPath = process.env["HC_TERMINAL_SOCKET"],
 		remote?: CoreMachine,
 		onNotice?: (message: string) => void,
+		onTransportLoss?: (error: Error) => void,
 	) {
 		if (!socketPath) throw new Error(CORE_REQUIRED);
 		this.remote = remote;
 		this.socketPath = socketPath;
 		this.admission = new CoreAdmission(socketPath, remote?.id);
 		this.core = remote
-			? new RemoteCoreEndpoint(socketPath, remote, this.admission, onNotice)
+			? new RemoteCoreEndpoint(
+					socketPath,
+					remote,
+					this.admission,
+					onNotice,
+					onTransportLoss,
+				)
 			: new CoreClient(socketPath);
 		this.reader =
 			this.core instanceof RemoteCoreEndpoint
@@ -168,7 +175,7 @@ export class CoreConnection {
 	contextRelayPath(): string {
 		if (!(this.core instanceof RemoteCoreEndpoint))
 			throw new Error(
-				"Shared context relay is unavailable; open /herdr → Status to retry sharing",
+				"Shared context relay is unavailable. In the controller Pi session, run /herdr and select Status → Refresh and reconnect.",
 			);
 		return this.core.bridge.contextRelayPath();
 	}

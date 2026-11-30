@@ -13,24 +13,23 @@ interface ConnectionEvents {
 }
 
 /** Owns remote connection attachment, stale-attempt cleanup and degraded-monitor acceptance. */
-export async function connectMachine(
+export async function attachRemoteMachine(
 	runtimes: ReadonlyMap<string, MachineRuntime>,
 	name: string,
 	runtime: MachineRuntime,
 	ctx: ExtensionContext,
-	initial: boolean,
+	notifyConnected: boolean,
 	events: ConnectionEvents,
 ): Promise<void> {
 	if (
 		!runtime.coreMachine ||
 		runtime.local ||
 		runtime.status === "connected" ||
-		runtime.attempting ||
-		!events.isCurrent()
+		!events.isCurrent() ||
+		runtimes.get(name) !== runtime
 	) {
 		return;
 	}
-	runtime.attempting = true;
 	runtime.status = "connecting";
 	delete runtime.reason;
 	events.refresh();
@@ -43,6 +42,14 @@ export async function connectMachine(
 			(message) => {
 				if (events.isCurrent() && runtime.client === client)
 					ctx.ui.notify(`${runtime.coreMachine?.name}: ${message}`, "warning");
+			},
+			(error) => {
+				if (
+					events.isCurrent() &&
+					runtimes.get(name) === runtime &&
+					runtime.client === client
+				)
+					events.disconnected(errorMessage(error));
 			},
 		);
 		if (!events.isCurrent() || runtimes.get(name) !== runtime) {
@@ -72,15 +79,14 @@ export async function connectMachine(
 		}
 		runtime.pending = [];
 		runtime.status = "connected";
-		delete runtime.attempting;
 		// Late connections must see optional sharing owners that finished startup.
 		if (events.needsContextRelay())
 			await events.prepareContextRelay(client).catch(() => {});
 		if (!events.isCurrent() || runtime.client !== client) return;
 		events.refresh();
-		if (!initial) ctx.ui.notify(`Connected to ${name}`, "info");
+		if (notifyConnected)
+			ctx.ui.notify(`Connected to ${runtime.coreMachine.name}`, "info");
 	} catch (error) {
-		delete runtime.attempting;
 		if (
 			events.isCurrent() &&
 			runtimes.get(name) === runtime &&

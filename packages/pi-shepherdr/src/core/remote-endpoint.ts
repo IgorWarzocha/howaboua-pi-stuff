@@ -19,16 +19,19 @@ export class RemoteCoreEndpoint {
 	readonly machine: CoreMachine;
 	private readonly admission: CoreAdmission;
 	private readonly onNotice: (message: string) => void;
+	private readonly onTransportLoss: (error: Error) => void;
 	constructor(
 		socketPath: string,
 		machine: CoreMachine,
 		admission = new CoreAdmission(socketPath, machine.id),
 		onNotice: (message: string) => void = () => {},
+		onTransportLoss: (error: Error) => void = () => {},
 	) {
 		this.socketPath = socketPath;
 		this.machine = machine;
 		this.admission = admission;
 		this.onNotice = onNotice;
+		this.onTransportLoss = onTransportLoss;
 		this.host = new CoreClient(socketPath);
 	}
 	get bridge(): CoreRemoteTransport {
@@ -37,6 +40,7 @@ export class RemoteCoreEndpoint {
 			this.socketPath,
 			this.machine,
 			this.onNotice,
+			this.onTransportLoss,
 		));
 	}
 	close(): void {
@@ -89,10 +93,28 @@ export class RemoteCoreEndpoint {
 			const selected = Array.isArray(catalog)
 				? catalog.map(object).find((entry) => entry["id"] === this.machine.id)
 				: undefined;
-			if (selected?.["state"] !== "connected")
-				throw new Error(
-					"Remote Core is disconnected; open /herdr → Status to reconnect",
-				);
+			if (!selected)
+				throw new Error("Machine is no longer in the Core catalogue");
+			switch (selected["state"]) {
+				case "connected":
+					break;
+				case "needs_login": {
+					const label = selected["name"];
+					const command =
+						typeof label === "string" && /^[a-z0-9][a-z0-9_.-]*$/.test(label)
+							? `hc machine login ${label}`
+							: "hc machine login <name> (see hc machine ls)";
+					throw new Error(
+						`SSH login required. On the controller host, run ${command} in an interactive terminal, then retry the agent action.`,
+					);
+				}
+				case "needs_update":
+					throw new Error("Update Herdr Core on the remote before retrying");
+				default:
+					throw new Error(
+						"Core is not connected to the remote. Check hc machine ls and retry the agent action once it reports connected.",
+					);
+			}
 			return {
 				version: selected["version"],
 				core: { id: this.machine.id, name: this.machine.host },
