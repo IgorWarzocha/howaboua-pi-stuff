@@ -13,9 +13,15 @@ export function buildConfigSettings(
 	config: CodexConversionConfig,
 	ctx: Pick<ExtensionContext, "model"> &
 		Partial<Pick<ExtensionContext, "modelRegistry">> = { model: undefined },
+	imageDescriptionFallbackBlocked = false,
 ): ConfigSetting[] {
 	if (tab === "adapter") return buildAdapterSettings(config, ctx.model);
-	if (tab === "tools") return buildToolsSettings(config, ctx.modelRegistry);
+	if (tab === "tools")
+		return buildToolsSettings(
+			config,
+			ctx.modelRegistry,
+			imageDescriptionFallbackBlocked,
+		);
 	if (tab === "display") return buildDisplaySettings(config);
 	return [];
 }

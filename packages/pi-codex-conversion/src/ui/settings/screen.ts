@@ -17,6 +17,7 @@ export interface CodexSettingsScreenOptions {
 	configScope: {
 		current: () => CodexConversionConfigScope;
 		canUseFolder: boolean;
+		imageDescriptionFallbackBlocked: () => boolean;
 		path: () => string;
 		reload: () => CodexConversionConfig;
 		set: (

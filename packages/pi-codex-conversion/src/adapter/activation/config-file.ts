@@ -61,6 +61,7 @@ export function writeCodexConversionConfig(
 	config: CodexConversionConfig,
 	configPath: string,
 	folderScope = false,
+	preserveProjectImageDescriptionFallback = false,
 ): { ok: true } | { ok: false; error: string } {
 	try {
 		const existing = readConfigDocument(
@@ -74,9 +75,15 @@ export function writeCodexConversionConfig(
 			normalizeCodexConversionConfig(config);
 		const { statusLine, ...display } = ui;
 		const { imageDescriptionModel, ...toolFlags } = tools;
+		const { viewImageFallback: _blockedFallback, ...editableToolFlags } =
+			toolFlags;
 		const updated = mergeConfigDocument(document, {
 			...toolkit,
-			tools: folderScope ? toolFlags : tools,
+			tools: !folderScope
+				? tools
+				: preserveProjectImageDescriptionFallback
+					? editableToolFlags
+					: toolFlags,
 			[TOOLKIT_SCOPE_KEY]: mergeConfigDocument(
 				readToolkitScope(document),
 				scope,

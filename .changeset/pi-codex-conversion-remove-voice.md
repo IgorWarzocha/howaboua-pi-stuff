@@ -5,7 +5,7 @@
 - **Breaking**: Codex transport, OpenAI controls, usage and native Codex V2 compaction moved to `@howaboua/pi-codex-provider`. Install it before resuming a session that needs an encrypted Codex V2 checkpoint. Use `/codex-provider` for provider settings. Tools, prompts and execution modes stay in `@howaboua/pi-codex-conversion`.
 - **Breaking**: Removed built-in voice, dictation, LAN remote control, `./realtime-voice`, and `./host-settings` exports. Install `@howaboua/pi-live-voice` or update `@howaboua/pi-extensions` or `@howaboua/pi-stuff`. Use `/live-voice`. Existing `voice` keys in `pi-codex-conversion.json` are ignored.
 - The toolkit defaults to all providers. Saved scope settings and model rules still apply.
-- `view_image` can describe images for text-only models using a vision model selected in Global → Tools. Existing enabled settings keep the Codex Luna route without requiring Pi Codex Provider.
+- `view_image` can describe images for text-only models using a vision model selected in Global → Tools. A selected model requires global fallback consent before projects can enable it. Existing enabled settings keep the Codex Luna route without requiring Pi Codex Provider.
 - Developer-message helpers and current time reminders keep their developer role and conversation order on compatible Responses routes without Pi Codex Provider.
 - Tool discovery uses empty calls, including `notebook({})` and `tools.notebook()` for Notebook controls. The string `help` is no longer converted, and Notebook no longer accepts `action: "help"`.
 - Command-backed custom tools can opt into empty-call discovery with `discovery = "empty"`.

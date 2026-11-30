@@ -7,6 +7,7 @@ import type {
 	CodexConversionConfig,
 	ImageDescriptionModel,
 } from "../../adapter/activation/config.ts";
+import { getCodexConversionConfigPath } from "../../adapter/activation/config-store.ts";
 import { isImageDescriptionModel } from "../../tools/view-image/description.ts";
 import { type ConfigSetting, setting, toggle } from "./config-items-shared.ts";
 
@@ -75,6 +76,7 @@ function imageDescriptionModelSetting(
 export function buildToolsSettings(
 	config: CodexConversionConfig,
 	imageDescriptionModelRegistry?: ExtensionContext["modelRegistry"],
+	imageDescriptionFallbackBlocked = false,
 ): ConfigSetting[] {
 	return [
 		toggle(
@@ -87,16 +89,23 @@ export function buildToolsSettings(
 			}),
 			"Let supported GPT-6 models, including GPT-6.1 Sol, adjust reasoning during a task, never below your starting level, then restore it when finished.",
 		),
-		toggle(
-			"viewImageFallback",
-			"Image descriptions fallback",
-			config.tools.viewImageFallback,
-			(enabled, current) => ({
-				...current,
-				tools: { ...current.tools, viewImageFallback: enabled },
-			}),
-			"Send the requested image to the description model when the current model cannot see images.",
-		),
+		imageDescriptionFallbackBlocked
+			? setting({
+					id: "viewImageFallback",
+					label: "Image descriptions fallback",
+					currentValue: "off",
+					description: `To enable the selected model, set tools.viewImageFallback to true in ${getCodexConversionConfigPath()}. Project overrides are kept.`,
+				})
+			: toggle(
+					"viewImageFallback",
+					"Image descriptions fallback",
+					config.tools.viewImageFallback,
+					(enabled, current) => ({
+						...current,
+						tools: { ...current.tools, viewImageFallback: enabled },
+					}),
+					"Send the requested image to the description model when the current model cannot see images.",
+				),
 		imageDescriptionModelSetting(config, imageDescriptionModelRegistry),
 	];
 }

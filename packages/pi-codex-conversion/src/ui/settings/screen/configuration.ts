@@ -85,6 +85,8 @@ export function createSettingsConfiguration(
 				activeTab,
 				draft,
 				options.configScope.current() === "global" ? ctx : { model: ctx.model },
+				activeTab === "tools" &&
+					options.configScope.imageDescriptionFallbackBlocked(),
 			),
 		];
 		list = new SettingsList(
@@ -119,7 +121,9 @@ export function createSettingsConfiguration(
 				const nextDraft = definition.update(value, draft);
 				if (options.onChange(nextDraft, draft)) {
 					draft =
-						id === "modelScope" ? options.configScope.reload() : nextDraft;
+						id === "modelScope" || id === "viewImageFallback"
+							? options.configScope.reload()
+							: nextDraft;
 					for (const { item } of buildSettings())
 						list.updateValue(item.id, item.currentValue);
 				} else {

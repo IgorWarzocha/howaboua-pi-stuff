@@ -9,6 +9,7 @@ import {
 	getCodexConversionConfigPath,
 	getProjectCodexConversionConfigPath,
 	hasFolderCodexConversionConfig,
+	isProjectImageDescriptionFallbackBlocked,
 	materializeFolderCodexConversionConfig,
 	readCodexConversionConfig,
 	readEffectiveCodexConversionConfig,
@@ -195,6 +196,9 @@ export function registerCodexCommand(
 			configScope: {
 				current: () => configScope,
 				canUseFolder: ctx.isProjectTrusted(),
+				imageDescriptionFallbackBlocked: () =>
+					configScope === "folder" &&
+					isProjectImageDescriptionFallbackBlocked(),
 				path: () =>
 					configScope === "folder"
 						? getProjectCodexConversionConfigPath(ctx.cwd)

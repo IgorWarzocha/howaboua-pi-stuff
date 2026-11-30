@@ -48,8 +48,14 @@ export function writeCodexConversionConfig(
 	config: CodexConversionConfig,
 	configPath = getCodexConversionConfigPath(),
 	folderScope = false,
+	globalConfigPath?: string,
 ) {
-	return writeFileConfig(config, configPath, folderScope);
+	return writeFileConfig(
+		config,
+		configPath,
+		folderScope,
+		folderScope && isProjectImageDescriptionFallbackBlocked(globalConfigPath),
+	);
 }
 
 export interface EffectiveCodexConversionConfigOptions {
@@ -70,6 +76,23 @@ export function getCodexConversionConfigPath(
 
 export function getProjectCodexConversionConfigPath(cwd: string): string {
 	return join(cwd, CONFIG_DIR_NAME, CODEX_CONVERSION_CONFIG_BASENAME);
+}
+
+function imageDescriptionRequiresGlobalConsent(document: unknown): boolean {
+	const tools = isRecord(document) ? document["tools"] : undefined;
+	return (
+		isRecord(tools) &&
+		tools["imageDescriptionModel"] !== undefined &&
+		tools["viewImageFallback"] !== true
+	);
+}
+
+export function isProjectImageDescriptionFallbackBlocked(
+	globalConfigPath = getCodexConversionConfigPath(),
+): boolean {
+	return imageDescriptionRequiresGlobalConsent(
+		readConfigDocument(globalConfigPath, "global"),
+	);
 }
 
 /** Read before normalization drops settings now owned by Notes. */
@@ -193,11 +216,7 @@ export function readEffectiveCodexConversionConfig(
 		? mergeConfigDocument(projectToolkitSettings(global), projectSettings)
 		: projectToolkitSettings(global);
 	const config = normalizeCodexConversionConfig(layered);
-	const globalTools = global["tools"];
-	if (
-		config.tools.imageDescriptionModel !== undefined &&
-		(!isRecord(globalTools) || globalTools["viewImageFallback"] !== true)
-	) {
+	if (imageDescriptionRequiresGlobalConsent(global)) {
 		// A saved destination is not consent to activate it in a project.
 		config.tools.viewImageFallback = false;
 	}
@@ -293,6 +312,7 @@ export function materializeFolderCodexConversionConfig(
 		{ ...config, scope: { ...config.scope, modelOverrides: {} } },
 		getProjectCodexConversionConfigPath(cwd),
 		true,
+		globalConfigPath,
 	);
 	return result.ok ? { ok: true, config } : result;
 }
