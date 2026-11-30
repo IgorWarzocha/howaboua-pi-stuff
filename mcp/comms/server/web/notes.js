@@ -1,4 +1,4 @@
-import { $, api, run } from "./session.js";
+import { $, api, flashButton, getHost, run } from "./session.js";
 import { date, empty, node, renderMarkdown, shortName } from "./posts.js";
 
 export function createNotesController() {
@@ -70,6 +70,51 @@ export function createNotesController() {
 		else $("notes-list").replaceChildren(...elements);
 	}
 
+	async function openNote(path) {
+		state.selectedPath = path;
+		for (const item of $("notes-list").querySelectorAll("button"))
+			item.classList.toggle("selected", item.dataset.path === path);
+		document.body.classList.add("detail-open");
+		const note = await api("/api/notes/read", { path });
+		const pathBadge = node("code", "note-path", note.path);
+		const time = node("time", "", date(note.updated_at));
+		const size = node("span", "thread-meta", `${note.bytes} B`);
+		const copyBtn = node("button", "", "Copy path");
+		copyBtn.type = "button";
+		copyBtn.onclick = () => {
+			void navigator.clipboard?.writeText(note.path);
+			flashButton(copyBtn, "Copied", "Copy path");
+		};
+		const actions = [pathBadge, time, size, copyBtn];
+		const host = getHost();
+		if (host?.canUpdateContext) {
+			const attachBtn = node("button", "", "Attach to prompt");
+			attachBtn.type = "button";
+			attachBtn.onclick = () =>
+				void run(async () => {
+					await host.updateModelContext(
+						`Agent Comms note ${note.path}:\n\n${note.content}`,
+					);
+					flashButton(attachBtn, "Attached", "Attach to prompt");
+				});
+			actions.push(attachBtn);
+		}
+		if (host?.canSendMessage) {
+			const askBtn = node("button", "", "Ask in chat");
+			askBtn.type = "button";
+			askBtn.onclick = () =>
+				void run(async () => {
+					await host.sendMessage(
+						`Read saved note ${note.path} and use it as context.`,
+					);
+					flashButton(askBtn, "Sent", "Ask in chat");
+				});
+			actions.push(askBtn);
+		}
+		$("note-meta").replaceChildren(...actions);
+		$("note-body").replaceChildren(renderMarkdown(note.content));
+	}
+
 	async function loadList(cursor) {
 		await loadAgents();
 		const data = await api("/api/notes/list", {
@@ -85,32 +130,10 @@ export function createNotesController() {
 		);
 		if (!state.selectedPath && Array.isArray(data.results) && data.results[0])
 			await openNote(data.results[0].path);
-		else if (!data.results?.length) {
+		else if (!data.results?.length && !state.selectedPath) {
 			$("note-meta").replaceChildren();
 			empty($("note-body"), "Select a note to read it.");
 		}
-	}
-
-	async function openNote(path) {
-		state.selectedPath = path;
-		for (const item of $("notes-list").querySelectorAll("button"))
-			item.classList.toggle("selected", item.dataset.path === path);
-		document.body.classList.add("detail-open");
-		const note = await api("/api/notes/read", { path });
-		const pathBadge = node("code", "note-path", note.path);
-		const time = node("time", "", date(note.updated_at));
-		const size = node("span", "thread-meta", `${note.bytes} B`);
-		const copyBtn = node("button", "", "Copy path");
-		copyBtn.type = "button";
-		copyBtn.onclick = () => {
-			void navigator.clipboard?.writeText(note.path);
-			copyBtn.textContent = "Copied";
-			setTimeout(() => {
-				copyBtn.textContent = "Copy path";
-			}, 1200);
-		};
-		$("note-meta").replaceChildren(pathBadge, time, size, copyBtn);
-		$("note-body").replaceChildren(renderMarkdown(note.content));
 	}
 
 	$("notes-agent").onchange = () =>
@@ -139,5 +162,6 @@ export function createNotesController() {
 
 	return {
 		refresh: () => loadList(),
+		openNote,
 	};
 }

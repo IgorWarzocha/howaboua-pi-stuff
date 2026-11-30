@@ -5,9 +5,8 @@
 			"project": ["src/**/*.ts"],
 		},
 		"mcp/comms/server": {
-			"entry": ["src/cli.ts", "web/app.js"],
-			"project": ["src/**/*.ts", "web/*.js"],
-			"ignoreUnresolved": ["^/vendor/(marked|purify)\\.js$"],
+			"entry": ["src/cli.ts", "web/browser-entry.js", "web/mcp-app-entry.js"],
+			"project": ["src/**/*.ts", "scripts/**/*.mjs", "web/*.js"],
 		},
 		"mcp/comms/viewer": {
 			"entry": ["src/cli.ts", "src/tui.ts"],

@@ -7,6 +7,11 @@ import {
 	resolveCommsClientConnection,
 } from "@howaboua/agent-comms-core";
 import type { McpCommsTarget } from "./mcp.ts";
+import {
+	assertViewerMutationRoute,
+	assertViewerQueryPath,
+	normalizeViewerMutationBody,
+} from "./viewer-api.ts";
 
 export interface RemoteClientOptions {
 	url?: string;
@@ -195,6 +200,64 @@ export class RemoteCommsClient implements McpCommsTarget {
 				...(surface ? { surface } : {}),
 				request,
 			},
+			...(signal ? { signal } : {}),
+		});
+	}
+
+	async viewerQuery(
+		rawPath: string,
+		params?: Record<string, string | undefined>,
+		signal?: AbortSignal,
+	): Promise<unknown> {
+		const path = assertViewerQueryPath(rawPath);
+		const query = new URLSearchParams();
+		if (params) {
+			for (const [key, value] of Object.entries(params)) {
+				if (value !== undefined && value !== "") query.set(key, value);
+			}
+		}
+		if (
+			(path === "/api/board" ||
+				path === "/api/threads" ||
+				path === "/api/thread") &&
+			!query.has("boardId") &&
+			this.boardId
+		)
+			query.set("boardId", this.boardId);
+		const suffix = query.toString() ? `?${query.toString()}` : "";
+		const data = await this.requestJson<unknown>(`${path}${suffix}`, {
+			...(signal ? { signal } : {}),
+		});
+		if (
+			path === "/api/status" &&
+			data &&
+			typeof data === "object" &&
+			!Array.isArray(data)
+		) {
+			const record = data as Record<string, unknown>;
+			return {
+				...record,
+				defaultBoardId: this.boardId ?? record["defaultBoardId"] ?? null,
+				defaultAuthor: this.author ?? record["defaultAuthor"] ?? null,
+			};
+		}
+		return data;
+	}
+
+	async viewerMutate(
+		rawMethod: string,
+		rawPath: string,
+		body: unknown,
+		signal?: AbortSignal,
+	): Promise<unknown> {
+		const route = assertViewerMutationRoute(rawMethod, rawPath);
+		const normalized = normalizeViewerMutationBody(route.path, body, {
+			boardId: this.boardId,
+			author: this.author,
+		});
+		return this.requestJson<unknown>(route.path, {
+			method: route.method,
+			body: normalized,
 			...(signal ? { signal } : {}),
 		});
 	}

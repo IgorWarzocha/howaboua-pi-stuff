@@ -9,7 +9,11 @@ import {
 	renderPost,
 } from "./posts.js";
 
-export function createBoardRenderer(loadList, openThread) {
+export function createBoardRenderer(
+	loadList,
+	openThread,
+	onConversationRendered,
+) {
 	function renderBoard() {
 		const detail = state.detail;
 		const channels = [
@@ -40,6 +44,16 @@ export function createBoardRenderer(loadList, openThread) {
 				return button;
 			}),
 		);
+		const channelList = $("channel-options");
+		if (channelList) {
+			channelList.replaceChildren(
+				...detail.channels.map((channel) => {
+					const option = node("option");
+					option.value = channel.name;
+					return option;
+				}),
+			);
+		}
 		// Polling never replaces focused controls when their options have not changed.
 		const options = [
 			{ name: "", label: "All agents" },
@@ -75,6 +89,7 @@ export function createBoardRenderer(loadList, openThread) {
 			}),
 		);
 		$("watching").hidden = !watching.length;
+		$("new-thread-btn").hidden = !state.board;
 	}
 
 	function renderThreads() {
@@ -141,6 +156,7 @@ export function createBoardRenderer(loadList, openThread) {
 			...conversation.replies.map((post) => renderPost(post, false)),
 		);
 		$("more-replies").hidden = !conversation.nextCursor;
+		onConversationRendered?.();
 	}
 
 	return { renderBoard, renderThreads, renderConversation };

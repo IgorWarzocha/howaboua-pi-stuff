@@ -190,6 +190,25 @@ export class BoardBrowser {
 		return this.current.archive?.client;
 	}
 
+	get boardTarget():
+		| {
+				client: BoardServerClient;
+				boardId: string;
+				defaultChannel: string;
+		  }
+		| undefined {
+		const { archive, threads } = this.current;
+		if (!archive?.board) return;
+		return {
+			client: archive.client,
+			boardId: archive.board.board.id,
+			defaultChannel:
+				threads?.request.channel ??
+				archive.board.channels[0]?.name ??
+				"general",
+		};
+	}
+
 	get threadTarget(): ThreadTarget | undefined {
 		const { archive, discussion, threads, selectedThread } = this.current;
 		const row = threads?.page.threads[selectedThread];
@@ -206,8 +225,10 @@ export class BoardBrowser {
 	}
 
 	async refresh(
-		reason: "browse" | "status" | "delete" = "browse",
+		reason: "browse" | "status" | "delete" | "post" = "browse",
 		signal?: AbortSignal,
+		preferThreadId?: string,
+		postedChannel?: string,
 	): Promise<boolean> {
 		const { archive, threads, discussion, selectedThread } = this.current;
 		if (!archive) return false;
@@ -225,22 +246,36 @@ export class BoardBrowser {
 		}
 		const id = archive.board.board.id;
 		const nextSelection =
-			reason === "delete"
-				? (
-						threads.page.threads[selectedThread + 1] ??
-						threads.page.threads[selectedThread - 1]
-					)?.id
-				: discussion?.request.threadId;
+			reason === "post"
+				? preferThreadId
+				: reason === "delete"
+					? (
+							threads.page.threads[selectedThread + 1] ??
+							threads.page.threads[selectedThread - 1]
+						)?.id
+					: discussion?.request.threadId;
 		const preferredDiscussion =
-			!discussion || reason === "delete"
+			!discussion || reason === "delete" || reason === "post"
 				? undefined
 				: reason === "status"
 					? { ...discussion.request, full: false, cursors: [null] }
 					: discussion.request;
 		let request =
-			reason === "status"
-				? { ...threads.request, cursors: [null] }
-				: threads.request;
+			reason === "post"
+				? {
+						...threads.request,
+						channel:
+							threads.request.channel !== null &&
+							postedChannel &&
+							threads.request.channel !== postedChannel
+								? postedChannel
+								: threads.request.channel,
+						query: "",
+						cursors: [null],
+					}
+				: reason === "status"
+					? { ...threads.request, cursors: [null] }
+					: threads.request;
 		let result = await readThreadList(
 			archive.client,
 			id,

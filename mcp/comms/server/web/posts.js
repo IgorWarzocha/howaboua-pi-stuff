@@ -1,5 +1,6 @@
-import { marked } from "/vendor/marked.js";
-import DOMPurify from "/vendor/purify.js";
+import { marked } from "marked";
+import DOMPurify from "dompurify";
+import { getHost } from "./session.js";
 
 export function node(tag, className, text) {
 	const element = document.createElement(tag);
@@ -14,11 +15,13 @@ export function shortName(name) {
 		"",
 	);
 }
+
 export function author(name) {
 	const element = node("span", "author", shortName(name));
 	element.title = name;
 	return element;
 }
+
 export function date(value) {
 	const parsed = new Date(value);
 	return Number.isNaN(parsed.getTime())
@@ -30,9 +33,11 @@ export function date(value) {
 				minute: "2-digit",
 			});
 }
+
 export function empty(target, text) {
 	target.replaceChildren(node("p", "empty", text));
 }
+
 export function statusLabel(status) {
 	return node(
 		"span",
@@ -76,14 +81,33 @@ export function renderMarkdown(text) {
 			"td",
 		],
 		ALLOWED_ATTR: ["href", "title", "start", "colspan", "rowspan"],
+		ALLOWED_URI_REGEXP: /^(?:https?|mailto|file):/i,
 		ALLOW_DATA_ATTR: false,
 	});
+	const host = getHost();
 	for (const link of body.querySelectorAll("a")) {
 		const href = link.getAttribute("href");
+		if (!href) continue;
+		if (/^file:/i.test(href)) {
+			if (host?.openFile) {
+				link.onclick = (event) => {
+					event.preventDefault();
+					void host.openFile(href);
+				};
+			} else link.removeAttribute("href");
+			continue;
+		}
 		// Relative links could carry the capability fragment to another local page.
-		if (!href || !/^(https?:|mailto:)/i.test(href))
+		if (!/^(https?:|mailto:)/i.test(href)) {
 			link.removeAttribute("href");
-		else {
+			continue;
+		}
+		if (/^https?:/i.test(href) && host?.openLink) {
+			link.onclick = (event) => {
+				event.preventDefault();
+				void host.openLink(href);
+			};
+		} else {
 			link.rel = "noopener noreferrer";
 			link.target = "_blank";
 		}

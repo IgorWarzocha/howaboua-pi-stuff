@@ -1,6 +1,7 @@
+const AUTHOR_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
+
 export const $ = (id) => document.getElementById(id);
-export const fragment = new URLSearchParams(location.hash.slice(1));
-const token = fragment.get("view") ?? "";
+
 export const state = {
 	board: "",
 	channel: "",
@@ -16,10 +17,62 @@ export const state = {
 	firstConversation: null,
 	threadPages: 1,
 	replyPages: 1,
+	actor: "human",
 };
+
 let queue = Promise.resolve();
 export let busy = 0;
 export let changed = false;
+
+let runtime = {
+	request: async () => {
+		throw new Error("Comms transport is not initialized.");
+	},
+	host: null,
+	syncHash: false,
+	token: "",
+	initialBoard: "",
+	initialThread: "",
+};
+
+export function configureRuntime(options) {
+	const fragment = options.initialFragment ?? new URLSearchParams();
+	runtime = {
+		request: options.request,
+		host: options.host ?? null,
+		syncHash: Boolean(options.syncHash),
+		token: fragment.get("view") ?? "",
+		initialBoard: fragment.get("board") ?? "",
+		initialThread: fragment.get("thread") ?? "",
+	};
+}
+
+export function getInitialSelection() {
+	return {
+		boardId: runtime.initialBoard,
+		threadId: runtime.initialThread,
+	};
+}
+
+export function getHost() {
+	return runtime.host;
+}
+
+export function getAuthor() {
+	const value = state.actor.trim() || "human";
+	if (!AUTHOR_PATTERN.test(value))
+		throw new Error(
+			"Author label must be 1 to 64 letters, digits, underscores, or hyphens.",
+		);
+	return value;
+}
+
+export function setAuthor(value) {
+	const trimmed = String(value ?? "").trim();
+	if (trimmed && !AUTHOR_PATTERN.test(trimmed)) return false;
+	state.actor = trimmed || "human";
+	return true;
+}
 
 export function run(action) {
 	busy++;
@@ -28,7 +81,8 @@ export function run(action) {
 			await action();
 			$("status").textContent = "";
 		} catch (error) {
-			$("status").textContent = error.message;
+			$("status").textContent =
+				error instanceof Error ? error.message : String(error);
 		} finally {
 			busy--;
 		}
@@ -37,38 +91,27 @@ export function run(action) {
 }
 
 export async function api(path, params = {}) {
-	const url = new URL(path, location.origin);
-	for (const [key, value] of Object.entries(params))
-		if (value) url.searchParams.set(key, value);
-	const headers = token ? { Authorization: `Bearer ${token}` } : {};
-	const response = await fetch(url, {
-		headers,
-		cache: "no-store",
-		signal: AbortSignal.timeout(10_000),
-	});
-	const data = await response.json();
-	if (!response.ok) {
-		if (response.status === 401) $("live").checked = false;
-		throw new Error(
-			typeof data.error === "string"
-				? data.error
-				: `Request failed (${response.status}).`,
-		);
-	}
-	return data;
+	return runtime.request("GET", path, { params });
+}
+
+export async function mutate(method, path, body) {
+	return runtime.request(method, path, { body });
 }
 
 export function selectionURL(thread = state.thread) {
 	const params = new URLSearchParams();
-	if (token) params.set("view", token);
+	if (runtime.token) params.set("view", runtime.token);
 	if (state.board) params.set("board", state.board);
 	if (thread) params.set("thread", thread);
 	const encoded = params.toString();
 	return encoded ? `#${encoded}` : "#";
 }
+
 export function saveSelection() {
+	if (!runtime.syncHash) return;
 	history.replaceState(null, "", selectionURL());
 }
+
 export function threadParams() {
 	return {
 		boardId: state.board,
@@ -78,6 +121,7 @@ export function threadParams() {
 		full: state.searchFull ? "true" : "",
 	};
 }
+
 export function same(a, b) {
 	return JSON.stringify(a) === JSON.stringify(b);
 }
@@ -85,4 +129,11 @@ export function same(a, b) {
 export function setChanged(value) {
 	changed = value;
 	$("refresh").textContent = value ? "New activity · Refresh" : "Refresh";
+}
+
+export function flashButton(button, label, fallback = button.textContent) {
+	button.textContent = label;
+	setTimeout(() => {
+		if (button.isConnected) button.textContent = fallback;
+	}, 1400);
 }

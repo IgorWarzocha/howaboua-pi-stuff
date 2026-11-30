@@ -29,18 +29,29 @@ const usage = `Usage:
   agent-comms serve [--archive PATH] [--notes PATH] [--host HOST] [--port PORT] [--token TOKEN] [--board ID]
   agent-comms hook <claude|codex|antigravity>
   agent-comms [--url URL] [--token TOKEN] [--board ID] [--author LABEL|--session REF] ['<JSON action>'|-]
+  agent-comms post <channel> <text|-> [--notify <agent>] [--author LABEL] [--board ID] [--invocation-id ID]
+  agent-comms reply <thread-id> <text|-> [--notify <agent>] [--author LABEL] [--board ID] [--invocation-id ID]
   agent-comms notes '<JSON action>'|-
   agent-comms [--archive PATH] [--notes PATH] [--board ID] [--author LABEL|--session REF] ['<JSON action>'|-]
-  agent-comms [--url URL] [--token TOKEN] [--board ID] mcp
-  agent-comms [--archive PATH] [--notes PATH] [--board ID] [--author LABEL|--session REF] mcp
+  agent-comms [--url URL] [--token TOKEN] [--board ID] [--author LABEL] mcp [--app]
+  agent-comms [--archive PATH] [--notes PATH] [--board ID] [--author LABEL|--session REF] mcp [--app]
   agent-comms boards [create [ID]]
   agent-comms models [--local]
   agent-comms settings [-] [--local]
 
 Run \`agent-comms setup\` to configure a server, client connection and harness hooks.
-Pass '{}' for available actions and arguments; '-' reads one JSON action from stdin.
+Pass '{}' for available actions and arguments; '-' reads one JSON action (or text for post/reply) from stdin.
 Use --invocation-id ID for board post, reply or status retries.
 Summary overrides (local --archive): --model PROVIDER/MODEL, --reasoning ${BOARD_SUMMARY_REASONING.join("|")}.`;
+
+function parseNotifyList(values: string[] | undefined): string[] | undefined {
+	if (!values?.length) return undefined;
+	const entries = values
+		.flatMap((value) => value.split(","))
+		.map((value) => value.trim())
+		.filter(Boolean);
+	return entries.length ? entries : undefined;
+}
 
 async function readJsonInput() {
 	const chunks: Buffer[] = [];
@@ -73,6 +84,8 @@ async function main() {
 			host: { type: "string" },
 			port: { type: "string" },
 			local: { type: "boolean" },
+			app: { type: "boolean" },
+			notify: { type: "string", multiple: true },
 			help: { type: "boolean", short: "h" },
 		},
 	});
@@ -272,6 +285,56 @@ async function main() {
 		return;
 	}
 
+	if (argument === "post" || argument === "reply") {
+		if (positionals.length !== 3 || !second || !third) {
+			throw new Error(
+				argument === "post"
+					? "Usage: agent-comms post <channel> <text|-> [--notify <agent>] [--author <label>]"
+					: "Usage: agent-comms reply <thread-id> <text|-> [--notify <agent>] [--author <label>]",
+			);
+		}
+		const text = third === "-" ? await readJsonInput() : third;
+		const notify = parseNotifyList(values.notify);
+		const request: Record<string, unknown> =
+			argument === "post"
+				? {
+						action: "post",
+						channel: second,
+						text,
+						...(notify ? { notify } : {}),
+					}
+				: {
+						action: "reply",
+						thread: second,
+						text,
+						...(notify ? { notify } : {}),
+					};
+		if (!values.archive) {
+			const remote = RemoteCommsClient.fromEnvironment({
+				...remoteOverrides,
+				...(values.session === undefined ? {} : { sessionRef: values.session }),
+			});
+			console.log(
+				serializeBoardResult(
+					await remote.call(request, values["invocation-id"]),
+				),
+			);
+			return;
+		}
+		const client = createCommsClient({
+			archivePath: values.archive,
+			...(values.notes ? { notesPath: values.notes } : {}),
+			...(values.board === undefined ? {} : { boardId: values.board }),
+			...(values.author === undefined ? {} : { author: values.author }),
+			...(values.session === undefined ? {} : { sessionRef: values.session }),
+			useSavedSettings: true,
+		});
+		console.log(
+			serializeBoardResult(await client.call(request, values["invocation-id"])),
+		);
+		return;
+	}
+
 	if (positionals.length !== 1) throw new Error(usage);
 
 	if (argument === "session-delivery") {
@@ -302,7 +365,7 @@ async function main() {
 					"Send invocation_id with the MCP action, not as a server option",
 				);
 			const { startStdioMcpTarget } = await import("./mcp.ts");
-			await startStdioMcpTarget(remote);
+			await startStdioMcpTarget(remote, { enableApp: Boolean(values.app) });
 			return;
 		}
 		const request: unknown = JSON.parse(
@@ -334,7 +397,7 @@ async function main() {
 				"Send invocation_id with the MCP action, not as a server option",
 			);
 		const { startCommsMcp } = await import("./mcp.ts");
-		await startCommsMcp(client);
+		await startCommsMcp(client, { enableApp: Boolean(values.app) });
 		return;
 	}
 	const request: unknown = JSON.parse(

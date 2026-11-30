@@ -50,10 +50,10 @@
     "node": ">=22.19.0"
   },
   "scripts": {
-    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && bun scripts/build-web.mjs",
     "check": "bun run lint && bun run typecheck",
     "lint": "bun run format:check && oxlint --type-aware",
-    "format:check": "oxfmt --check 'src/**/*.ts' 'web/**/*.js' '*.json'",
+    "format:check": "oxfmt --check 'src/**/*.ts' 'web/**/*.js' 'scripts/**/*.mjs' '*.json'",
     "typecheck": "tsrs --noEmit",
     "prepack": "bun run build",
     "pack:dry": "npm pack --dry-run"
@@ -62,7 +62,10 @@
     "@earendil-works/pi-ai": "1.7.0",
     "@earendil-works/pi-coding-agent": "1.7.0",
     "@howaboua/agent-comms-core": "0.0.1",
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.2"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/ext-apps": "2.0.4",
     "dompurify": "3.5.0",
     "marked": "18.2.1"
   },

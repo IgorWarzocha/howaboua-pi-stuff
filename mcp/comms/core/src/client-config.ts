@@ -21,19 +21,14 @@ export const DEFAULT_COMMS_PORT = 47985;
 export const BOARD_ID_PATTERN = /^[a-zA-Z0-9_.-]+$/;
 export const AUTHOR_LABEL_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
 
-export function agentCommsConfigPath(filename: string): string {
-	const xdg = process.env["XDG_CONFIG_HOME"];
-	return join(
-		xdg && isAbsolute(xdg) ? xdg : join(homedir(), ".config"),
-		"agent-comms",
-		filename,
-	);
-}
-
 function defaultCommsHome(): string {
 	const home = process.env["AGENT_COMMS_HOME"];
 	if (home && isAbsolute(home)) return home;
 	return join(homedir(), ".agents", "howaboua-agent-comms");
+}
+
+export function agentCommsConfigPath(filename: string): string {
+	return join(defaultCommsHome(), filename);
 }
 
 export function defaultBoardArchivePath(): string {

@@ -7,7 +7,11 @@ import {
 import { FormView } from "./form-view.ts";
 import { showModelPicker } from "./model-picker.ts";
 import type { Palette } from "./palette.ts";
-import type { BoardServerClient } from "./servers.ts";
+import {
+	type BoardServerClient,
+	type KeybindingMode,
+	writeKeybindings,
+} from "./servers.ts";
 import {
 	type BoardSummaryReasoning,
 	loadAuthenticatedModels,
@@ -18,7 +22,6 @@ import {
 
 type Step =
 	| { kind: "loading" }
-	| { kind: "failed" }
 	| { kind: "menu" }
 	| { kind: "models"; navigate: (key: KeyEvent) => void }
 	| { kind: "reasoning" }
@@ -32,47 +35,54 @@ interface SettingRow {
 interface SettingsEvents {
 	changed: (notice?: unknown) => void;
 	cancel: () => void;
+	keybindingsChanged: (mode: KeybindingMode) => void;
 }
 
-const title = "Board settings";
+const title = "Settings";
 const automaticReasoning = "Automatic, high when supported";
 
 export class SettingsForm {
 	readonly view: FormView;
 	private readonly lifetime = new AbortController();
 	private readonly renderer: CliRenderer;
-	private readonly client: BoardServerClient;
+	private readonly client: BoardServerClient | undefined;
 	private readonly events: SettingsEvents;
+	private keybindings: KeybindingMode;
 	private saved: BoardSettings = { summary: null };
 	private draft = this.saved;
 	private loaded = false;
 	private loadAbort: AbortController | undefined;
 	private catalog: SummaryModel[] | undefined;
-	private step: Step = { kind: "loading" };
+	private step: Step = { kind: "menu" };
 	private row = 0;
 
 	constructor(
 		renderer: CliRenderer,
-		client: BoardServerClient,
+		client: BoardServerClient | undefined,
 		palette: Palette,
+		keybindings: KeybindingMode,
 		events: SettingsEvents,
 	) {
 		this.renderer = renderer;
 		this.client = client;
+		this.keybindings = keybindings;
 		this.events = events;
 		this.view = new FormView(renderer, palette);
-		this.showProgress("Loading Board settings…");
-		void this.load();
+		if (client) {
+			this.step = { kind: "loading" };
+			this.showProgress("Loading Board settings…");
+			void this.load();
+		} else {
+			this.showMenu();
+		}
 	}
 
 	get shortcuts(): string {
 		switch (this.step.kind) {
 			case "loading":
 				return "Esc Back";
-			case "failed":
-				return "↵ Retry   Esc Back";
 			case "menu":
-				return `↑↓ Select   ↵ Open   Esc ${this.dirty ? "Discard" : "Back"}`;
+				return `↑↓ Select   ↵ Toggle / Open   Esc ${this.dirty ? "Discard" : "Back"}`;
 			case "models":
 				return "↑↓ Model   ↵ Select   Esc Back";
 			case "reasoning":
@@ -90,21 +100,13 @@ export class SettingsForm {
 			if (this.step.kind === "loading") {
 				this.loadAbort?.abort();
 				this.loadAbort = undefined;
-				if (this.loaded) this.showMenu();
-				else this.events.cancel();
+				this.showMenu();
 				return;
 			}
 			if (this.step.kind === "models" || this.step.kind === "reasoning")
 				this.showMenu();
 			else this.events.cancel();
 		} else if (this.step.kind === "models") this.step.navigate(key);
-		else if (key.name === "return" && this.step.kind === "failed") {
-			key.preventDefault();
-			this.step = { kind: "loading" };
-			this.showProgress("Loading Board settings…");
-			this.events.changed();
-			void this.load();
-		}
 	}
 
 	destroy(): void {
@@ -115,8 +117,9 @@ export class SettingsForm {
 
 	private get dirty(): boolean {
 		return (
-			this.draft.summary?.model !== this.saved.summary?.model ||
-			this.draft.summary?.reasoning !== this.saved.summary?.reasoning
+			this.loaded &&
+			(this.draft.summary?.model !== this.saved.summary?.model ||
+				this.draft.summary?.reasoning !== this.saved.summary?.reasoning)
 		);
 	}
 
@@ -127,6 +130,7 @@ export class SettingsForm {
 	}
 
 	private async load(): Promise<void> {
+		if (!this.client) return;
 		const loadAbort = new AbortController();
 		this.loadAbort = loadAbort;
 		const signal = AbortSignal.any([this.lifetime.signal, loadAbort.signal]);
@@ -140,38 +144,67 @@ export class SettingsForm {
 		} catch (error) {
 			if (signal.aborted) return;
 			this.loadAbort = undefined;
-			this.step = { kind: "failed" };
-			this.view.reset(title);
-			this.events.changed(error);
+			this.loaded = false;
+			this.showMenu(error);
 		}
+	}
+
+	private toggleKeybindings(): void {
+		const next: KeybindingMode =
+			this.keybindings === "vim" ? "standard" : "vim";
+		writeKeybindings(next);
+		this.keybindings = next;
+		this.events.keybindingsChanged(next);
+		this.showMenu(
+			next === "vim"
+				? "Vim keybindings enabled (h/j/k/l, ^D/^U, g/G)."
+				: "Standard keybindings enabled.",
+		);
 	}
 
 	private showMenu(notice?: unknown): void {
 		this.view.reset(title);
 		this.step = { kind: "menu" };
-		const summary = this.draft.summary;
 		const rows: SettingRow[] = [
 			{
-				label: `Summary model: ${summary?.model ?? "Not set"}`,
-				choose: () => void this.openModelOptions("models"),
+				label: `Keybindings: ${this.keybindings === "vim" ? "Vim" : "Standard"}`,
+				choose: () => this.toggleKeybindings(),
 			},
 		];
-		if (summary)
-			rows.push(
-				{
-					label: `Reasoning: ${summary.reasoning ?? automaticReasoning}`,
-					choose: () => void this.openModelOptions("reasoning"),
+		if (this.client && !this.loaded) {
+			rows.push({
+				label: "Retry loading Board settings",
+				choose: () => {
+					this.step = { kind: "loading" };
+					this.showProgress("Loading Board settings…");
+					this.events.changed();
+					void this.load();
 				},
-				{
-					label: "Clear summary model",
-					choose: () => {
-						this.draft = { summary: null };
-						this.showMenu();
+			});
+		} else if (this.client && this.loaded) {
+			const summary = this.draft.summary;
+			rows.push({
+				label: `Summary model: ${summary?.model ?? "Not set"}`,
+				choose: () => void this.openModelOptions("models"),
+			});
+			if (summary) {
+				rows.push(
+					{
+						label: `Reasoning: ${summary.reasoning ?? automaticReasoning}`,
+						choose: () => void this.openModelOptions("reasoning"),
 					},
-				},
-			);
-		if (this.dirty)
-			rows.push({ label: "Save changes", choose: () => void this.save() });
+					{
+						label: "Clear summary model",
+						choose: () => {
+							this.draft = { summary: null };
+							this.showMenu();
+						},
+					},
+				);
+			}
+			if (this.dirty)
+				rows.push({ label: "Save changes", choose: () => void this.save() });
+		}
 
 		const list = this.view.select(rows.map(({ label }) => label));
 		list.setSelectedIndex(Math.min(this.row, rows.length - 1));
@@ -185,6 +218,7 @@ export class SettingsForm {
 	}
 
 	private async openModelOptions(kind: "models" | "reasoning"): Promise<void> {
+		if (!this.client) return;
 		if (this.catalog) {
 			if (kind === "models") this.showModels(this.catalog);
 			else this.showReasoning(this.catalog);
@@ -264,6 +298,7 @@ export class SettingsForm {
 	}
 
 	private async save(): Promise<void> {
+		if (!this.client) return;
 		const signal = this.lifetime.signal;
 		this.step = { kind: "saving" };
 		this.showProgress("Saving Board settings…");

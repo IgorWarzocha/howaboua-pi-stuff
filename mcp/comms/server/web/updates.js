@@ -23,7 +23,7 @@ export function createUpdates({
 						boardId: state.board,
 						id: state.thread,
 						full: state.full ? "true" : "",
-					})
+					}).catch(() => null)
 				: Promise.resolve(null),
 		]);
 		if (!explicit && (state.threadPages > 1 || state.replyPages > 1)) {
@@ -80,6 +80,7 @@ export function createUpdates({
 		state.threadPages++;
 		renderThreads();
 	}
+
 	async function moreReplies() {
 		if (!state.conversation.nextCursor) return;
 		const page = await api("/api/thread", {

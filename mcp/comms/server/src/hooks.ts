@@ -204,8 +204,14 @@ function parseAntigravityHook(event: unknown): HookAction | undefined {
 		!event.conversationId
 	)
 		return undefined;
+	const record = event as Record<string, unknown>;
+	const hookEventName =
+		typeof record["hookEventName"] === "string" && record["hookEventName"]
+			? record["hookEventName"]
+			: undefined;
 	return {
 		host: "antigravity",
+		...(hookEventName ? { hookEventName } : {}),
 		sessionId: event.conversationId.toLowerCase(),
 	};
 }

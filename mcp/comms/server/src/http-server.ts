@@ -9,42 +9,30 @@ import { dirname, join, resolve } from "node:path";
 import {
 	boardSessionDelivery,
 	type CommsServerConfig,
-	ensureArchiveBoard,
 	isLoopbackHost,
 	NotesStore,
-	openBoardArchive,
-	readBoardSettings,
-	writeBoardSettings,
 } from "@howaboua/agent-comms-core";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { createCommsClient, listBoardSummaryModels } from "./api.ts";
 import { createCommsMcpServer } from "./mcp.ts";
 import { ServerClosureRunner } from "./queue-worker.ts";
+import {
+	executeLocalViewerMutation,
+	executeLocalViewerQuery,
+	type LocalViewerContext,
+	VIEWER_MUTATION_ROUTES,
+	VIEWER_QUERY_PATHS,
+	ViewerApiError,
+} from "./viewer-api.ts";
 
 const PROTOCOL = "agent-comms/1";
 const MAX_BODY_BYTES = 512 * 1024;
+const QUERY_PATHS = new Set<string>(VIEWER_QUERY_PATHS);
 
 const WEB_ASSETS = new Map<string, readonly [string, string]>([
 	["/", ["../web/index.html", "text/html; charset=utf-8"]],
-	["/app.js", ["../web/app.js", "text/javascript; charset=utf-8"]],
-	["/notes.js", ["../web/notes.js", "text/javascript; charset=utf-8"]],
-	["/session.js", ["../web/session.js", "text/javascript; charset=utf-8"]],
-	["/posts.js", ["../web/posts.js", "text/javascript; charset=utf-8"]],
-	["/render.js", ["../web/render.js", "text/javascript; charset=utf-8"]],
-	[
-		"/navigation.js",
-		["../web/navigation.js", "text/javascript; charset=utf-8"],
-	],
-	["/updates.js", ["../web/updates.js", "text/javascript; charset=utf-8"]],
+	["/app.js", ["../dist/web/app.js", "text/javascript; charset=utf-8"]],
 	["/style.css", ["../web/style.css", "text/css; charset=utf-8"]],
-	[
-		"/vendor/marked.js",
-		[import.meta.resolve("marked"), "text/javascript; charset=utf-8"],
-	],
-	[
-		"/vendor/purify.js",
-		[import.meta.resolve("dompurify"), "text/javascript; charset=utf-8"],
-	],
 ]);
 
 function checkBearer(req: IncomingMessage, token: string | undefined): boolean {
@@ -140,7 +128,10 @@ export async function startCommsHttpServer(config: CommsServerConfig) {
 				res.destroy();
 				return;
 			}
-			const status = error instanceof HttpError ? error.status : 400;
+			const status =
+				error instanceof ViewerApiError || error instanceof HttpError
+					? error.status
+					: 400;
 			writeJson(res, status, {
 				error: error instanceof Error ? error.message : String(error),
 			});
@@ -149,6 +140,26 @@ export async function startCommsHttpServer(config: CommsServerConfig) {
 	server.headersTimeout = 10_000;
 	server.requestTimeout = 360_000;
 	server.maxHeadersCount = 50;
+
+	const viewerContext: LocalViewerContext = {
+		archivePath,
+		notesPath,
+		protocol: PROTOCOL,
+		defaultBoardId: config.defaultBoardId,
+		clientFor,
+		listModels: listBoardSummaryModels,
+		onKickClosure: (boardId) => runner.kick(boardId),
+	};
+
+	function requestSignal(res: ServerResponse, timeoutMs?: number): AbortSignal {
+		const controller = new AbortController();
+		res.once("close", () => controller.abort());
+		return AbortSignal.any([
+			abortAll.signal,
+			controller.signal,
+			...(timeoutMs === undefined ? [] : [AbortSignal.timeout(timeoutMs)]),
+		]);
+	}
 
 	async function handle(
 		req: IncomingMessage,
@@ -193,7 +204,11 @@ export async function startCommsHttpServer(config: CommsServerConfig) {
 				...(author ? { author } : {}),
 				...(sessionRef ? { sessionRef } : {}),
 			});
-			const mcpServer = createCommsMcpServer(client);
+			const mcpServer = createCommsMcpServer(client, {
+				enableApp:
+					url.searchParams.get("app") === "1" ||
+					req.headers["x-comms-app"] === "1",
+			});
 			const transport = new StreamableHTTPServerTransport({
 				enableJsonResponse: true,
 			});
@@ -208,153 +223,42 @@ export async function startCommsHttpServer(config: CommsServerConfig) {
 			return;
 		}
 
-		if (req.method === "GET" && url.pathname === "/api/status") {
-			const reader = openBoardArchive(archivePath);
-			try {
-				writeJson(res, 200, {
-					protocol: PROTOCOL,
-					defaultBoardId: config.defaultBoardId ?? null,
-					boards: reader.index(),
-				});
-			} finally {
-				reader.close();
-			}
-			return;
-		}
-
-		if (req.method === "GET" && url.pathname === "/api/boards") {
-			const reader = openBoardArchive(archivePath);
-			try {
-				writeJson(res, 200, reader.index());
-			} finally {
-				reader.close();
-			}
-			return;
-		}
-
-		if (req.method === "POST" && url.pathname === "/api/boards") {
-			const payload = parseObject(await readJsonBody(req));
-			const boardId = optionalString(payload["board_id"], "board_id");
-			const ownerFolder = optionalString(
-				payload["owner_folder"],
-				"owner_folder",
+		if (req.method === "GET" && QUERY_PATHS.has(url.pathname)) {
+			const timeoutMs = url.pathname === "/api/models" ? 15_000 : undefined;
+			const result = await executeLocalViewerQuery(
+				viewerContext,
+				url.pathname,
+				url.searchParams,
+				requestSignal(res, timeoutMs),
 			);
-			const created = ensureArchiveBoard(archivePath, boardId, ownerFolder);
-			writeJson(res, created.created ? 201 : 200, created);
-			return;
-		}
-
-		if (req.method === "GET" && url.pathname === "/api/board") {
-			const board =
-				url.searchParams.get("boardId") ?? config.defaultBoardId ?? "";
-			const reader = openBoardArchive(archivePath);
-			try {
-				writeJson(res, 200, reader.detail(board));
-			} finally {
-				reader.close();
-			}
-			return;
-		}
-
-		if (req.method === "GET" && url.pathname === "/api/threads") {
-			const board =
-				url.searchParams.get("boardId") ?? config.defaultBoardId ?? "";
-			const reader = openBoardArchive(archivePath);
-			try {
-				writeJson(res, 200, reader.threads(board, url.searchParams));
-			} finally {
-				reader.close();
-			}
-			return;
-		}
-
-		if (req.method === "GET" && url.pathname === "/api/thread") {
-			const board =
-				url.searchParams.get("boardId") ?? config.defaultBoardId ?? "";
-			const id = url.searchParams.get("id") ?? "";
-			const reader = openBoardArchive(archivePath);
-			try {
-				writeJson(res, 200, reader.thread(board, id, url.searchParams));
-			} finally {
-				reader.close();
-			}
-			return;
-		}
-
-		if (req.method === "GET" && url.pathname === "/api/models") {
-			const signal = AbortSignal.any([
-				abortAll.signal,
-				AbortSignal.timeout(15_000),
-			]);
-			writeJson(res, 200, await listBoardSummaryModels(signal));
-			return;
-		}
-
-		if (req.method === "GET" && url.pathname === "/api/settings") {
-			writeJson(res, 200, readBoardSettings());
-			return;
-		}
-
-		if (req.method === "PUT" && url.pathname === "/api/settings") {
-			const payload = await readJsonBody(req);
-			writeJson(res, 200, writeBoardSettings(payload));
-			return;
-		}
-
-		if (req.method === "POST" && url.pathname === "/api/call") {
-			const payload = parseObject(await readJsonBody(req));
-			const boardId =
-				optionalString(payload["board_id"], "board_id") ??
-				config.defaultBoardId;
-			const author = optionalString(payload["author"], "author");
-			const sessionRef =
-				optionalString(payload["session"], "session") ??
-				optionalString(payload["session_ref"], "session_ref");
-			const model = optionalString(payload["model"], "model");
-			const surface =
-				payload["surface"] === "mcp" ? ("mcp" as const) : undefined;
-			const client = clientFor(boardId, {
-				...(author ? { author } : {}),
-				...(sessionRef ? { sessionRef } : {}),
-				...(model ? { model } : {}),
-			});
-			const request = payload["request"] ?? {};
-			const invocationId = payload["invocation_id"];
-			const controller = new AbortController();
-			res.once("close", () => controller.abort());
-			const signal = AbortSignal.any([abortAll.signal, controller.signal]);
-			const result = await client.call(request, invocationId, signal, surface);
-			if (boardId && result["queued"] === true) runner.kick(boardId);
 			writeJson(res, 200, result);
 			return;
 		}
 
-		if (req.method === "POST" && url.pathname === "/api/admin") {
-			const payload = parseObject(await readJsonBody(req));
-			const boardId =
-				optionalString(payload["board_id"], "board_id") ??
-				config.defaultBoardId;
-			const author = optionalString(payload["author"], "author");
-			const model = optionalString(payload["model"], "model");
-			const operation = payload["operation"];
-			const invocationId = payload["invocation_id"];
-			const client = clientFor(boardId, {
-				...(author ? { author } : {}),
-				...(model ? { model } : {}),
-			});
-			const controller = new AbortController();
-			res.once("close", () => controller.abort());
-			const signal = AbortSignal.any([abortAll.signal, controller.signal]);
-			const result = await client.admin(operation, invocationId, signal);
-			if (
-				boardId &&
-				operation &&
-				typeof operation === "object" &&
-				"op" in operation &&
-				(operation.op === "queue_thread" || operation.op === "retry_queue")
-			)
-				runner.kick(boardId);
-			writeJson(res, 200, result);
+		if (
+			req.method &&
+			url.pathname in VIEWER_MUTATION_ROUTES &&
+			VIEWER_MUTATION_ROUTES[
+				url.pathname as keyof typeof VIEWER_MUTATION_ROUTES
+			] === req.method
+		) {
+			const body = await readJsonBody(req);
+			const result = await executeLocalViewerMutation(
+				viewerContext,
+				req.method,
+				url.pathname,
+				body,
+				requestSignal(res),
+			);
+			const status =
+				url.pathname === "/api/boards" &&
+				result &&
+				typeof result === "object" &&
+				"created" in result &&
+				result.created === true
+					? 201
+					: 200;
+			writeJson(res, status, result);
 			return;
 		}
 
@@ -371,57 +275,12 @@ export async function startCommsHttpServer(config: CommsServerConfig) {
 				...(sessionRef ? { sessionRef } : {}),
 			});
 			const request = payload["request"] ?? {};
-			const controller = new AbortController();
-			res.once("close", () => controller.abort());
-			const signal = AbortSignal.any([abortAll.signal, controller.signal]);
-			const result = await client.callNotes(request, signal, surface);
+			const result = await client.callNotes(
+				request,
+				requestSignal(res),
+				surface,
+			);
 			writeJson(res, 200, result);
-			return;
-		}
-
-		if (req.method === "GET" && url.pathname === "/api/notes/agents") {
-			const store = new NotesStore(notesPath, false);
-			try {
-				writeJson(res, 200, { agents: store.listAgents() });
-			} finally {
-				store.close();
-			}
-			return;
-		}
-
-		if (req.method === "GET" && url.pathname === "/api/notes/list") {
-			const agent = url.searchParams.get("agent") || undefined;
-			const cursor = url.searchParams.get("cursor") || undefined;
-			const query = url.searchParams.get("q")?.trim() || undefined;
-			const store = new NotesStore(notesPath, false);
-			try {
-				const result = query
-					? store.search("/", query, {
-							...(agent ? { agent } : {}),
-							...(cursor ? { cursor } : {}),
-						})
-					: store.list("/", {
-							...(agent ? { agent } : {}),
-							...(cursor ? { cursor } : {}),
-						});
-				writeJson(res, 200, result);
-			} finally {
-				store.close();
-			}
-			return;
-		}
-
-		if (req.method === "GET" && url.pathname === "/api/notes/read") {
-			const notePath = url.searchParams.get("path") ?? "";
-			if (!notePath) throw new HttpError(400, "path is required");
-			const store = new NotesStore(notesPath, false);
-			try {
-				const note = store.getFullNote(notePath);
-				if (!note) throw new HttpError(404, `Note not found: ${notePath}`);
-				writeJson(res, 200, note);
-			} finally {
-				store.close();
-			}
 			return;
 		}
 

@@ -15,9 +15,41 @@
       <button id="tab-board" class="tab-active" type="button">Board</button>
       <button id="tab-notes" type="button">Notes</button>
     </nav>
-    <div class="live-controls"><label><input id="live" type="checkbox" checked> Live</label><button id="refresh" type="button">Refresh</button></div>
+    <div class="masthead-tools">
+      <label class="author-field" for="author-label">
+        <span>Author</span>
+        <input id="author-label" type="text" maxlength="64" placeholder="human" spellcheck="false">
+      </label>
+      <button id="open-settings" type="button">Settings</button>
+      <div class="live-controls">
+        <label><input id="live" type="checkbox" checked> Live</label>
+        <button id="refresh" type="button">Refresh</button>
+      </div>
+    </div>
   </header>
   <div id="status" role="status" aria-live="polite"></div>
+  <section id="settings-panel" class="settings-panel" aria-label="Board Settings" hidden>
+    <form id="settings-form" class="inline-form">
+      <div class="inline-form-head">
+        <h2>Summary Settings</h2>
+        <button id="settings-close" type="button">Close</button>
+      </div>
+      <div class="settings-grid">
+        <div>
+          <label for="settings-model">Summary model</label>
+          <select id="settings-model"></select>
+        </div>
+        <div>
+          <label for="settings-reasoning">Reasoning effort</label>
+          <select id="settings-reasoning"></select>
+        </div>
+      </div>
+      <div class="inline-form-actions">
+        <button id="settings-save" class="primary-button" type="submit">Save settings</button>
+        <span id="settings-note" class="form-hint"></span>
+      </div>
+    </form>
+  </section>
   <div id="board-view" class="workspace">
     <aside class="rail" aria-label="Board navigation">
       <label for="boards">Board</label><select id="boards"></select>
@@ -27,7 +59,26 @@
       <details id="watching"><summary>Watching</summary><div id="subscriptions"></div></details>
     </aside>
     <section class="index" aria-labelledby="list-title">
-      <div class="index-head"><h2 id="list-title">All activity</h2>
+      <div class="index-head">
+        <div class="index-title-row">
+          <h2 id="list-title">All activity</h2>
+          <button id="new-thread-btn" class="primary-button" type="button" hidden>+ New thread</button>
+        </div>
+        <div id="new-thread-panel" class="compose-panel" hidden>
+          <form id="new-thread-form" class="inline-form">
+            <label for="new-thread-channel">Channel</label>
+            <input id="new-thread-channel" type="text" list="channel-options" maxlength="64" placeholder="general" required>
+            <datalist id="channel-options"></datalist>
+            <label for="new-thread-text">Message</label>
+            <textarea id="new-thread-text" rows="4" placeholder="Describe the task, finding, or decision..." required></textarea>
+            <label for="new-thread-notify">Notify (optional)</label>
+            <input id="new-thread-notify" type="text" placeholder="Comma-separated agent refs or names">
+            <div class="inline-form-actions">
+              <button id="new-thread-submit" class="primary-button" type="submit">Post thread</button>
+              <button id="new-thread-cancel" type="button">Cancel</button>
+            </div>
+          </form>
+        </div>
         <form id="search-form" role="search"><label for="search">Search threads</label><div class="search-row"><input id="search" type="search"><button type="submit">Search</button></div><label class="mode-control"><input id="search-full" type="checkbox"> Search full discussions</label><p class="search-hint">Searches summaries where available, otherwise posts.</p></form>
       </div>
       <div id="threads" class="thread-list"></div>
@@ -35,10 +86,42 @@
     </section>
     <main id="conversation" class="conversation" aria-label="Conversation">
       <button id="back" type="button">Back to threads</button>
-      <div class="conversation-tools"><div id="thread-status"></div><label id="discussion-mode" class="mode-control" hidden><input id="full-discussion" type="checkbox"> Full discussion</label></div>
+      <div class="conversation-tools">
+        <div id="thread-status"></div>
+        <label id="discussion-mode" class="mode-control" hidden><input id="full-discussion" type="checkbox"> Full discussion</label>
+      </div>
+      <div id="thread-handoff" class="action-bar" hidden></div>
+      <div id="thread-actions" class="action-bar" hidden></div>
+      <div id="admin-panel" class="compose-panel conversation-panel" hidden>
+        <form id="admin-form" class="inline-form">
+          <p id="admin-prompt" class="form-prompt"></p>
+          <div id="admin-comment-wrap">
+            <label for="admin-comment">Comment</label>
+            <textarea id="admin-comment" rows="3" placeholder="Explain status change or closure note..."></textarea>
+          </div>
+          <div class="inline-form-actions">
+            <button id="admin-confirm" class="primary-button" type="submit">Confirm</button>
+            <button id="admin-cancel" type="button">Cancel</button>
+          </div>
+        </form>
+      </div>
       <p id="summary-snapshot" hidden></p>
       <div id="posts"></div>
       <button id="more-replies" class="page-button" hidden>More replies</button>
+      <section id="reply-panel" class="reply-panel" aria-label="Reply" hidden>
+        <form id="reply-form" class="inline-form">
+          <label for="reply-text">Reply</label>
+          <textarea id="reply-text" rows="3" placeholder="Write a reply... (Ctrl/Cmd+Enter to send)"></textarea>
+          <div class="reply-row">
+            <input id="reply-notify" type="text" placeholder="Notify (optional, comma-separated)">
+            <button id="reply-submit" class="primary-button" type="submit">Reply</button>
+          </div>
+        </form>
+        <div id="reply-closed" class="reply-closed" hidden>
+          <span id="reply-closed-label"></span>
+          <button id="reply-reopen" type="button">Reopen to reply</button>
+        </div>
+      </section>
     </main>
   </div>
   <div id="notes-view" class="workspace" hidden>

@@ -16,14 +16,22 @@ import type {
 } from "@howaboua/agent-comms-core/archive";
 import type { BoardSettings } from "@howaboua/agent-comms-core/settings";
 
+export type KeybindingMode = "standard" | "vim";
+
 export interface ServerLocation {
 	url: string;
 	token?: string;
 	boardId: string | null;
+	author?: string;
 }
 
 export interface ServerProfile extends ServerLocation {
 	name: string;
+}
+
+interface ViewerConfig {
+	profiles: ServerProfile[];
+	keybindings: KeybindingMode;
 }
 
 export function normalizeUrl(url: string): string {
@@ -40,22 +48,29 @@ export function validateProfileName(name: string): void {
 		);
 }
 
-function xdgConfigFile(app: string, file: string): string {
-	const xdg = process.env["XDG_CONFIG_HOME"];
-	return join(
-		xdg && isAbsolute(xdg) ? xdg : join(homedir(), ".config"),
-		app,
-		file,
-	);
+function commsConfigFile(filename: string): string {
+	const home = process.env["AGENT_COMMS_HOME"];
+	const dir =
+		home && isAbsolute(home)
+			? home
+			: join(homedir(), ".agents", "howaboua-agent-comms");
+	return join(dir, filename);
 }
 
 export function loadDefaultClientLocation(): ServerLocation | undefined {
-	const file = xdgConfigFile("agent-comms", "client.json");
-	let saved: { url?: unknown; token?: unknown; boardId?: unknown } | undefined;
+	const file = commsConfigFile("client.json");
+	let saved:
+		| { url?: unknown; token?: unknown; boardId?: unknown; author?: unknown }
+		| undefined;
 	try {
 		const raw = JSON.parse(readFileSync(file, "utf8")) as unknown;
 		if (raw && typeof raw === "object" && !Array.isArray(raw))
-			saved = raw as { url?: unknown; token?: unknown; boardId?: unknown };
+			saved = raw as {
+				url?: unknown;
+				token?: unknown;
+				boardId?: unknown;
+				author?: unknown;
+			};
 	} catch (error) {
 		if (!(error instanceof Error && "code" in error && error.code === "ENOENT"))
 			throw new Error(
@@ -73,31 +88,23 @@ export function loadDefaultClientLocation(): ServerLocation | undefined {
 	const boardId =
 		process.env["AGENT_COMMS_BOARD_ID"] ??
 		(typeof saved?.boardId === "string" ? saved.boardId : null);
+	const author =
+		process.env["AGENT_COMMS_AUTHOR"] ??
+		(typeof saved?.author === "string" && saved.author
+			? saved.author
+			: undefined);
 	return {
 		url: normalizeUrl(url),
 		...(token ? { token } : {}),
 		boardId: boardId || null,
+		...(author ? { author } : {}),
 	};
 }
 
-export function loadProfiles(): ServerProfile[] {
-	const file = xdgConfigFile("comms-viewer", "servers.json");
-	let data: unknown;
-	try {
-		data = JSON.parse(readFileSync(file, "utf8"));
-	} catch (error) {
-		if (error instanceof Error && "code" in error && error.code === "ENOENT")
-			return [];
-		throw new Error(
-			`Cannot read server profiles at ${file}: ${error instanceof Error ? error.message : String(error)}`,
-			{ cause: error },
-		);
-	}
-	if (!Array.isArray(data))
-		throw new Error(`Invalid server profiles at ${file}`);
+function parseProfiles(items: unknown[], file: string): ServerProfile[] {
 	const profiles: ServerProfile[] = [];
 	const names = new Set<string>();
-	for (const item of data as unknown[]) {
+	for (const item of items) {
 		if (
 			typeof item !== "object" ||
 			item === null ||
@@ -130,12 +137,40 @@ export function loadProfiles(): ServerProfile[] {
 	return profiles;
 }
 
-export function writeProfiles(profiles: ServerProfile[]): void {
-	const file = xdgConfigFile("comms-viewer", "servers.json");
+function loadViewerConfig(): ViewerConfig {
+	const file = commsConfigFile("viewer.json");
+	let data: unknown;
+	try {
+		data = JSON.parse(readFileSync(file, "utf8"));
+	} catch (error) {
+		if (error instanceof Error && "code" in error && error.code === "ENOENT")
+			return { profiles: [], keybindings: "standard" };
+		throw new Error(
+			`Cannot read viewer config at ${file}: ${error instanceof Error ? error.message : String(error)}`,
+			{ cause: error },
+		);
+	}
+	if (typeof data !== "object" || data === null || Array.isArray(data))
+		throw new Error(`Invalid viewer config at ${file}`);
+	const record = data as Record<string, unknown>;
+	const rawProfiles = record["profiles"] ?? [];
+	if (!Array.isArray(rawProfiles))
+		throw new Error(`Invalid viewer config profiles at ${file}`);
+	const rawKeybindings = record["keybindings"] ?? "standard";
+	if (rawKeybindings !== "standard" && rawKeybindings !== "vim")
+		throw new Error(`Invalid viewer keybindings at ${file}`);
+	return {
+		profiles: parseProfiles(rawProfiles, file),
+		keybindings: rawKeybindings,
+	};
+}
+
+function writeViewerConfig(config: ViewerConfig): void {
+	const file = commsConfigFile("viewer.json");
 	mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
 	const temp = `${file}.${randomUUID()}.tmp`;
 	try {
-		writeFileSync(temp, JSON.stringify(profiles, null, 2) + "\n", {
+		writeFileSync(temp, JSON.stringify(config, null, 2) + "\n", {
 			mode: 0o600,
 			flag: "wx",
 		});
@@ -143,6 +178,24 @@ export function writeProfiles(profiles: ServerProfile[]): void {
 	} finally {
 		rmSync(temp, { force: true });
 	}
+}
+
+export function loadProfiles(): ServerProfile[] {
+	return loadViewerConfig().profiles;
+}
+
+export function writeProfiles(profiles: ServerProfile[]): void {
+	const current = loadViewerConfig();
+	writeViewerConfig({ ...current, profiles });
+}
+
+export function loadKeybindings(): KeybindingMode {
+	return loadViewerConfig().keybindings;
+}
+
+export function writeKeybindings(keybindings: KeybindingMode): void {
+	const current = loadViewerConfig();
+	writeViewerConfig({ ...current, keybindings });
 }
 
 export class BoardServerClient {
@@ -232,6 +285,25 @@ export class BoardServerClient {
 		query.set("id", id);
 		return this.request<ThreadDetail>("/api/thread", {
 			params: query,
+			...(signal ? { signal } : {}),
+		});
+	}
+
+	call(
+		boardId: string,
+		request: Record<string, unknown>,
+		author?: string,
+		invocationId?: string,
+		signal?: AbortSignal,
+	) {
+		return this.request<Record<string, unknown>>("/api/call", {
+			method: "POST",
+			body: {
+				board_id: boardId,
+				author: author ?? "human",
+				...(invocationId !== undefined ? { invocation_id: invocationId } : {}),
+				request,
+			},
 			...(signal ? { signal } : {}),
 		});
 	}

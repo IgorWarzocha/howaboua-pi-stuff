@@ -22,6 +22,11 @@ import {
 	validateMutation,
 } from "@howaboua/agent-comms-core";
 import { closeArchiveThread } from "./archive-closure.ts";
+import {
+	executeLocalViewerMutation,
+	executeLocalViewerQuery,
+	type LocalViewerContext,
+} from "./viewer-api.ts";
 
 export { BOARD_SUMMARY_REASONING } from "@howaboua/agent-comms-core";
 
@@ -436,6 +441,27 @@ export function createCommsClient(options: CommsClientOptions) {
 		}
 	}
 
+	const viewerContext: LocalViewerContext = {
+		archivePath: path,
+		notesPath: notesArchivePath,
+		protocol: "agent-comms/local",
+		defaultBoardId: boardId,
+		defaultAuthor: options.author ?? "human",
+		clientFor: (targetBoard, clientOpts) =>
+			createCommsClient({
+				archivePath: path,
+				notesPath: notesArchivePath,
+				...(targetBoard !== undefined ? { boardId: targetBoard } : {}),
+				...(clientOpts?.author ? { author: clientOpts.author } : {}),
+				...(clientOpts?.sessionRef
+					? { sessionRef: clientOpts.sessionRef }
+					: {}),
+				...(clientOpts?.model ? { summary: { model: clientOpts.model } } : {}),
+				...(options.useSavedSettings ? { useSavedSettings: true } : {}),
+			}),
+		listModels: listBoardSummaryModels,
+	};
+
 	return {
 		actions: Object.freeze(actions),
 		pinnedSession: sessionRef !== undefined,
@@ -445,6 +471,24 @@ export function createCommsClient(options: CommsClientOptions) {
 		describeActions,
 		describeNotesActions,
 		prepareQueuedClosures,
+		viewerQuery: (
+			queryPath: string,
+			params?: Record<string, string | undefined>,
+			signal?: AbortSignal,
+		) => executeLocalViewerQuery(viewerContext, queryPath, params, signal),
+		viewerMutate: (
+			method: string,
+			mutatePath: string,
+			body: unknown,
+			signal?: AbortSignal,
+		) =>
+			executeLocalViewerMutation(
+				viewerContext,
+				method,
+				mutatePath,
+				body,
+				signal,
+			),
 	};
 }
 

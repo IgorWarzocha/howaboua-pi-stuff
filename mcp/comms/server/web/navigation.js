@@ -11,6 +11,7 @@ export function createNavigation({
 	renderBoard,
 	renderThreads,
 	renderConversation,
+	onConversationCleared,
 }) {
 	function clearConversation() {
 		state.thread = "";
@@ -24,8 +25,10 @@ export function createNavigation({
 		$("discussion-mode").hidden = true;
 		$("summary-snapshot").hidden = true;
 		saveSelection();
+		onConversationCleared?.();
 	}
-	async function loadList() {
+
+	async function loadList(preferThreadId = "") {
 		const page = await api("/api/threads", threadParams());
 		state.page = page;
 		state.firstPage = page;
@@ -34,8 +37,11 @@ export function createNavigation({
 		renderThreads();
 		$("threads").closest(".index").scrollTop = 0;
 		setChanged(false);
-		if (page.threads[0]) await openThread(page.threads[0].id);
+		const targetThread =
+			preferThreadId || (page.threads[0] ? page.threads[0].id : "");
+		if (targetThread) await openThread(targetThread);
 	}
+
 	async function openThread(id, full = false) {
 		const conversation = await api("/api/thread", {
 			boardId: state.board,
@@ -58,14 +64,15 @@ export function createNavigation({
 			$("back").focus();
 		}
 	}
-	async function loadBoard(id) {
+
+	async function loadBoard(id, preferThreadId = "") {
 		const detail = await api("/api/board", { boardId: id });
 		state.board = id;
 		state.detail = detail;
 		state.channel = "";
 		state.author = "";
 		renderBoard();
-		await loadList();
+		await loadList(preferThreadId);
 	}
 
 	return { clearConversation, loadList, openThread, loadBoard };

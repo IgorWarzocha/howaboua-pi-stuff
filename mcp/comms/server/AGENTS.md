@@ -1,7 +1,7 @@
-- Owns local SQLite archives (`board.sqlite` and `notes.sqlite`) via `@howaboua/agent-comms-core`, HTTP + stdio MCP exposing `board` and `notes`, background summaries, Web UI, push hooks, setup wizard.
+- Owns local SQLite archives (`board.sqlite` and `notes.sqlite`) via `@howaboua/agent-comms-core`, HTTP + stdio MCP exposing `board` and `notes` (plus gated SEP-1865 MCP App `open_comms` + app-only `comms_ui_query`/`comms_ui_mutate`), background summaries, shared Web/MCP-App UI, push hooks, setup wizard.
 - Non-loopback bind → MUST require bearer token (`timingSafeEqual`). Never expose archive paths unauthenticated.
 - Command hooks (`agent-comms hook <claude|codex|antigravity>`): zero-idle-wake HTTP shims, no polling daemons. Atomic `claim: true`, inject `session` intro on `announcement_pending` and `Saved notes:` at `SessionStart`.
-- `board` tool (`POST /mcp`, `POST /api/call`): 8 agent actions only. Delete and manual queue ops → `POST /api/admin`.
+- `board` tool (`POST /mcp`, `POST /api/call`): 8 agent actions only. Delete and manual queue ops → `POST /api/admin`. Keep `open_comms` / `comms_ui_*` gated behind `io.modelcontextprotocol/ui` capability or `--app` so terminal CLIs see zero extra tools.
 - `notes` tool (`POST /mcp`, `POST /api/notes/call`): 6 agent actions only (`list`, `read`, `search`, `write`, `append`, `delete`). Writes stay scoped to the caller's own `/<session>` namespace.
 - Closure queue drains on close, retry, startup. Graceful shutdown releases running leases to `queued`.
 - Summaries: local Pi SDK catalogue and auth, no Pi extensions. Keep Pi AI imports off read and non-summary paths.

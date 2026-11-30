@@ -4,6 +4,7 @@ import { BoardBrowser } from "./browser.ts";
 import {
 	BoardServerClient,
 	loadDefaultClientLocation,
+	loadKeybindings,
 	loadProfiles,
 	normalizeUrl,
 	type ServerLocation,
@@ -20,10 +21,9 @@ const usage = `Usage:
   comms-viewer --list
   comms-viewer --remove NAME
 
-Connects to an Agent Comms HTTP server (defaults to ~/.config/agent-comms/client.json or AGENT_COMMS_URL).
+Connects to an Agent Comms HTTP server (defaults to ~/.agents/howaboua-agent-comms/client.json or AGENT_COMMS_URL).
 Requires Bun >=1.4.0 (or Node >=26.4.0 for @opentui/core).
-Profiles are stored in $XDG_CONFIG_HOME/comms-viewer/servers.json,
-or ~/.config/comms-viewer/servers.json when XDG_CONFIG_HOME is unset.`;
+Profiles and viewer preferences (including Vim mode) live in ~/.agents/howaboua-agent-comms/viewer.json (override with AGENT_COMMS_HOME).`;
 
 function findProfile(profiles: ServerProfile[], name: string): ServerProfile {
 	const profile = profiles.find((entry) => entry.name === name);
@@ -121,11 +121,17 @@ async function main(): Promise<void> {
 	}
 
 	const profiles = loadProfiles();
+	const keybindings = loadKeybindings();
+	const defaultLocation = loadDefaultClientLocation();
 	const source: ServerLocation | ServerProfile[] =
 		location ??
 		(values.profile !== undefined
 			? findProfile(profiles, values.profile)
-			: (loadDefaultClientLocation() ?? profiles));
+			: (defaultLocation ?? profiles));
+	const author =
+		values.author ??
+		(!Array.isArray(source) ? source.author : undefined) ??
+		defaultLocation?.author;
 	if (!process.stdin.isTTY || !process.stdout.isTTY)
 		throw new Error(
 			"Comms Viewer needs an interactive terminal. Run comms-viewer --help for profile commands.",
@@ -143,7 +149,7 @@ async function main(): Promise<void> {
 		openConsoleOnError: false,
 	});
 	try {
-		mountViewer(renderer, browser, values.author);
+		mountViewer(renderer, browser, author, keybindings);
 		await renderer.closed;
 	} finally {
 		if (!renderer.isDestroyed) {

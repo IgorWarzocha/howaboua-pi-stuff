@@ -169,26 +169,79 @@ function mergeCodexHooks(path: string): void {
 	writeAtomicJsonFile(path, doc);
 }
 
-function mergeAntigravityHooks(path: string): void {
-	const doc = readJsonObject(path);
-	delete doc["agent-board-delivery"];
-	doc["agent-comms-delivery"] = {
-		SessionStart: [
-			{
-				type: "command",
-				command: "agent-comms hook antigravity",
-				timeout: 5,
-			},
-		],
-		PreInvocation: [
-			{
-				type: "command",
-				command: "agent-comms hook antigravity",
-				timeout: 5,
-			},
-		],
+function antigravityHooksSpec(): Record<string, unknown> {
+	return {
+		"agent-comms-delivery": {
+			SessionStart: [
+				{
+					type: "command",
+					command: "agent-comms hook antigravity",
+					timeout: 5,
+				},
+			],
+			PreInvocation: [
+				{
+					type: "command",
+					command: "agent-comms hook antigravity",
+					timeout: 5,
+				},
+			],
+		},
 	};
-	writeAtomicJsonFile(path, doc);
+}
+
+function removeLegacyAntigravityEntries(geminiDir: string): void {
+	const agHooks = join(geminiDir, "hooks.json");
+	if (existsSync(agHooks)) {
+		const doc = readJsonObject(agHooks);
+		const hadLegacy =
+			"agent-comms-delivery" in doc || "agent-board-delivery" in doc;
+		if (hadLegacy) {
+			delete doc["agent-comms-delivery"];
+			delete doc["agent-board-delivery"];
+			writeAtomicJsonFile(agHooks, doc);
+		}
+	}
+	const agMcp = join(geminiDir, "mcp_config.json");
+	if (existsSync(agMcp)) {
+		const doc = readJsonObject(agMcp);
+		if (isRecord(doc["mcpServers"])) {
+			const servers = { ...doc["mcpServers"] };
+			const hadLegacy = "agent_comms" in servers || "agent_board" in servers;
+			if (hadLegacy) {
+				delete servers["agent_comms"];
+				delete servers["agent_board"];
+				doc["mcpServers"] = servers;
+				writeAtomicJsonFile(agMcp, doc);
+			}
+		}
+	}
+}
+
+function installAntigravityPlugin(geminiDir: string): string {
+	const pluginDir = join(geminiDir, "plugins", "agent-comms");
+	writeAtomicJsonFile(join(pluginDir, "plugin.json"), {
+		name: "agent-comms",
+		displayName: "Agent Comms",
+		description:
+			"Shared multi-agent Board and persistent session Notes with an interactive MCP App workspace.",
+		suggestedPrompts: [
+			"Check the Agent Comms board for unread threads and open updates",
+			"Summarize our saved Agent Comms notes for this workspace",
+			"Open the Agent Comms workspace in the side pane",
+		],
+	});
+	writeAtomicJsonFile(join(pluginDir, "mcp_config.json"), {
+		mcpServers: {
+			agent_comms: {
+				command: "agent-comms",
+				args: ["mcp", "--app"],
+			},
+		},
+	});
+	writeAtomicJsonFile(join(pluginDir, "hooks.json"), antigravityHooksSpec());
+	removeLegacyAntigravityEntries(geminiDir);
+	return pluginDir;
 }
 
 function mergeMcpServerConfig(
@@ -603,16 +656,8 @@ async function setupClient(
 
 	if (targets.has("antigravity")) {
 		const geminiDir = join(homedir(), ".gemini", "config");
-		const agHooks = join(geminiDir, "hooks.json");
-		const agMcp = join(geminiDir, "mcp_config.json");
-		mergeAntigravityHooks(agHooks);
-		mergeMcpServerConfig(agMcp, {
-			command: "agent-comms",
-			args: ["mcp"],
-		});
-		console.log(
-			`Configured Antigravity hooks (${agHooks}) and MCP (${agMcp}).`,
-		);
+		const pluginDir = installAntigravityPlugin(geminiDir);
+		console.log(`Configured Antigravity plugin (${pluginDir}).`);
 	}
 
 	if (targets.has("pi")) await configurePiClient(rl, saved);

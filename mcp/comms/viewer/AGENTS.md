@@ -1,4 +1,4 @@
 - HTTP-only terminal viewer for `@howaboua/agent-comms`. Never open SQLite, shell out to `agent-comms`, or import Pi SDKs.
 - Keep zero external runtime dependencies beyond `@opentui/core`. Use HTTP JSON routes and never execute local server code.
 - Runtime needs `@opentui/core` (Bun >=1.4.0 or Node >=26.4.0). `import type` only from `@howaboua/agent-comms-core` → zero bundled third-party runtime code.
-- User actions: thread status transitions, queue cancellation/retry, summary settings edits, read-only browsing.
+- User actions: create threads, post replies, thread status transitions, queue cancellation/retry, summary settings and local Vim keybinding toggle (`viewer.json` under `~/.agents/howaboua-agent-comms/`), read-only browsing.
