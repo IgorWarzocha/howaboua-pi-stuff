@@ -23,9 +23,9 @@ For a Pi tool, also read `references/pi.md`.
 
 ## Keep the decision surface small
 
-Prefer a stable help-backed or deferred contract for unfamiliar multi-action tools or tools whose accepted arguments vary with state. Keep capability discovery visible. Disclose current arguments and tool-specific guidance on demand. Where supported, use a string input with a help operation. Preserve familiar native contracts and simple self-explanatory schemas instead of wrapping them for uniformity. If harness or API constraints require an upfront schema, keep it minimal. For prompt or tool-vector changes, load an applicable prompt-caching skill.
+Prefer a stable deferred contract for unfamiliar multi-action tools or tools whose accepted arguments vary with state. Make discovery visible: call with `{}` to get current arguments and tool-specific guidance. Preserve familiar native contracts and simple self-explanatory schemas instead of wrapping them for uniformity. If harness or API constraints require an upfront schema, keep it minimal. For prompt or tool-vector changes, load an applicable prompt-caching skill.
 
-For help-backed tools, silently discard known presentation hints when the chosen action does not use them. Normalize at the input boundary and keep execution types strict. Reject arguments whose omission could change the target, action, scope, safety, or intended result. Do not blanket-ignore unknown fields.
+For tools with deferred discovery, silently discard known presentation hints when the chosen action does not use them. Normalize at the input boundary and keep execution types strict. Reject arguments whose omission could change the target, action, scope, safety, or intended result. Do not blanket-ignore unknown fields.
 
 - Give one tool one coherent job. Extend an existing tool instead of making the agent choose between overlapping alternatives.
 - Expose only decisions the caller must make. Keep providers, models, prompts, commands, internal modes, formatting, and policy inside the implementation unless the agent genuinely chooses them.
@@ -47,10 +47,10 @@ For help-backed tools, silently discard known presentation hints when the chosen
 
 - Existing text gets no exemption. When touching a tool or its integration, cull its entire model-facing contract before adding anything.
 - Judge the assembled tool block, not individual fields or packages. A collection of short descriptions can still be an oversized manual.
-- Each fact gets one representation per active mode. Reject repetition across usage, descriptions, schemas, snippets, guidelines, and help. Do not restate the tool name and action as its description.
-- Keep inventory text to one short capability or exact usage line. Help-backed tools get one compact discovery entry; detailed actions, optional fields, and examples belong in help.
+- Each fact gets one representation per active mode. Reject repetition across usage, descriptions, schemas, snippets, guidelines, and discovery results. Do not restate the tool name and action as its description.
+- Keep inventory text to one short capability or exact usage line. Deferred tools get one compact discovery entry. Put detailed actions, optional fields, and examples in the discovery result.
 - Reject feature inventories, nested optional APIs, troubleshooting manuals, and generic agent workflow in standing prompts. Keep the immediate callable contract and necessary non-obvious constraints. Put rare invalid-state recovery in precise runtime errors.
-- Every additional standing instruction must identify the concrete wrong decision it prevents and why the existing name, schema, help, or error cannot prevent it. Unfamiliar capabilities, local deviations, tool collisions, exact syntax, safety boundaries, and recurring mistakes may justify text; mere feature existence does not.
+- Every additional standing instruction must identify the concrete wrong decision it prevents and why the existing name, schema, discovery result, or error cannot prevent it. Unfamiliar capabilities, local deviations, tool collisions, exact syntax, safety boundaries, and recurring mistakes may justify text; mere feature existence does not.
 - "Preserve metadata", "feature parity", and "might help" do not justify prompt growth. Reject the change until redundant and unjustified text is removed; a net token reduction does not excuse remaining clutter.
 
 ## Return useful state

@@ -190,7 +190,7 @@ function truncateTextContent<T extends { type: string; text?: string }>(
 	maxChars: number,
 ): T[] {
 	const notice =
-		"[Output truncated; later results may be missing. Narrow reads; missing help→own cell. NEVER repeat side effects for output]";
+		"[Output truncated; later results may be missing. Narrow reads; retry discovery in its own cell. NEVER repeat side effects for output]";
 	let remaining = maxChars;
 	let truncated = false;
 	const output: T[] = [];

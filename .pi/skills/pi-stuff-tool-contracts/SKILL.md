@@ -16,7 +16,7 @@ Choose the actual strength, conditions and authority; do not mechanically capita
 Start tool-specific standing guidance with `tool_name: concise guidance`, not "Use tool_name to..." framing. Preserve behavioural constraints and explicit action names.
 
 - Agent-facing text is behaviour. Keep contracts, prompts, skills and subagent guidance compact. Default to general-purpose assistance and scope coding assumptions to coding tasks.
-- Extend existing tools rather than adding overlapping choices. Preserve familiar contracts and visible help. Help-backed tools default to no-argument discovery, or `{}` in structured mode. Show current arguments on demand. Use tools for agents and one routed slash command by default for users.
+- Extend existing tools rather than adding overlapping choices. Preserve familiar contracts and make discovery visible. For deferred tool contracts, `{}` returns current arguments. Use tools for agents and one routed slash command by default for users.
 - Omit obvious field descriptions and duplicated guidance across names, descriptions, schemas, `promptSnippet` and `promptGuidelines`. Use the latter two only for concrete failures. Pi tool callbacks may need explicit native `Static` annotations.
 - Hide extension internals in results and errors. Say what happened, what remains available and the next action. Leave account and configuration decisions to the user. Success may expose a new action, not invented workflow advice.
 - Diagnose tool or prompt misuse from real use and fix the model-facing contract. Programmatic tests cover deterministic parser, executor, result and routing boundaries, not model choices.

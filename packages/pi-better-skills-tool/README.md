@@ -18,9 +18,10 @@ Remove `--no-skills` from an existing wrapper or alias. An additional catalog-cl
 
 ## Use
 
-Normal Pi uses one structured `command` parameter. Code Mode and Notebook Mode use the compact string surface:
+Call `skills` with `{}` in normal Pi to see the catalog and calling syntax. Supply a structured `command` to list or read. Code Mode and Notebook Mode use a string:
 
 ```js
+await tools.skills();
 await tools.skills("list");
 await tools.skills("list code session");
 await tools.skills("read code-review");

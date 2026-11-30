@@ -5,11 +5,11 @@ import { readSkillPackage, type SkillReadOutput } from "./skill-package.js";
 const MAX_OUTPUT_BYTES = 48 * 1024;
 // Leave room for an exact continuation command inside the output budget.
 const MAX_COMMAND_BYTES = 4 * 1024;
-const READ_HELP =
+const REFERENCE_USAGE =
 	"Reference-only selectors skip first skill body. Both: read skill; read other/references/topic";
 
 type SkillRequest =
-	| { action: "help" }
+	| { action: "discover" }
 	| { action: "list"; categories: string[] }
 	| { action: "read"; name: string; selectors: string[] };
 
@@ -21,7 +21,7 @@ interface SkillsRequest {
 function parseRequest(input: unknown): SkillsRequest {
 	if (typeof input !== "string")
 		throw new Error("skills expects a string command");
-	const offsetMatch = input.match(/\s+--offset\s+(\d+)\s*$/);
+	const offsetMatch = input.match(/(?:^|\s+)--offset\s+(\d+)\s*$/);
 	const offset = offsetMatch ? Number(offsetMatch[1]) : 0;
 	if (!Number.isSafeInteger(offset))
 		throw new Error("--offset expects a non-negative safe integer byte offset");
@@ -40,8 +40,8 @@ function parseRequest(input: unknown): SkillsRequest {
 function parseCommand(input: string): SkillRequest {
 	const parts = input.trim().split(/\s+/).filter(Boolean);
 	const [action, ...arguments_] = parts;
-	if (!action || (action === "help" && arguments_.length === 0)) {
-		return { action: "help" };
+	if (!action) {
+		return { action: "discover" };
 	}
 	if (action === "list") {
 		return { action: "list", categories: [...new Set(arguments_)] };
@@ -59,15 +59,15 @@ function parseCommand(input: string): SkillRequest {
 		);
 	}
 	throw new Error(
-		'Expected "list", "list <category>...", or "read <exact-skill-name> [skill-or-reference...]"',
+		'Expected "list [category...]" or "read <exact-skill-name> [skill-or-reference...]". Omit the command to see the catalog and usage.',
 	);
 }
 
 function formatCommand(commands: SkillRequest[]): string {
 	return commands
 		.map((group) =>
-			group.action === "help"
-				? "help"
+			group.action === "discover"
+				? ""
 				: group.action === "list"
 					? ["list", ...group.categories].join(" ")
 					: ["read", group.name, ...group.selectors].join(" "),
@@ -157,7 +157,7 @@ function boundedOutput(result: SkillReadOutput, request: SkillsRequest) {
 		);
 	const command = formatCommand(request.commands);
 	const footer = (end: number) =>
-		`\n\n---\nIncomplete: bytes ${offset}-${end} of ${bytes.length}. Continue:\n${command} --offset ${end}`;
+		`\n\n---\nIncomplete: bytes ${offset}-${end} of ${bytes.length}. Continue:\n${command ? `${command} ` : ""}--offset ${end}`;
 	let end = offset + MAX_OUTPUT_BYTES - Buffer.byteLength(footer(bytes.length));
 	while (((bytes[end] ?? 0) & 0xc0) === 0x80) end--;
 	return page(bytes.subarray(offset, end).toString("utf8") + footer(end), end);
@@ -166,14 +166,14 @@ function boundedOutput(result: SkillReadOutput, request: SkillsRequest) {
 export function runSkills(
 	input: string,
 	discover: () => CatalogSkill[],
-	helpSyntax?: string,
+	extraUsage?: string,
 ) {
 	const request = parseRequest(input);
 	const skills = discover();
-	const help = [
-		"list [category...] | read <skill> [skill-or-reference...] | help",
-		helpSyntax,
-		`Separate full commands with semicolons. ${READ_HELP}`,
+	const usage = [
+		"list [category...] | read <skill> [skill-or-reference...]",
+		extraUsage,
+		`Separate full commands with semicolons. ${REFERENCE_USAGE}`,
 	]
 		.filter(Boolean)
 		.join("\n");
@@ -197,9 +197,9 @@ export function runSkills(
 			);
 		} else {
 			result.output +=
-				command.action === "help"
-					? `${help}\n\n${formatSkillList(skills)}`
-					: `${READ_HELP}\n\n${formatSkillList(skills, command.categories)}`;
+				command.action === "discover"
+					? `${usage}\n\n${formatSkillList(skills)}`
+					: `${REFERENCE_USAGE}\n\n${formatSkillList(skills, command.categories)}`;
 		}
 	}
 	return boundedOutput(result, request);

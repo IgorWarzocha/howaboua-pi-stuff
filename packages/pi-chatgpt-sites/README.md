@@ -10,7 +10,7 @@ pi install npm:@howaboua/pi-chatgpt-sites
 
 Sign in with `/login openai-codex` using the legacy OpenAI Codex provider. The account must have Sites access. The extension uses Pi's authentication and refresh, not a separate token file.
 
-Ask Pi to inspect your Sites. The `sites` tool returns help with no arguments, and `sites_documentation` provides topic guides and current operation parameters. In Code Mode and Notebook, both tools are automatically deferred and discoverable through `ALL_TOOLS`.
+Ask Pi to inspect your Sites. Call `sites({})` to list actions or `sites_documentation({})` to list documentation topics. Pass a topic for its guide, or a `resource.action` topic for current operation parameters. In Code Mode and Notebook, both tools are discoverable through `ALL_TOOLS`.
 
 Ask Pi to open an existing Site in a new local directory. Opening fetches committed source without changing the hosted Site. Saving requires Git, a clean worktree and a committed `.openai/hosting.json` binding. A save pushes exactly the selected commit. Pi uses the remote build and cannot upload a local build archive. Deployments are production changes and require explicit audience selection.
 

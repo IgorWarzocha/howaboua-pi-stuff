@@ -13,7 +13,7 @@ import { runSkills } from "./catalog.js";
 import type { CatalogSkill } from "./discovery.js";
 
 const parameters = obj(
-	{ command: opt(str({ description: "help, list or read" })) },
+	{ command: opt(str({ description: "list or read" })) },
 	{ open: false },
 );
 const checkParameters = compile(parameters).check;
@@ -46,7 +46,7 @@ export async function serveSkills(
 		if (!checkParameters(args))
 			throw new McpError(
 				ErrorCode.InvalidParams,
-				"Call skills with no arguments for help.",
+				"Invalid arguments. Call skills({}) to see the catalog and usage.",
 			);
 		try {
 			const { output } = runSkills(args.command ?? "", discover);

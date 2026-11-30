@@ -13,7 +13,7 @@ import {
 	publishAskRequest,
 	registerAskReplies,
 } from "./ask/extension-messages.js";
-import { isAskHelpInput, isSteeringAskInput } from "./ask/normalize.js";
+import { isAskDiscoveryInput, isSteeringAskInput } from "./ask/normalize.js";
 import { PENDING_ASK_ENTRY_TYPE, readPendingAsks } from "./ask/pending.js";
 import { createAskRuntime, createAskTool } from "./ask/tool.js";
 
@@ -98,7 +98,7 @@ async function registerAskInCodeMode(
 		const registration = registerCodeModeExtensionTools(pi, () => [
 			adaptToolForCodeMode(ask, {
 				blocking: (input) =>
-					!isAskHelpInput(input) && !isSteeringAskInput(input),
+					!isAskDiscoveryInput(input) && !isSteeringAskInput(input),
 				discovery: "help",
 			}),
 		]);

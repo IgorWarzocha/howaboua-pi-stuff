@@ -160,7 +160,7 @@ Pi's footer shows cache percentage. Enable **Codex diagnostics** under `/codex o
 
 Code downloads its runtime on first use. TS Notebook reuses matching installed packages or downloads them with npm. VM Code needs no separate runtime download. Cached runtimes work offline, and unselected modes do not download anything.
 
-In TS Notebook, ask your agent to inspect, save, load or clean up notebook state. The `notebook` tool provides its own action help. **Restart and cancellation do not undo file changes or other external tool effects.**
+In TS Notebook, ask your agent to inspect, save, load or clean up notebook state. **Restart and cancellation do not undo file changes or other external tool effects.**
 
 If you used Deno Notebook, follow the [recovery and cleanup guide](../../docs/deno-to-ts-notebook.md). The old mode setting now selects TS Notebook, but Deno notebooks and profiles are not imported or deleted.
 

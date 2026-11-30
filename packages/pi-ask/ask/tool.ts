@@ -8,7 +8,7 @@ import {
 } from "./coordinator.js";
 import {
 	askInputProblem,
-	isAskHelpInput,
+	isAskDiscoveryInput,
 	isSteeringAskInput,
 	normalizeAskInput,
 	normalizeResponses,
@@ -50,7 +50,7 @@ export function createAskRuntime({
 	const tool = defineTool({
 		name: "ask",
 		label: "Ask",
-		description: "Request user input or action",
+		description: "Request user input or action. Empty call shows usage.",
 		parameters: AskParameters,
 		executionMode: "sequential",
 		prepareArguments(input) {
@@ -58,7 +58,7 @@ export function createAskRuntime({
 			const problem = askInputProblem(params);
 			if (problem) throw new Error(problem);
 			if (!askValidator.check(params))
-				throw new Error("Invalid arguments. Help: ask({}).");
+				throw new Error("Invalid arguments. Call ask({}) for usage.");
 			return params;
 		},
 		async execute(
@@ -68,7 +68,7 @@ export function createAskRuntime({
 			_onUpdate,
 			ctx,
 		) {
-			if (isAskHelpInput(params)) {
+			if (isAskDiscoveryInput(params)) {
 				return {
 					content: [
 						textContent(
@@ -86,7 +86,7 @@ export function createAskRuntime({
 			const { delivery, handoff, prompts } = normalizeAskInput(params);
 			if (prompts.length === 0) {
 				throw new Error(
-					"At least one prompt needs a non-empty title. Help: ask({}).",
+					"At least one prompt needs a non-empty title. Call ask({}) for usage.",
 				);
 			}
 			if (!askInComposer && !ctx.hasUI)
@@ -152,8 +152,8 @@ export function createAskRuntime({
 			};
 		},
 		renderCall(args, theme, context) {
-			if (isAskHelpInput(args))
-				return new Text(theme.fg("toolTitle", theme.bold("ask help")), 0, 0);
+			if (isAskDiscoveryInput(args))
+				return new Text(theme.fg("toolTitle", theme.bold("ask usage")), 0, 0);
 			const prompts =
 				args && typeof args === "object" && "prompts" in args
 					? args.prompts

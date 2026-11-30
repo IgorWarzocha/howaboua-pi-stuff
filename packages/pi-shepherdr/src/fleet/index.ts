@@ -205,7 +205,7 @@ export class AgentFleet {
 		return (
 			this.activationFailure ??
 			new Error(
-				`Agent operations are unavailable. ${PI_RECONNECT_HINT} Help and current-session command discovery remain available.`,
+				`Agent operations are unavailable. ${PI_RECONNECT_HINT} Call agents with {} to list actions or { commands: true } to list this session's slash commands.`,
 			)
 		);
 	}

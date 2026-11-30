@@ -10,7 +10,7 @@
 - README: foldable, user-facing, no duplicate APIs/developer setup. Contracts: `../../docs/extension-apis.md`.
 - Display execution modes from `EXECUTION_MODE_LABELS`.
 - Run bundled helpers directly. Rebuild checkout, don't patch npm install. Web/image: TS packages. `tools.customRustBinariesDir`: filename-based helper override, not Code host. Incompatibility errors point there, no loader noise.
-- Native builds: `github_watch` if help supports Actions URLs, else `gh run watch <id> --exit-status` near 10–15 min. No polling loops, background shells or temp logs.
+- Native builds: `github_watch` with Actions run URL. If unavailable or unsupported → `gh run watch <id> --exit-status` near 10–15 min. No polling loops, background shells or temp logs.
 - Instructions → `src/developer-messages.ts`. `trySendCodexDeveloperCustomMessage` preserves rendering; false = unsent → `pi.sendMessage`. Delivery errors throw.
 - `src/adapter/developer-messages.ts`: authenticated carriers → in-place Responses developer items. Preserve chronology and UI/history identity independent of provider role. No system-prompt updates.
 - TS topology changes → root `bun run knip`.

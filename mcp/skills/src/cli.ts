@@ -5,13 +5,17 @@ import { parseArgs } from "node:util";
 import { runSkills } from "./catalog.js";
 import { discoverDirectorySkills } from "./discovery.js";
 
-const HELP = `Usage: better-skills --root <directory> <command> [--offset <byte>]
+const HELP = `Usage: better-skills --root <directory> [command] [--offset <byte>]
+
+Omit the command to see the catalog and usage.
 
 Commands:
   list [category...]
   read <skill> [skill-or-reference...]
-  help
   mcp    Serve the skills tool over MCP stdio
+
+Options:
+  --help, -h    Show usage
 `;
 
 async function main() {

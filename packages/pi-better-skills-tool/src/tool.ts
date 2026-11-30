@@ -3,7 +3,7 @@ import { compile, obj, opt, type Static, str } from "@earendil-works/pi-schema";
 import { type LoadedSkill, runSkills } from "./catalog.js";
 
 const SkillsParameters = obj({
-	command: opt(str({ description: "help, list or read" })),
+	command: opt(str({ description: "list or read" })),
 });
 const checkParameters = compile(SkillsParameters).check;
 type SkillsParameters = Static<typeof SkillsParameters>;
@@ -35,13 +35,13 @@ export function createSkillsTool(options: SkillsToolOptions = {}) {
 		label: "Skills",
 		description: "Load skill instructions and references",
 		promptGuidelines: [
-			"skills: List once/session start; before work read always-applicable+task-relevant skills",
+			"skills: Empty call once/session start; before work read always-applicable+task-relevant skills",
 		],
 		parameters: SkillsParameters,
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 			if (!checkParameters(params))
 				throw new Error(
-					"Invalid arguments; call skills with no arguments for help",
+					"Invalid arguments. Call skills({}) to see the catalog and usage.",
 				);
 			const { output, skillReads } = runSkills(params.command ?? "", {
 				...(options.globalRoot ? { globalRoot: options.globalRoot } : {}),

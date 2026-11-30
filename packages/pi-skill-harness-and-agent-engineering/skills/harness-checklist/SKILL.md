@@ -11,7 +11,7 @@ Perform a read-only audit. Establish what the harness provides natively before a
 Use the request and known environment to bound the audit. Select the checks below that bear on the requested workflows; do not turn a focused audit into a full-environment survey. Ask only for missing decisions or context that cannot be recovered from the available evidence.
 
 1. Locate the harness working set from supplied paths and environment records; ask only if its location remains unknown. Accept a monorepo, assembly directory, or maintained copy folder containing extensions, skills, context files, tools, profiles, configuration, and user interfaces. If none exists, record the limitation and recommend one. Do not assemble it without a separate request.
-2. Reconcile three views: capabilities native to the current harness, the exact user and agent toolkit exposed in this session, and additions present in the working set. Inspect current help, active tools and skills, commands and UI, loaders, settings, and model-visible context. Mark capabilities as native, active from the working set, active from another source, available but inactive, generated, obsolete, or absent. A folder does not prove exposure, while one session does not prove the complete available setup.
+2. Reconcile three views: capabilities native to the current harness, the exact user and agent toolkit exposed in this session, and additions present in the working set. Inspect current CLI help, active tools and their discovery routes, skills, commands and UI, loaders, settings, and model-visible context. Mark capabilities as native, active from the working set, active from another source, available but inactive, generated, obsolete, or absent. A folder does not prove exposure, while one session does not prove the complete available setup.
 3. When startup exposure or overhead is in scope, run a fresh visible session with the effective setup and one trivial first turn such as `Reply only with hi`. Record provider-reported prompt input and inspect the session, active tools, instructions, startup messages, and other model-visible surface. When the harness can safely disable optional layers, repeat with the same model, reasoning, working directory, and prompt as a native baseline. Treat the difference as permanent startup overhead, not a quality score.
 4. Use the reported friction and expected behaviour to identify the affected workflow. Ask only when the mismatch remains unclear.
 5. Inspect representative project folders or overlays for each in-scope workflow; ask for their location only when it is unknown. Do not call a capability missing until checking its work-specific layer. If the base permanently loads one domain's surface, consider a project folder, launch profile, or overlay.
@@ -63,7 +63,7 @@ Inventory effective user controls and the agent's startup surface.
 
 - For slash commands, menus, and settings, record owner, audience, frequency, side effects, collisions, aliases, and obsolete entries. Slash commands are user controls, not agent capabilities.
 - Check whether common actions, active state, consequential boundaries, and recovery are visible, rare actions remain searchable, and related controls share a management surface.
-- For the agent, record permanent tools, schemas, prompts, startup messages, and injected state. Flag host-owned choices and rare operations that should move behind help, deferred discovery, a CLI, or a skill.
+- For the agent, record permanent tools, schemas, prompts, startup messages, and injected state. Flag host-owned choices and rare operations that should move behind deferred discovery (`{}`), a CLI, or a skill.
 - Flag unsupported surface area such as every available provider, model, backend, or internal mode. Check that hidden capability has a clear discovery route.
 - Compare actual use, wrong selection, first-turn model cost, command clutter, and user navigation. Ask what the user wants visible, searchable, or automatic.
 
@@ -78,7 +78,7 @@ Check that the agent can present material outside chat in a form the user wants 
 
 ## Mutable external contracts
 
-- Check whether changing harness, CLI, provider, service, and remote details are read from current help, version, capabilities, or status.
+- Check whether changing harness, CLI, provider, service, and remote details are read from current tool discovery, CLI help, version, capabilities, or status.
 - Flag mutable detail embedded in permanent guidance instead of stable routing and local invariants.
 - Prefer recommending a thin wrapper over copied commands. Results should return useful state and an exact follow-up when needed, not the whole manual.
 - Recommend one provider-adaptation owner only when a required tool dialect, transport, continuation, compaction, media, or execution contract justifies it.
@@ -90,7 +90,7 @@ Assess whether the environment provides native subagents, a compact extension, o
 
 - Check that the model surface exposes only natural actions such as start, continue, receive, inspect, and answer.
 - Check that host profiles own models, reasoning, permissions, isolation, timeouts, transport, processes, and specialist prompts unless the agent must choose.
-- Check that advanced management stays behind on-demand help or a CLI.
+- Check that advanced management stays behind tool discovery (`{}`) or a CLI.
 - Check results for worker identity, state, evidence, and continuation boundaries rather than blind polling or pane instructions.
 - Check for a separate user surface to inspect, message, steer, and stop workers.
 - Check isolated read-only exploration, narrow ownership, explicit handoffs, and side questions that enter main context only when chosen.

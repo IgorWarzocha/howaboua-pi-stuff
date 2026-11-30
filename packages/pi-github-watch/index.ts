@@ -15,7 +15,7 @@ import {
 
 const WatchParameters = obj({
 	action: opt({
-		...oneOf(["help", "watch", "status", "cancel"]),
+		...oneOf(["watch", "status", "cancel"]),
 		type: "string",
 	}),
 	thread: opt(str()),
@@ -31,8 +31,8 @@ interface Watch {
 	nextCheck: number;
 }
 const MINUTE = 60000;
-const HELP =
-	"Actions: watch, status, cancel. thread: issue/PR or Actions run URL, owner/repo#123, or issue/PR number in current repo. Omit thread to cancel all. Automatic updates: PR head changes, others' feedback, unresolved review threads, run completion. First PR check can take several minutes. Fetch bodies and logs separately. No polling or gh run watch needed. Stops on PR close, run completion or session exit. Check failure pauses; watch again to resume.";
+const USAGE =
+	"Actions: watch, status, cancel. thread: issue/PR or Actions run URL, owner/repo#123, or issue/PR number in current repo. cancel without thread cancels all. Automatic updates: PR head changes, others' feedback, unresolved review threads, run completion. First PR check can take several minutes. Fetch bodies and logs separately. No polling or gh run watch needed. Stops on PR close, run completion or session exit. Check failure pauses; watch again to resume.";
 
 function runResult(
 	run: WorkflowRun,
@@ -153,15 +153,19 @@ export default async function (pi: ExtensionAPI) {
 		parameters: WatchParameters,
 		async execute(_id, args, signal, _update, ctx) {
 			if (!checkParameters(args))
-				throw new Error(
-					"Invalid arguments. Call github_watch with no arguments for help.",
-				);
+				throw new Error("Invalid arguments. Call github_watch({}) for usage.");
 			const result = (text: string) => ({
 				content: [{ type: "text" as const, text }],
 				details: {},
 			});
-			const action = args.action ?? "help";
-			if (action === "help") return result(HELP);
+			const { action } = args;
+			if (action === undefined) {
+				if (args.thread !== undefined)
+					throw new Error(
+						"Specify watch or cancel with thread. Call github_watch({}) for usage.",
+					);
+				return result(USAGE);
+			}
 			if (action === "status") {
 				if (!watches.size) return result("No active watches.");
 				const lines = [...watches.values()].map(

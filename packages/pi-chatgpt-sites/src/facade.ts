@@ -317,7 +317,12 @@ export async function documentation(
 		"database",
 		"schedules",
 	]);
-	return readTopic(known.has(topic) ? topic : "index");
+	if (!known.has(topic)) {
+		throw new Error(
+			"Unknown Sites documentation topic. Call sites_documentation({}) to list topics.",
+		);
+	}
+	return readTopic(topic);
 }
 
 function operationSchemaNote(operation: ResolvedOperation) {

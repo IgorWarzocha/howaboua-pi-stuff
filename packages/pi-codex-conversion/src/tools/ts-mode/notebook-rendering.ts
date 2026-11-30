@@ -5,7 +5,10 @@ import {
 } from "../../ui/tool-rendering/auxiliary-tool.ts";
 
 const TITLES: Record<string, { active: string; complete: string }> = {
-	help: { active: "Reading notebook help", complete: "Read notebook help" },
+	discovery: {
+		active: "Listing notebook controls",
+		complete: "Listed notebook controls",
+	},
 	status: { active: "Checking notebook", complete: "Checked notebook" },
 	list: {
 		active: "Listing notebook profiles",
@@ -50,16 +53,14 @@ const TITLES: Record<string, { active: string; complete: string }> = {
 export const notebookRenderers = auxiliaryToolRenderers(
 	"Notebook operation failed",
 	(args, result) => {
-		if (Object.keys(args).length === 0) args = { action: "help" };
 		if (typeof args["input"] === "string") {
-			if (args["input"] === "help") args = { action: "help" };
-			else {
-				try {
-					args = displayRecord(JSON.parse(args["input"]));
-				} catch {}
-			}
+			try {
+				args = displayRecord(JSON.parse(args["input"]));
+			} catch {}
 		}
-		const action = String(args["action"] ?? "");
+		const action = String(
+			args["action"] ?? (args["input"] == null ? "discovery" : ""),
+		);
 		const titles = TITLES[action] ?? {
 			active: "Controlling notebook",
 			complete: "Controlled notebook",

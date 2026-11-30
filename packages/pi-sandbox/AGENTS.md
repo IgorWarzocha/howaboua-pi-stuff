@@ -1,6 +1,6 @@
 - Standalone, outside aggregates: host virtualisation and explicit provisioning required.
 - Build controller before checkout use. Launch packaged `dist/daemon.js`, not `src/daemon.ts`: Node can't strip TS in `node_modules`.
 - Prefer per-environment YAML for resources/network/setup/services. Host YAML seeds new disks. Existing guests own `.sandbox.yaml`, no default migration.
-- `sandbox`: help-backed, deferred in Code/Notebook. Update validation/help together in `src/contracts.ts`. `/sandbox` user terminal only.
+- `sandbox`: empty-call discovery, deferred in Code/Notebook. Update validation and usage together in `src/contracts.ts`. `/sandbox` user terminal only.
 - Supported Gondolin APIs, no transport patches. Document backend limits, no masking retries.
 - Established lifecycle: focused static checks, disposable VM probes only as needed. Edits don't authorise starting/changing user environments.

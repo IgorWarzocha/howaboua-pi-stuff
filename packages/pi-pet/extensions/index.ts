@@ -44,7 +44,7 @@ function registerPetRuntime(pi: ExtensionAPI, runtime: PetRuntime) {
     const requested = parseActionName(action);
     const resolved = catalog.actions[requested] ? requested : catalog.aliases[requested];
     if (!(resolved && catalog.actions[resolved])) {
-      throw new Error(`Unknown pet action ${requested}. pet_show({action:"list"}), then retry.`);
+      throw new Error(`Unknown pet action ${requested}. Call pet_show({}) for available reactions, then retry.`);
     }
     state = {
       schemaVersion: 1,
@@ -64,7 +64,7 @@ function registerPetRuntime(pi: ExtensionAPI, runtime: PetRuntime) {
     promptGuidelines: ["pet_show: sparingly; routine task activity animates automatically"],
     parameters: PetParameters,
     async execute(_toolCallId, params) {
-      if (!checkParameters(params)) throw new Error("Invalid arguments. Help: pet_show({}).");
+      if (!checkParameters(params)) throw new Error("Invalid arguments. Call pet_show({}) for valid arguments.");
       if (params.action === undefined || params.action === "list") {
         const actions = Object.keys(catalog.actions).sort().join(", ");
         const aliases = Object.entries(catalog.aliases)
@@ -92,7 +92,7 @@ function registerPetRuntime(pi: ExtensionAPI, runtime: PetRuntime) {
     },
     renderCall(args, theme) {
       const action = checkParameters(args) ? args.action : undefined;
-      return new Text(`${theme.fg("toolTitle", theme.bold("Pet"))} ${theme.fg("muted", action ?? "help")}`, 0, 0);
+      return new Text(`${theme.fg("toolTitle", theme.bold("Pet"))} ${theme.fg("muted", action ?? "discover")}`, 0, 0);
     },
     renderResult(result, _options, theme, renderContext) {
       if (!renderContext.isError) return new Container();
