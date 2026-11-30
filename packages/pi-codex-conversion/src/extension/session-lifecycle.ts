@@ -121,7 +121,9 @@ export function createCodexSessionLifecycle(
 		},
 		tree: async (_event, ctx) => {
 			activate(ctx);
-			runtime.resetTransport(ctx.sessionManager.getSessionId());
+			runtime.resetTransportForTreeNavigation(
+				ctx.sessionManager.getSessionId(),
+			);
 			// Internal rollover preserves the admission that requested it.
 			state.bindingStatus = undefined;
 			const stateful =

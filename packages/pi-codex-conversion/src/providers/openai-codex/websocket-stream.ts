@@ -446,6 +446,7 @@ export async function prewarmWebSocket<TApi extends Api>(
 				}
 			}
 		}
+		if (options.signal?.aborted) throw new Error("Request was aborted");
 		assertSuccessfulCodexStatus(responseStatus);
 		if (!preserveContinuation && entry && responseId) {
 			entry.continuation = {

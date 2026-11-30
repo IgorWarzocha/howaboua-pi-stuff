@@ -86,6 +86,15 @@ function closeReleasedWebSocket(
 	void closeAfter.then(close, close);
 }
 
+function abortWebSocketPreparations(sessionId: string | undefined): void {
+	const preparations = sessionId
+		? [websocketPreparations.get(sessionId)]
+		: [...websocketPreparations.values()];
+	for (const controllers of preparations) {
+		for (const controller of controllers ?? []) controller.abort();
+	}
+}
+
 function closeWebSocketSessions(
 	sessionId: string | undefined,
 	cause = "session_shutdown",
@@ -95,14 +104,7 @@ function closeWebSocketSessions(
 		retiringWebSockets.delete(socket);
 		closeWebSocketSilently(socket, 1000, cause);
 	}
-	// A connecting preparation is not yet in the socket cache, but belongs to
-	// the same session teardown boundary as a connected lease.
-	const preparations = sessionId
-		? [websocketPreparations.get(sessionId)]
-		: [...websocketPreparations.values()];
-	for (const controllers of preparations) {
-		for (const controller of controllers ?? []) controller.abort();
-	}
+	abortWebSocketPreparations(sessionId);
 	const closeEntry = (entry: SessionWebSocketCacheEntry) => {
 		closeWebSocketSilently(entry.socket, 1000, cause);
 	};
@@ -123,6 +125,22 @@ function closeWebSocketSessions(
 export function resetOpenAICodexWebSocketSessions(sessionId?: string): void {
 	closeWebSocketSessions(sessionId, "session_reset");
 	clearCanonicalSessions(sessionId);
+}
+
+export function resetOpenAICodexWebSocketBranch(sessionId: string): void {
+	clearCanonicalSessions(sessionId);
+	abortWebSocketPreparations(sessionId);
+	const routeEntries = websocketSessionCache.get(sessionId);
+	if (!routeEntries) return;
+	for (const [routeKey, entry] of routeEntries) {
+		entry.continuation = undefined;
+		// Only idle sockets can cross branches. An old lease may still settle.
+		if (entry.busy || !isWebSocketReusable(entry.socket)) {
+			routeEntries.delete(routeKey);
+			closeWebSocketSilently(entry.socket, 1000, "branch_reset");
+		}
+	}
+	if (routeEntries.size === 0) websocketSessionCache.delete(sessionId);
 }
 
 export function closeOpenAICodexWebSocketSessions(sessionId?: string): void {

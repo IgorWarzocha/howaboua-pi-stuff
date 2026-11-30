@@ -6,6 +6,7 @@ export {
 	closeOpenAICodexWebSocketSessions,
 	isWebSocketSseFallbackActive,
 	recordWebSocketSseFallback,
+	resetOpenAICodexWebSocketBranch,
 	resetOpenAICodexWebSocketSessions,
 } from "./websocket-session-cache.ts";
 export {

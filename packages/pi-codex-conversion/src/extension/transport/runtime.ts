@@ -23,7 +23,10 @@ import {
 	closeOpenAICodexWebSocketSessions,
 	prewarmPreparedOpenAICodexWebSocket,
 } from "../../providers/openai-codex-custom-provider.ts";
-import { resetOpenAICodexWebSocketSessions } from "../../providers/openai-codex/websocket.ts";
+import {
+	resetOpenAICodexWebSocketBranch,
+	resetOpenAICodexWebSocketSessions,
+} from "../../providers/openai-codex/websocket.ts";
 import { extractAccountId } from "../../providers/openai-codex/headers.ts";
 import type {
 	CodexUsageRecorder,
@@ -77,6 +80,7 @@ export function createCodexExtensionTransport(
 	let activePrewarmKind: "ordinary" | "keepalive" | undefined;
 	let requestContext: CodexContext | undefined;
 	let ordinaryPrewarmPending = false;
+	let skipOrdinaryPrewarmAfterTree = false;
 	let preparedKeepaliveRequest: PreparedKeepaliveRequest | undefined;
 	const validateRemoteRequest = async (
 		ctx: CodexContext | undefined,
@@ -204,6 +208,7 @@ export function createCodexExtensionTransport(
 					config.openai.daybreak,
 					preparedRequest.body.model,
 				);
+				if (controller.signal.aborted) return { status: "aborted" } as const;
 				const deps = {
 					validateRequest: (body: ResponsesBody, responsesLite: boolean) =>
 						validateRemoteRequest(
@@ -313,6 +318,19 @@ export function createCodexExtensionTransport(
 	);
 	const cancelCacheKeepalive = keepalive.cancel;
 	const armCacheKeepalive = keepalive.arm;
+	const resetRequestState = () => {
+		cancelCacheKeepalive();
+		requestContext = undefined;
+		ordinaryPrewarmPending = false;
+		skipOrdinaryPrewarmAfterTree = false;
+		state.preparedPrompt = undefined;
+		state.replayCompaction = undefined;
+		preparedKeepaliveRequest = undefined;
+		prewarmController?.abort();
+		prewarmController = undefined;
+		pendingPrewarmKey = undefined;
+		state.codexTurnState.reset();
+	};
 
 	const runtime = {
 		prepareTurn(ctx) {
@@ -382,6 +400,12 @@ export function createCodexExtensionTransport(
 			if (!ordinaryPrewarmPending) return;
 			ordinaryPrewarmPending = false;
 			if (!plan.codexTransport) return;
+			if (skipOrdinaryPrewarmAfterTree) {
+				// The first new branch response must establish its own baseline.
+				// Non-generating prewarm would supply a response ID first.
+				skipOrdinaryPrewarmAfterTree = false;
+				return;
+			}
 			prewarmController?.abort();
 			const controller = new AbortController();
 			prewarmController = controller;
@@ -444,20 +468,17 @@ export function createCodexExtensionTransport(
 			cancelCacheKeepalive();
 		},
 		resetTransport(sessionId) {
-			cancelCacheKeepalive();
-			requestContext = undefined;
-			ordinaryPrewarmPending = false;
-			state.preparedPrompt = undefined;
-			state.replayCompaction = undefined;
-			preparedKeepaliveRequest = undefined;
-			prewarmController?.abort();
-			prewarmController = undefined;
-			pendingPrewarmKey = undefined;
-			state.codexTurnState.reset();
+			resetRequestState();
 			if (sessionId) {
 				resetOpenAICodexWebSocketSessions(sessionId);
 				closeOpenAICodexKeepaliveWebSocketSession(sessionId);
 			} else closeOpenAICodexWebSocketSessions();
+		},
+		resetTransportForTreeNavigation(sessionId) {
+			resetRequestState();
+			skipOrdinaryPrewarmAfterTree = true;
+			resetOpenAICodexWebSocketBranch(sessionId);
+			closeOpenAICodexKeepaliveWebSocketSession(sessionId);
 		},
 		resetTransportForContextWindow(sessionId) {
 			const continuingContext = requestContext;
@@ -481,6 +502,7 @@ export function createCodexExtensionTransport(
 		| "armCacheKeepalive"
 		| "cancelCacheKeepalive"
 		| "resetTransport"
+		| "resetTransportForTreeNavigation"
 		| "resetTransportForContextWindow"
 		| "shutdownTransport"
 	>;

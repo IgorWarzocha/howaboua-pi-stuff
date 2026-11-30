@@ -70,6 +70,7 @@ export interface CodexExtensionRuntime {
 	armCacheKeepalive(ctx: CodexContext): void;
 	cancelCacheKeepalive(): void;
 	resetTransport(sessionId?: string): void;
+	resetTransportForTreeNavigation(sessionId: string): void;
 	resetTransportForContextWindow(sessionId: string): void;
 	shutdownTransport(sessionId: string): void;
 	configureDiagnostics(ctx: CodexContext, announceLog?: boolean): Promise<void>;

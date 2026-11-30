@@ -73,7 +73,7 @@ export async function* parseWebSocket(
 					return;
 				}
 				const turnState = extractCodexTurnStateFromWebSocketEvent(parsed);
-				if (turnState) onTurnState?.(turnState);
+				if (turnState && !signal?.aborted) onTurnState?.(turnState);
 				const type = typeof parsed.type === "string" ? parsed.type : "";
 				if (
 					type === "response.completed" ||
