@@ -1,6 +1,17 @@
 import type { SessionEntry } from "@earendil-works/pi-coding-agent";
+import {
+	assertCursorKeys,
+	BROWSE_PAGE_LIMIT,
+	decodeCursor,
+	packPage,
+	readCursorInt,
+} from "@howaboua/agent-comms-core/paging";
+import { MAX_BROWSE_BYTES } from "@howaboua/agent-comms-core/response";
+import { caseFold } from "unicode-case-folding";
 import type { HistorySearch } from "./history-search.js";
 import { historyWindows } from "./history-windows.js";
+
+const PREVIEW_CHARS = 1000;
 
 export async function indexHistory(
 	entries: readonly SessionEntry[],
@@ -27,6 +38,21 @@ export async function indexHistory(
 	);
 }
 
+function readIntCursor(
+	raw: unknown,
+	key: "i" | "o" | "w",
+	max?: number,
+): number {
+	if (raw === undefined) return 0;
+	if (typeof raw !== "string") throw new Error("Invalid history cursor");
+	const decoded = decodeCursor(raw);
+	assertCursorKeys(decoded, [key]);
+	const value = readCursorInt(decoded, key, 0);
+	if (value === undefined || (max !== undefined && value > max))
+		throw new Error("Invalid history cursor");
+	return value;
+}
+
 export async function useHistory(
 	entries: readonly SessionEntry[],
 	params: Record<string, unknown>,
@@ -44,59 +70,75 @@ export async function useHistory(
 		signal,
 	);
 	const action = params["action"];
+
 	if (action === "list_windows") {
 		let values = [...windows].filter(([, items]) => items.length);
 		if (params["recent_first"] === true) values = values.reverse();
-		const limit = integer(params["limit"], 20, 100);
+		const mapped = values.map(([id, items]) => ({
+			window_id: id,
+			item_count: items.length,
+		}));
+		const start = readIntCursor(params["cursor"], "w", mapped.length);
+		const page = mapped.slice(start, start + BROWSE_PAGE_LIMIT + 1);
+		const packed = packPage(
+			page.slice(0, BROWSE_PAGE_LIMIT),
+			BROWSE_PAGE_LIMIT,
+			page.length > BROWSE_PAGE_LIMIT,
+			MAX_BROWSE_BYTES,
+			(returnedCount) => ({ w: start + returnedCount }),
+		);
 		return {
-			windows: values
-				.slice(0, limit)
-				.map(([id, items]) => ({ window_id: id, item_count: items.length })),
-			truncated: values.length > limit,
+			windows: packed.results,
+			has_more: Boolean(packed.has_more),
+			...(packed.next_cursor ? { next_cursor: packed.next_cursor } : {}),
 		};
 	}
+
 	if (action === "read_item") {
-		const windowId = params["window_id"];
 		const itemId = params["item_id"];
-		if (typeof windowId !== "string" || typeof itemId !== "string")
-			throw new Error(
-				`history read requires ${typeof windowId !== "string" ? "window_id" : "item_id"} as a string. Copy both IDs from the same search or list result`,
-			);
-		// Keep exact pre-initialisation references saved by earlier releases readable.
-		const items =
-			windows.get(windowId) ??
-			(windowId === `session:${sessionId}`
-				? windows.values().next().value
-				: undefined);
-		const item = items?.find((item) => item.item_id === itemId);
+		if (typeof itemId !== "string" || !itemId)
+			throw new Error("history read requires item_id as a string");
+		const windowId = params["window_id"];
+		let item;
+		if (typeof windowId === "string" && windowId) {
+			const items =
+				windows.get(windowId) ??
+				(windowId === `session:${sessionId}`
+					? windows.values().next().value
+					: undefined);
+			item = items?.find((candidate) => candidate.item_id === itemId);
+		} else {
+			for (const items of [...windows.values()].reverse()) {
+				item = items.find((candidate) => candidate.item_id === itemId);
+				if (item) break;
+			}
+		}
 		if (!item) return { item: null };
 		const { render: _, ...metadata } = item;
-		const offset = integer(params["offset_chars"], 0, Number.MAX_SAFE_INTEGER);
-		const limit = integer(params["limit_chars"], 8000, 8000);
+		const offset = readIntCursor(params["cursor"], "o");
 		return {
 			item: {
 				...metadata,
-				...search.pages.read(item, offset, limit),
+				...search.pages.read(item, offset),
 			},
 		};
 	}
+
 	if (action !== "list_items" && action !== "search_contents")
 		throw new Error("Unknown history action");
 	if (
 		action === "search_contents" &&
-		(typeof params["query"] !== "string" || !params["query"])
+		(typeof params["query"] !== "string" || !params["query"].trim())
 	)
-		throw new Error("history search requires a nonempty query");
-	const limit = integer(params["limit"], 10, 25);
+		throw new Error("history search requires a nonblank query");
+
 	let items = [...windows.values()]
 		.flat()
 		.filter(
 			(item) =>
 				(!params["window_id"] || item.window_id === params["window_id"]) &&
 				(!params["role"] || item.role === params["role"]) &&
-				(!params["tool_name"] || item.tool_name === params["tool_name"]) &&
-				(!params["tool_namespace"] ||
-					item.tool_namespace === params["tool_namespace"]),
+				(!params["tool_name"] || item.tool_name === params["tool_name"]),
 		);
 	const ranked =
 		search.isEnabled(sessionId) &&
@@ -106,8 +148,8 @@ export async function useHistory(
 			params["role"] === "user" ||
 			params["role"] === "assistant") &&
 		!params["tool_name"] &&
-		!params["tool_namespace"] &&
 		(!params["window_id"] || items.every((item) => retired.has(item.item_id)));
+
 	if (action === "search_contents" && ranked) {
 		const canonical = new Map(items.map((item) => [item.item_id, item]));
 		const matches = await search.search(
@@ -115,40 +157,46 @@ export async function useHistory(
 			items
 				.filter((item) => retired.has(item.item_id))
 				.flatMap((item) => indexItems.get(item) ?? []),
-			params["query"] as string,
-			limit,
+			String(params["query"]),
+			Math.max(BROWSE_PAGE_LIMIT, items.length),
 			params["recent_first"] === true,
 			signal,
 		);
 		items = matches.map((item) => canonical.get(item.item_id)!);
 	} else {
-		if (action === "search_contents")
+		if (action === "search_contents") {
+			const foldedQuery = caseFold(String(params["query"]).trim());
 			items = items.filter((item) =>
-				item.render().includes(params["query"] as string),
+				caseFold(item.render()).includes(foldedQuery),
 			);
+		}
 		if (params["recent_first"] === true) items = items.reverse();
 	}
-	const previewChars = integer(params["max_chars_per_item"], 1000, 1000);
-	const previews = [];
-	let size = 0;
-	for (const item of items) {
+
+	const start = readIntCursor(params["cursor"], "i", items.length);
+	const windowSlice = items.slice(start, start + BROWSE_PAGE_LIMIT + 1);
+	const previews = windowSlice.slice(0, BROWSE_PAGE_LIMIT).map((item) => {
 		const { render, ...metadata } = item;
 		const content = render();
-		const preview = {
+		return {
 			...metadata,
-			truncated_content: content.slice(0, previewChars),
+			preview:
+				content.length > PREVIEW_CHARS
+					? `${content.slice(0, PREVIEW_CHARS)}…`
+					: content,
 			content_chars: content.length,
 		};
-		const chars = JSON.stringify(preview).length;
-		if (previews.length >= limit || size + chars > 8000) break;
-		previews.push(preview);
-		size += chars;
-	}
-	return { items: previews, truncated: previews.length < items.length };
-}
-
-function integer(value: unknown, fallback: number, max: number): number {
-	return typeof value === "number" && Number.isInteger(value)
-		? Math.max(0, Math.min(value, max))
-		: fallback;
+	});
+	const packed = packPage(
+		previews,
+		BROWSE_PAGE_LIMIT,
+		windowSlice.length > BROWSE_PAGE_LIMIT,
+		MAX_BROWSE_BYTES,
+		(returnedCount) => ({ i: start + returnedCount }),
+	);
+	return {
+		results: packed.results,
+		has_more: Boolean(packed.has_more),
+		...(packed.next_cursor ? { next_cursor: packed.next_cursor } : {}),
+	};
 }

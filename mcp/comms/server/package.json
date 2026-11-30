@@ -1,0 +1,72 @@
+{
+  "name": "@howaboua/agent-comms",
+  "version": "0.0.1",
+  "description": "Always-on Agent Comms server (Board + Notes), CLI, MCP server, session hooks, setup wizard and Web UI",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/IgorWarzocha/howaboua-agent-stuff.git",
+    "directory": "mcp/comms/server"
+  },
+  "files": [
+    "dist",
+    "web",
+    "src",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "exports": {
+    ".": {
+      "types": [
+        "./dist/api.d.ts",
+        "./src/api.ts"
+      ],
+      "bun": "./src/api.ts",
+      "default": "./dist/api.js"
+    },
+    "./client": {
+      "types": [
+        "./dist/http-client.d.ts",
+        "./src/http-client.ts"
+      ],
+      "bun": "./src/http-client.ts",
+      "default": "./dist/http-client.js"
+    },
+    "./settings": {
+      "types": [
+        "./dist/settings.d.ts",
+        "./src/settings.ts"
+      ],
+      "bun": "./src/settings.ts",
+      "default": "./dist/settings.js"
+    }
+  },
+  "bin": {
+    "agent-comms": "./dist/cli.js"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "check": "bun run lint && bun run typecheck",
+    "lint": "bun run format:check && oxlint --type-aware",
+    "format:check": "oxfmt --check 'src/**/*.ts' 'web/**/*.js' '*.json'",
+    "typecheck": "tsrs --noEmit",
+    "prepack": "bun run build",
+    "pack:dry": "npm pack --dry-run"
+  },
+  "dependencies": {
+    "@earendil-works/pi-ai": "1.7.0",
+    "@earendil-works/pi-coding-agent": "1.7.0",
+    "@howaboua/agent-comms-core": "0.0.1",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "dompurify": "3.5.0",
+    "marked": "18.2.1"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

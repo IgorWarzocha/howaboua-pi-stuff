@@ -232,7 +232,7 @@ export class BoardRuntime {
 			const server = resolvePiBoardServer(own.ownerFolder);
 			const target = server
 				? `${server.url}${server.boardId ? ` · ${server.boardId}` : ""}`
-				: "unconfigured (run `agent-board setup`)";
+				: "unconfigured (run `agent-comms setup`)";
 			return `Board server (${source}): ${target}${setting?.error ? `\n${setting.error}` : ""}`;
 		}
 		if (mode === "off")

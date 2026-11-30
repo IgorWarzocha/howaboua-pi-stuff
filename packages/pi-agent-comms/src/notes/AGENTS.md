@@ -1,10 +1,10 @@
 Notes: continuity/registration/shared saved reads. Optional public PCC only; guidance independent of PCC settings.
 
-Fresh idle bind: foreign plain `custom` startup metadata OK, `custom_message` conversation/Notes ownership/work not. Identity across all branches; child-only iff explicit validated inherited fork boundary. Public names native Pi IDs; reject literal `root` before routes/writes. Separate legacy/authenticated remote scopes; `/root` only `threadId === sessionId`. Unbound remote→native-matching backend pin, never inherited text.
+Fresh idle bind: foreign plain `custom` startup metadata OK, `custom_message` conversation/Notes ownership/work not. Identity across all branches; child-only iff explicit validated inherited fork boundary. Public names native Pi IDs; reject literal `root` before routes/writes.
 
-Saved reads: SQLite path hints only; verify native JSONL identity + family bind. Immutable ordinary family needs no live parent. Attachment routes/detach snapshots own addresses. Revisions branch-local. Keep hybrid bases/cache. `machine:local` relative to saved session. Public reader `.mjs` Node-only for Core, no Pi/TS.
+Saved reads: SQLite path hints only; verify native JSONL identity + family bind. Immutable ordinary family needs no live parent. Attachment routes/detach snapshots own addresses. Revisions branch-local. `machine:local` relative to saved session. Public reader `.mjs` Node-only for Core, no Pi/TS.
 
-History: local Pi JSONL or live family/attachment routes; no backend lookup/cached remote reads or history rewrite. Query-only→search before action-hint filtering; explicit action wins, filters never imply action. Notes canonical text = `structuredContent` with `outputSchema` through sharing/aliases/PCC. History canonical too. No synthesis from freshness/routing. Protected output Notes only.
+Notes & History: local Pi SQLite/JSONL, live family/attachment routes, or (for `notes` with `storage = "server"`) `@howaboua/agent-comms` HTTP server. No remote backend lookup or cached remote responses. Query-only→search in history; explicit action wins. Notes canonical text = `structuredContent` with `outputSchema` through sharing/aliases/PCC; history canonical too.
 
 FTS opt-in/derived/current session only. Explicit pruning may delete rows; reconcile committed JSONL prune generations before index (live SessionManager stale till restart). Rank retired visible user/assistant only: `trim=true` or compaction kept cut, not window ID. Untrimmed init/rollover keep live. No calls/results/thinking/custom metadata. Explicit live/tool scopes and shared reads literal; full canonical reads intact. Branch/window/tool selection before ranking; no raw FTS syntax or Notes search drift.
 

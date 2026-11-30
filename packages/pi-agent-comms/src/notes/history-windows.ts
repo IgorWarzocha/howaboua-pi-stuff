@@ -1,5 +1,10 @@
 import { setImmediate } from "node:timers/promises";
 import type { SessionEntry } from "@earendil-works/pi-coding-agent";
+import {
+	encodeCursor,
+	sliceCharsToFitBytes,
+} from "@howaboua/agent-comms-core/paging";
+import { MAX_READ_BYTES } from "@howaboua/agent-comms-core/response";
 import { buildTreeArchiveIndex } from "./tree-archive.js";
 import { windowDetails } from "./window-message.js";
 
@@ -8,30 +13,36 @@ interface HistoryItem {
 	item_id: string;
 	role: string;
 	tool_name?: string;
-	tool_namespace?: string;
 	render(): string;
 }
 
 /** Keep at most one in-flight render, independent of Pi's retained entry count. */
 export class HistoryPages {
 	private continuation:
-		| { item: WeakRef<HistoryItem>; rendered: string }
+		| { item: WeakRef<HistoryItem>; chars: string[]; rendered: string }
 		| undefined;
 
-	read(item: HistoryItem, offset: number, limit: number) {
+	read(item: HistoryItem, offset: number) {
 		const cached =
 			this.continuation?.item.deref() === item ? this.continuation : undefined;
 		const full = cached?.rendered ?? item.render();
-		const content = full.slice(offset, offset + limit);
-		const next = offset + content.length;
-		this.continuation =
-			next < full.length
-				? (cached ?? { item: new WeakRef(item), rendered: full })
-				: undefined;
+		const chars = cached?.chars ?? Array.from(full);
+		const shellBytes = 512;
+		const sliced = sliceCharsToFitBytes(
+			chars,
+			Math.min(offset, chars.length),
+			Math.max(512, MAX_READ_BYTES - shellBytes),
+		);
+		const hasMore = sliced.nextOffset < chars.length;
+		this.continuation = hasMore
+			? (cached ?? { item: new WeakRef(item), chars, rendered: full })
+			: undefined;
 		return {
-			content,
-			total_chars: full.length,
-			...(next < full.length ? { next_offset_chars: next } : {}),
+			content: sliced.text,
+			has_more: hasMore,
+			...(hasMore
+				? { next_cursor: encodeCursor({ o: sliced.nextOffset }) }
+				: {}),
 		};
 	}
 
@@ -193,14 +204,7 @@ export async function historyWindows(
 				window_id: windowId,
 				item_id: entry.id,
 				role: message.role === "toolResult" ? "tool" : message.role,
-				...(toolName
-					? {
-							tool_name: toolName,
-							...(["notes", "history"].includes(toolName)
-								? { tool_namespace: toolName }
-								: {}),
-						}
-					: {}),
+				...(toolName ? { tool_name: toolName } : {}),
 				render,
 			};
 			if (message.role === "user" || message.role === "assistant") {

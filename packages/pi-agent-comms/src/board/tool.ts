@@ -1,6 +1,6 @@
 import { defineTool } from "@earendil-works/pi-coding-agent";
 import type { Static } from "@earendil-works/pi-schema";
-import { serializeBoardToolResult } from "@howaboua/agent-board-core/response";
+import { serializeBoardToolResult } from "@howaboua/agent-comms-core/response";
 import { BoardParameters, parseBoardRequest } from "./contract.js";
 import type { BoardRuntime } from "./runtime/coordinator.js";
 

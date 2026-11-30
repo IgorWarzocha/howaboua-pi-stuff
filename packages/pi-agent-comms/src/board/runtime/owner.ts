@@ -116,7 +116,7 @@ export class BoardOwner {
 		if (request.operation === "board-catchup")
 			return own.enabled
 				? (
-						await import("@howaboua/agent-board-core/pi")
+						await import("@howaboua/agent-comms-core/pi")
 					).readPiSubscribedUpdates(caller, request.seen, boardAliases(ctx))
 				: [];
 		if (request.operation !== "board-call")
@@ -137,7 +137,7 @@ export class BoardOwner {
 						),
 					};
 		const active = new Map(this.getTurns().active);
-		const { executePiBoard } = await import("@howaboua/agent-board-core/pi");
+		const { executePiBoard } = await import("@howaboua/agent-comms-core/pi");
 		const result = await executePiBoard(
 			caller,
 			directory.map((member) => member.agentName),

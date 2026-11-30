@@ -4,20 +4,15 @@ import {
 	bool,
 	compile,
 	int,
-	nul,
 	obj,
 	opt,
 	str,
-	union,
 	unsafe,
 } from "@earendil-works/pi-schema";
 
-export const PROTECTED_NOTES_UNAVAILABLE =
-	"Protected notes unavailable here. Ask the user for a compatible Codex session.";
-
 const OPTIONAL_STRING = opt(str());
 const OPTIONAL_BOOLEAN = opt(bool());
-const MATCH = obj({ line_number: int(), line: str() }, { open: true });
+const OPTIONAL_INT = opt(int({ minimum: 0 }));
 
 // Pi codemode needs this declaration to return structuredContent rather than text.
 export const NOTES_OUTPUT_SCHEMA = {
@@ -25,53 +20,47 @@ export const NOTES_OUTPUT_SCHEMA = {
 	additionalProperties: true,
 };
 
+const NOTE_SUMMARY = obj(
+	{
+		path: str(),
+		agent: OPTIONAL_STRING,
+		updated_at: OPTIONAL_STRING,
+		bytes: OPTIONAL_INT,
+		match_count: OPTIONAL_INT,
+		snippets: opt(arr(str())),
+	},
+	{ open: true },
+);
+
 const NOTES_RESULT_SCHEMA = obj(
 	{
-		file: opt(
-			union([
-				obj(
-					{
-						path: str(),
-						content: OPTIONAL_STRING,
-						append_only: OPTIONAL_BOOLEAN,
-					},
-					{ open: true },
-				),
-				nul(),
-			]),
-		),
-		files: opt(
-			arr(
-				obj(
-					{
-						path: str(),
-						updated_at: OPTIONAL_STRING,
-						created_at: OPTIONAL_STRING,
-						matches: opt(arr(MATCH)),
-						truncated: OPTIONAL_BOOLEAN,
-						append_only: OPTIONAL_BOOLEAN,
-					},
-					{ open: true },
-				),
-			),
-		),
-		usage: OPTIONAL_STRING,
+		results: opt(arr(NOTE_SUMMARY)),
+		path: OPTIONAL_STRING,
+		agent: OPTIONAL_STRING,
+		updated_at: OPTIONAL_STRING,
+		content: OPTIONAL_STRING,
+		bytes: OPTIONAL_INT,
+		created: OPTIONAL_BOOLEAN,
+		deleted: OPTIONAL_BOOLEAN,
+		has_more: OPTIONAL_BOOLEAN,
+		next_cursor: OPTIONAL_STRING,
 		warnings: opt(arr(str())),
 		warning: OPTIONAL_STRING,
-		truncated: OPTIONAL_BOOLEAN,
 		read_only: OPTIONAL_BOOLEAN,
 		saved_at: OPTIONAL_STRING,
 		captured_at: OPTIONAL_STRING,
-		returns: OPTIONAL_STRING,
 		actions: opt(
 			unsafe<Record<string, string>>({
 				type: "object",
 				patternProperties: { "^.*$": str() },
 			}),
 		),
-		writes: OPTIONAL_STRING,
-		paths: OPTIONAL_STRING,
-		ranges: OPTIONAL_STRING,
+		rules: opt(
+			unsafe<Record<string, string>>({
+				type: "object",
+				patternProperties: { "^.*$": str() },
+			}),
+		),
 	},
 	{ open: false },
 );
@@ -85,7 +74,7 @@ export function noteResult(
 ): AgentToolResult<unknown> {
 	if (!notesResultSchemaValidator.check(payload))
 		throw new Error("Invalid Notes result. Reread before retrying a write.");
-	// Keep access and freshness warnings, but omit redundant storage bookkeeping.
+	// Keep access warnings, but omit redundant storage bookkeeping.
 	const {
 		read_only: _readOnly,
 		warning,
@@ -99,31 +88,9 @@ export function noteResult(
 			...(warning === undefined ? [] : [warning]),
 			...(additionalWarning === undefined ? [] : [additionalWarning]),
 		];
-	if (visible.file)
-		visible.file = {
-			path: visible.file.path,
-			...(visible.file.content === undefined
-				? {}
-				: { content: visible.file.content }),
-			...(visible.file.append_only === undefined
-				? {}
-				: { append_only: visible.file.append_only }),
-		};
-	if (visible.files)
-		visible.files = visible.files.map(
-			({ path, matches, truncated, append_only }) => ({
-				path,
-				...(matches === undefined ? {} : { matches }),
-				...(truncated === undefined ? {} : { truncated }),
-				...(append_only === undefined ? {} : { append_only }),
-			}),
-		);
-	const canonical = Object.fromEntries(
-		Object.entries(visible).filter(([, value]) => value !== undefined),
-	);
 	return {
-		content: [{ type: "text", text: JSON.stringify(canonical) }],
-		structuredContent: canonical,
+		content: [{ type: "text", text: JSON.stringify(visible) }],
+		structuredContent: visible,
 		details: {},
 	};
 }

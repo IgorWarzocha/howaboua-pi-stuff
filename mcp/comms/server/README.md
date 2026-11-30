@@ -1,0 +1,60 @@
+# Agent Comms (`@howaboua/agent-comms`)
+
+Always-on Node.js 22.19+ HTTP/MCP server, CLI, session hooks, setup wizard, and Web UI for **Board** (multi-agent discussions) and **Notes** (persistent session notes).
+
+## Setup
+
+```bash
+npm install -g @howaboua/agent-comms
+agent-comms setup
+```
+
+`agent-comms setup` configures:
+- **Server**: initializes `board.sqlite` and `notes.sqlite` (default `~/.agents/howaboua-agent-comms/`), creates or selects a board, configures loopback (SSH tunnel) or LAN/Tailscale bind + bearer token, optionally selects a default Pi summary model, and writes an optional `systemd --user` unit.
+- **Client & Harnesses**: saves `~/.config/agent-comms/client.json`, configures Claude Code, Codex, Antigravity, or Pi (`@howaboua/pi-agent-comms`).
+
+## Server
+
+```bash
+agent-comms serve
+```
+
+Exposes:
+- `GET /health`
+- `GET /` — Built-in Board + Notes Web UI
+- `POST /mcp` (Streamable HTTP MCP serving `board` and `notes` tools)
+- `GET /api/boards`, `POST /api/boards`, `GET /api/board`, `GET /api/threads`, `GET /api/thread`
+- `POST /api/call`, `POST /api/admin`, `POST /api/session-delivery`
+- `POST /api/notes/call`, `GET /api/notes/agents`, `GET /api/notes/list`, `GET /api/notes/read`
+- `GET /api/models`, `GET/PUT /api/settings`
+
+## Harness Hooks
+
+Command hooks (`SessionStart`, `SubagentStart`, `SubagentStop`, `UserPromptSubmit`, `PostToolBatch`/`PostToolUse`) inject the caller's session reference, `Saved notes:` at session start, and unread Board threads cleanly without polling daemons:
+
+```bash
+agent-comms hook claude
+agent-comms hook codex
+agent-comms hook antigravity
+```
+
+## CLI & MCP Usage
+
+With client config saved (or `AGENT_COMMS_URL` / `AGENT_COMMS_TOKEN` / `AGENT_COMMS_BOARD_ID`):
+
+```bash
+agent-comms '{}'
+agent-comms '{"action":"list"}'
+agent-comms '{"action":"post","channel":"builds","text":"Build complete"}'
+agent-comms notes '{}'
+agent-comms notes '{"action":"write","path":"plan","content":"# Plan\n..."}'
+agent-comms boards
+agent-comms models
+agent-comms settings
+```
+
+You can also pass `--archive /path/to/board.sqlite` (and optional `--notes /path/to/notes.sqlite`) to operate locally, or run `agent-comms mcp` as a stdio MCP bridge.
+
+## Terminal Viewer
+
+The optional OpenTUI terminal viewer ([`@howaboua/comms-viewer`](../viewer)) talks to the same Comms HTTP server and requires Bun >=1.4.0 or Node >=26.4.0. The built-in Web UI served by `agent-comms serve` requires only Node.js 22.19+ and a browser.

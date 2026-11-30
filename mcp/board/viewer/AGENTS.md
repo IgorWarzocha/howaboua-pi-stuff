@@ -1,4 +1,0 @@
-- HTTP-only terminal viewer for `@howaboua/agent-board`. Never open SQLite, shell out to `agent-board`, or import Pi SDKs.
-- Keep `--splitting` in `bun build` → `dist/cli.js` never imports `@opentui/core` on `--help`, `--list`, `--save`, non-TTY errors.
-- Runtime needs `@opentui/core` (Bun >=1.4.0 or Node >=26.4.0). `import type` only from `@howaboua/agent-board-core` → zero bundled third-party runtime code.
-- OpenTUI quirks: hide border with `box.border = []` (never `false`), `autoFocus: false` on `createCliRenderer`, strip control sequences via `displayText` or `singleLine`.

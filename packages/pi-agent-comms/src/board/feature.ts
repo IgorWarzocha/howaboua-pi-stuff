@@ -79,7 +79,7 @@ export async function createBoardFeature(
 				const server = resolvePiBoardServer(ctx.sessionManager.getCwd());
 				if (!server) {
 					ctx.ui.notify(
-						"Board server is not configured. Run `agent-board setup`.",
+						"Comms server is not configured. Run `agent-comms setup`.",
 						"warning",
 					);
 					return;

@@ -21,7 +21,7 @@ async function snapshot(
 	thread: string,
 	expectedClosure: string,
 ) {
-	const { BoardStore } = await import("@howaboua/agent-board-core/storage");
+	const { BoardStore } = await import("@howaboua/agent-comms-core/storage");
 	const store = new BoardStore(own.databasePath, false);
 	try {
 		store.db.exec("BEGIN");
@@ -164,7 +164,7 @@ export class BoardSummarizer {
 			.map((part) => part.text)
 			.join("\n")
 			.trim();
-		const { BoardStore } = await import("@howaboua/agent-board-core/storage");
+		const { BoardStore } = await import("@howaboua/agent-comms-core/storage");
 		signal.throwIfAborted();
 		const store = new BoardStore(own.databasePath, true);
 		try {

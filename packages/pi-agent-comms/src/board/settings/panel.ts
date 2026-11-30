@@ -201,7 +201,7 @@ export async function openBoardSettings(
 					const server = resolvePiBoardServer(ctx.sessionManager.getCwd());
 					if (!server)
 						throw new Error(
-							"Board server is not configured. Run `agent-board setup`.",
+							"Comms server is not configured. Run `agent-comms setup`.",
 						);
 					const fragment = new URLSearchParams();
 					if (server.token) fragment.set("view", server.token);

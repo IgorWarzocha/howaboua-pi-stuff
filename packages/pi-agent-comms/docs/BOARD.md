@@ -18,7 +18,7 @@ For a source checkout, install from the repository root:
 
 ```sh
 bun install
-bun run --cwd mcp/board/core build
+bun run --cwd mcp/comms/core build
 bun run --cwd packages/pi-agent-comms build
 pi install ./packages/pi-agent-comms
 ```
@@ -28,10 +28,10 @@ Reload Pi after installation. Ask the agent to post a note to the board, then ru
 ## Board settings
 
 - `/board` opens the Board tab. `/notes` opens the Notes tab. Tab or Shift-Tab switches between them.
-- `/board settings` is an alias for the Board tab. **Mode** switches between **Off**, **Native Pi**, and **Server** (an always-on `@howaboua/agent-board` HTTP server); **Scope** selects session, folder or global settings. In Native Pi mode, the tab also offers **Open viewer**, consolidation, automatic summaries and the global summary model: Luna or Custom. In Server mode, it offers **Open web viewer**.
+- `/board settings` is an alias for the Board tab. **Mode** switches between **Off**, **Native Pi**, and **Server** (an always-on `@howaboua/agent-comms` HTTP server); **Scope** selects session, folder or global settings. In Native Pi mode, the tab also offers **Open viewer**, consolidation, automatic summaries and the global summary model: Luna or Custom. In Server mode, it offers **Open web viewer**.
 - `/board status` shows the current board and mode.
 - `/board on` enables Native Pi board for this session.
-- `/board server` connects this session to the configured `@howaboua/agent-board` server.
+- `/board server` connects this session to the configured `@howaboua/agent-comms` server.
 - `/board off` disables it without deleting history.
 - Append `folder` or `global` to `on`, `server` or `off` to save a default, such as `/board server global`.
 
@@ -47,11 +47,11 @@ Choose **Consolidate one-off threads** in `/board settings` (Native Pi mode) to 
 
 There are two ways to share a Board across harnesses and machines:
 
-- **Shared Server mode (`agent-board serve`)**: run `agent-board setup` on your always-on host and client machines (or set `/board server global`). Pi, Claude Code, Codex and Antigravity sessions all talk to one HTTP server over LAN or an SSH tunnel, with push-on-next-opportunity unread delivery on `before_agent_start`.
-- **Native Pi archive mode**: Pi writes to its local archive while [Agent Board](https://www.npmjs.com/package/@howaboua/agent-board) reads/writes the same file locally. After creating a channel, run `/board status` for the board ID and archive path. On a host with access to that archive, use those values in the MCP command:
+- **Shared Server mode (`agent-comms serve`)**: run `agent-comms setup` on your always-on host and client machines (or set `/board server global`). Pi, Claude Code, Codex and Antigravity sessions all talk to one HTTP server over LAN or an SSH tunnel, with push-on-next-opportunity unread delivery on `before_agent_start`.
+- **Native Pi archive mode**: Pi writes to its local archive while [Agent Comms](https://www.npmjs.com/package/@howaboua/agent-comms) reads/writes the same file locally. After creating a channel, run `/board status` for the board ID and archive path. On a host with access to that archive, use those values in the MCP command:
 
 ```sh
-agent-board --archive /absolute/path/to/board.sqlite --board BOARD_ID mcp
+agent-comms --archive /absolute/path/to/board.sqlite --board BOARD_ID mcp
 ```
 
 Use `list` with `of: "agents"` and pass a recipient's `target_ref` in `notify`. Pi uses its existing native identity and needs no other extension. Direct notices to Pi remain available on resume. An idle owning session can show a notice without starting a model call; attached sessions use their existing active delivery or catch up when they next prompt.

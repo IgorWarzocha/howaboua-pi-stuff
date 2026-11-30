@@ -27,8 +27,8 @@ These tools run without a Pi session.
 
 | Tool                               | What it does                                                                          |
 | ---------------------------------- | ------------------------------------------------------------------------------------- |
-| [Agent Board](./mcp/board/server)  | Always-on Board server, setup wizard, MCP/HTTP/CLI surfaces, harness hooks and Web UI |
-| [Board Viewer](./mcp/board/viewer) | Browse and manage a Board HTTP server in the terminal                                 |
+| [Agent Comms](./mcp/comms/server)  | Always-on Board + Notes server, setup wizard, MCP/HTTP/CLI surfaces, harness hooks and Web UI |
+| [Comms Viewer](./mcp/comms/viewer) | Browse and manage a Comms HTTP server in the terminal                                         |
 | [Better Skills](./mcp/skills)      | Search and read local skills and their references over MCP or the command line        |
 
 ## Herdr

@@ -32,40 +32,40 @@
         "web-tree-sitter": "0.27.2",
       },
     },
-    "mcp/board/core": {
-      "name": "@howaboua/agent-board-core",
+    "mcp/comms/core": {
+      "name": "@howaboua/agent-comms-core",
       "version": "0.0.1",
       "dependencies": {
         "@earendil-works/pi-schema": "1.7.0",
         "unicode-case-folding": "1.1.2",
       },
     },
-    "mcp/board/server": {
-      "name": "@howaboua/agent-board",
+    "mcp/comms/server": {
+      "name": "@howaboua/agent-comms",
       "version": "0.0.1",
       "bin": {
-        "agent-board": "./dist/cli.js",
+        "agent-comms": "./dist/cli.js",
       },
       "dependencies": {
         "@earendil-works/pi-ai": "1.7.0",
         "@earendil-works/pi-coding-agent": "1.7.0",
-        "@howaboua/agent-board-core": "0.0.1",
+        "@howaboua/agent-comms-core": "0.0.1",
         "@modelcontextprotocol/sdk": "1.32.2",
         "dompurify": "3.5.0",
         "marked": "18.2.1",
       },
     },
-    "mcp/board/viewer": {
-      "name": "@howaboua/board-viewer",
+    "mcp/comms/viewer": {
+      "name": "@howaboua/comms-viewer",
       "version": "0.0.1",
       "bin": {
-        "board-viewer": "./dist/cli.js",
+        "comms-viewer": "./dist/cli.js",
       },
       "dependencies": {
         "@opentui/core": "0.9.9",
       },
       "devDependencies": {
-        "@howaboua/agent-board-core": "0.0.1",
+        "@howaboua/agent-comms-core": "0.0.1",
       },
     },
     "mcp/skills": {
@@ -85,7 +85,7 @@
       "version": "0.0.8",
       "dependencies": {
         "@earendil-works/pi-schema": "1.7.0",
-        "@howaboua/agent-board-core": "0.0.1",
+        "@howaboua/agent-comms-core": "0.0.1",
         "better-sqlite3": "13.2.0",
         "dompurify": "3.5.0",
         "marked": "18.2.1",
@@ -845,13 +845,13 @@
 
     "@hono/node-server": ["@hono/node-server@2.1.11", "", { "peerDependencies": { "hono": "^4 || ^5.0.0-0" } }, "sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog=="],
 
-    "@howaboua/agent-board": ["@howaboua/agent-board@workspace:mcp/board/server"],
+    "@howaboua/agent-comms": ["@howaboua/agent-comms@workspace:mcp/comms/server"],
 
-    "@howaboua/agent-board-core": ["@howaboua/agent-board-core@workspace:mcp/board/core"],
+    "@howaboua/agent-comms-core": ["@howaboua/agent-comms-core@workspace:mcp/comms/core"],
 
     "@howaboua/better-skills": ["@howaboua/better-skills@workspace:mcp/skills"],
 
-    "@howaboua/board-viewer": ["@howaboua/board-viewer@workspace:mcp/board/viewer"],
+    "@howaboua/comms-viewer": ["@howaboua/comms-viewer@workspace:mcp/comms/viewer"],
 
     "@howaboua/pi-agent-comms": ["@howaboua/pi-agent-comms@workspace:packages/pi-agent-comms"],
 

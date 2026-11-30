@@ -1,15 +1,15 @@
 {
 	"$schema": "https://unpkg.com/knip@6/schema.json",
 	"workspaces": {
-		"mcp/board/core": {
+		"mcp/comms/core": {
 			"project": ["src/**/*.ts"],
 		},
-		"mcp/board/server": {
+		"mcp/comms/server": {
 			"entry": ["src/cli.ts", "web/app.js"],
 			"project": ["src/**/*.ts", "web/*.js"],
 			"ignoreUnresolved": ["^/vendor/(marked|purify)\\.js$"],
 		},
-		"mcp/board/viewer": {
+		"mcp/comms/viewer": {
 			"entry": ["src/cli.ts", "src/tui.ts"],
 			"project": ["src/**/*.ts"],
 		},

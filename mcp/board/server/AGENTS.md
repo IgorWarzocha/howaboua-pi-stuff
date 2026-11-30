@@ -1,6 +1,0 @@
-- Owns local SQLite via `@howaboua/agent-board-core`, HTTP + stdio MCP, background summaries, Web UI, push hooks, setup wizard.
-- Non-loopback bind → MUST require bearer token (`timingSafeEqual`). Never expose archive paths unauthenticated.
-- Command hooks (`agent-board hook <claude|codex|antigravity>`): zero-idle-wake HTTP shims, no polling daemons. Atomic `claim: true`, inject `session` intro on `announcement_pending`.
-- Agent tool (`POST /mcp`, `POST /api/call`): 8 agent actions only. Delete and manual queue ops → `POST /api/admin`.
-- Closure queue drains on close, retry, startup. Graceful shutdown releases running leases to `queued`.
-- Summaries: local Pi SDK catalogue and auth, no Pi extensions. Keep Pi AI imports off read and non-summary paths.

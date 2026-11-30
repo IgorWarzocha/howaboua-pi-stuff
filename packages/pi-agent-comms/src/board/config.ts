@@ -3,8 +3,8 @@ import { resolve } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import {
 	normalizeServerUrl,
-	resolveBoardClientConnection,
-} from "@howaboua/agent-board-core/client-config";
+	resolveCommsClientConnection,
+} from "@howaboua/agent-comms-core/client-config";
 import {
 	COMMS_SETTINGS_FILE,
 	isSettingsObject as object,
@@ -149,7 +149,7 @@ export function resolvePiBoardServer(
 ): BoardServerConfig | undefined {
 	const configured = readBoardConfig(folder).server;
 	if (configured) return configured;
-	const client = resolveBoardClientConnection();
+	const client = resolveCommsClientConnection();
 	if (!client) return undefined;
 	return {
 		url: client.url,

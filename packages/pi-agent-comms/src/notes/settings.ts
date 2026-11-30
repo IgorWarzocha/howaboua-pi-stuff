@@ -23,9 +23,12 @@ export const NEW_WINDOW_REQUESTS = [
 export type NewWindowRequests = (typeof NEW_WINDOW_REQUESTS)[number];
 export const ROLLOVER_TAILS = ["off", "conversation", "full"] as const;
 export type RolloverTailMode = (typeof ROLLOVER_TAILS)[number];
+export const NOTES_STORAGE_MODES = ["local", "server"] as const;
+export type NotesStorageMode = (typeof NOTES_STORAGE_MODES)[number];
 const DEFAULT_MODEL_WHITELIST = ["gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-luna"];
 export interface NotesSettings {
 	active: "all" | "whitelist" | "off";
+	storage: NotesStorageMode;
 	modelWhitelist: string[];
 	normalCompaction: boolean;
 	noteSaveMarkers: boolean;
@@ -95,6 +98,7 @@ function readSettings(
 		return (
 			readLegacySettings(preferences()) ?? {
 				active: "off",
+				storage: "local",
 				modelWhitelist: [...DEFAULT_MODEL_WHITELIST],
 				normalCompaction: false,
 				rankedHistorySearch: false,
@@ -121,6 +125,12 @@ function readSettings(
 		throw new Error(
 			`Invalid active setting in ${path}. Use "all", "whitelist" or "off", then reload Pi.`,
 		);
+	const rawStorage = "storage" in settings ? settings.storage : "local";
+	if (rawStorage !== "local" && rawStorage !== "server")
+		throw new Error(
+			`Invalid storage setting in ${path}. Use "local" or "server", then reload Pi.`,
+		);
+	const storage: NotesStorageMode = rawStorage;
 	const modelWhitelist =
 		"modelWhitelist" in settings
 			? settings.modelWhitelist
@@ -182,6 +192,7 @@ function readSettings(
 		);
 	return {
 		active,
+		storage,
 		modelWhitelist,
 		normalCompaction: settings.normalCompaction,
 		rankedHistorySearch,
@@ -236,6 +247,7 @@ function readLegacySettings(
 		"taskBoundaryReminder" in value ? value["taskBoundaryReminder"] : 0;
 	return {
 		active: "all",
+		storage: "local",
 		modelWhitelist: [...DEFAULT_MODEL_WHITELIST],
 		normalCompaction: value["continuity"] === "notes-and-compaction",
 		rankedHistorySearch: false,

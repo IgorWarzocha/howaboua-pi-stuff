@@ -2,10 +2,10 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
+import { SESSION_REF } from "@howaboua/agent-comms-core";
 import { type BoardParams, MUTATIONS } from "../contract.js";
 import { type BoardServerConfig, resolvePiBoardServer } from "../config.js";
 
-const SESSION_REF = /^\/session\/[0-9a-f]{32}$/;
 const POST_ID =
 	/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -96,7 +96,7 @@ export class PiServerBoardClient {
 		const server = resolvePiBoardServer(ctx.sessionManager.getCwd());
 		if (!server)
 			throw new Error(
-				"Board server is not configured. Run `agent-board setup` or set board.server in pi-agent-comms.json.",
+				"Comms server is not configured. Run `agent-comms setup` or set board.server in pi-agent-comms.json.",
 			);
 		return server;
 	}
@@ -150,10 +150,8 @@ export class PiServerBoardClient {
 					Object.entries(params).filter(([key]) => key !== "board"),
 				)
 			: params;
-		const isBoardIndex =
-			action === "list" && "of" in params && params.of === "boards";
 		const sessionRef =
-			!isBoardIndex && targetBoard
+			targetBoard && action !== undefined && MUTATIONS.has(action)
 				? await this.ensureSessionRef(server, targetBoard, sessionId, signal)
 				: undefined;
 		return postJson<Record<string, unknown>>(

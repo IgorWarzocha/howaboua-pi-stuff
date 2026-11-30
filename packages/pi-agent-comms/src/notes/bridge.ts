@@ -19,16 +19,6 @@ export interface LookupQuery {
 	params: Record<string, unknown>;
 }
 
-/** Raw backend response, not a reconstructed ciphertext or an old delivery receipt. */
-export interface CachedResponse {
-	query: LookupQuery;
-	bytes: Uint8Array;
-	source: string;
-	encoding: string;
-	fetchedAt: number;
-	coverage: "complete" | "partial" | "unknown";
-}
-
 export interface WindowIdentity {
 	firstWindowId: string;
 	currentWindowId: string;
@@ -48,17 +38,8 @@ export interface NoteSnapshotData {
 	}>;
 }
 
-/** JSON-safe raw provenance. Projection belongs to the requesting runtime. */
-export interface SerializedCachedResponse extends Omit<
-	CachedResponse,
-	"bytes"
-> {
-	bytesBase64: string;
-}
-
 export interface SharedNotesDetails {
 	codexHistoryNotes: Record<string, unknown>;
-	externalNotesResponses?: SerializedCachedResponse[];
 	notesCompactionRouted?: true;
 }
 
@@ -90,21 +71,6 @@ export interface NotesBridge {
 	loadSavedSession?: import("./context-sharing.js").SavedSessionLoader;
 	/** Preserve the owner's chronological entry while enabling developer-role delivery. */
 	prepareReminder?(entry: CustomMessageEntryDraft): CustomMessageEntryDraft;
-	lookup?(
-		query: LookupQuery,
-		ctx: ExtensionContext,
-		signal?: AbortSignal,
-	): Promise<readonly CachedResponse[]>;
-	canProject?(ctx: ExtensionContext): boolean;
-	/** Fresh current-call delivery, including original exec ancestry when nested. */
-	projectResult?(
-		result: AgentToolResult<unknown>,
-		responses: readonly CachedResponse[],
-		callId: string,
-		ctx: ExtensionContext,
-		signal?: AbortSignal,
-		relay?: boolean,
-	): Promise<AgentToolResult<unknown>>;
 	agentName?(ctx: ExtensionContext): string;
 	/** Optional family routing. undefined means this agent owns the requested path. */
 	route?(
@@ -122,11 +88,4 @@ export interface OwnerRequest {
 		owner: Pick<NotesOwner, "projectMessages" | "projectBranch">,
 	): void;
 	reply(owner: NotesOwner): void;
-}
-
-export function queryKey(query: LookupQuery): string {
-	return JSON.stringify([
-		query.namespace,
-		Object.entries(query.params).sort(([a], [b]) => a.localeCompare(b)),
-	]);
 }

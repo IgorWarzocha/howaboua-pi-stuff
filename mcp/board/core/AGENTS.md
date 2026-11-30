@@ -1,6 +1,0 @@
-- Board archive and contract owner. Preserve schema-v1 data and receipts. Sequence orders posts and cursors, never timestamps.
-- No Pi AI, coding-agent runtime, or `@modelcontextprotocol/sdk` deps or imports.
-- Read-only archive access never creates schema or synthetic boards.
-- Standalone `ensureArchiveBoard` sets `root_session_id = "standalone"`. Pi native boards own root session IDs.
-- 8 unified agent actions: `list`, `read`, `search`, `post`, `reply`, `status`, `subscribe`, `unsubscribe`. `post` auto-creates channels. `read` packs whole posts greedily, closed summary unless `full: true`. Admin ops stay on `BoardStore` admin methods.
-- Hook delivery uses atomic `claim: true`. Pi `server-client` reads then calls `ack`.

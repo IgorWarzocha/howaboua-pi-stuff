@@ -3,18 +3,15 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import {
-	contextAgentIdentity,
-	contextAgentNames,
-	contextStorageAgentName,
-} from "./agent-identity.js";
+import { parseCanonicalNotePath } from "@howaboua/agent-comms-core/notes-store";
+import { contextAgentIdentity, contextAgentNames } from "./agent-identity.js";
 import { useHistory } from "./history.js";
 import type { HistorySearch } from "./history-search.js";
 import type { NotesLifecycle } from "./lifecycle.js";
 import { noteResult } from "./note-result.js";
-import { normalizeNoteParams, readNotes } from "./note-query.js";
-import { collectNotes, writeNote } from "./notes.js";
-import { lookupNotes } from "./notes-lookup.js";
+import { canonicalPath, normalizeNoteParams, readNotes } from "./note-query.js";
+import { appendNoteReceipt, collectNotes, mutateLocalNote } from "./notes.js";
+import { executeServerNotes } from "./server-client.js";
 import {
 	readSharedHistory,
 	readSharedNotes,
@@ -29,6 +26,8 @@ import {
 	result,
 } from "./tool-contracts.js";
 
+const WRITE_ACTIONS = new Set(["write", "append", "delete"]);
+
 export function createQueryExecutor(
 	pi: ExtensionAPI,
 	store: NotesStore,
@@ -40,17 +39,18 @@ export function createQueryExecutor(
 		if (!lifecycle.active && !shared)
 			throw new Error("Notes inactive. Ask the user to check /notes.");
 	};
+
 	async function notes(
 		callId: string,
 		input: unknown,
 		signal: AbortSignal | undefined,
 		ctx: ExtensionContext,
 	): Promise<AgentToolResult<unknown>> {
-		input = prepareNotesArguments(input);
-		const help = queryHelp("notes", input);
+		const prepared = prepareNotesArguments(input);
+		const help = queryHelp("notes", prepared);
 		if (help) return help;
 		assertActive();
-		const raw = queryArguments("notes", input);
+		const raw = queryArguments("notes", prepared);
 		if (!shared) {
 			let unavailable: unknown;
 			try {
@@ -87,32 +87,88 @@ export function createQueryExecutor(
 			}
 			if (unavailable) throw unavailable;
 		}
+
 		const identity = contextAgentIdentity(ctx);
-		const storageAgent = contextStorageAgentName(identity);
 		const localRaw = { ...raw };
-		for (const key of ["path", "prefix", "path_prefix"]) {
+		for (const key of ["path", "prefix", "path_prefix", "agent"]) {
 			const value = localRaw[key];
 			if (typeof value !== "string") continue;
 			const alias = contextAgentNames(identity).find(
 				(name) =>
-					value === `${name}/notes` || value.startsWith(`${name}/notes/`),
+					value === name ||
+					value === `${name}/notes` ||
+					value.startsWith(`${name}/notes/`),
 			);
 			if (alias)
 				localRaw[key] = `${identity.agentName}${value.slice(alias.length)}`;
 		}
 		const agent = lifecycle.agent(ctx);
-		const params = queryArguments(
-			"notes",
-			normalizeNoteParams(localRaw, agent),
-		);
 		if (signal?.aborted) throw new Error("Note operation cancelled");
+
+		if (lifecycle.storage === "server" && !shared) {
+			const serverRequest: Record<string, unknown> = { ...prepared };
+			if (typeof serverRequest["agent"] === "string") {
+				const alias = contextAgentNames(identity).find(
+					(name) => serverRequest["agent"] === name,
+				);
+				if (alias) serverRequest["agent"] = agent;
+			}
+			const serverResponse = await executeServerNotes(
+				ctx,
+				agent,
+				serverRequest,
+				signal,
+			);
+			const publicAction = String(serverRequest["action"] ?? "");
+			if (!WRITE_ACTIONS.has(publicAction)) return noteResult(serverResponse);
+			const parsed =
+				typeof serverResponse["path"] === "string"
+					? parseCanonicalNotePath(serverResponse["path"])
+					: undefined;
+			const relPath =
+				parsed?.relPath ?? canonicalPath(serverRequest["path"], agent);
+			const content =
+				typeof serverRequest["content"] === "string"
+					? serverRequest["content"]
+					: "";
+			appendNoteReceipt(
+				pi,
+				store,
+				ctx,
+				`${agent}/notes/`,
+				relPath,
+				content,
+				publicAction === "delete" ? "delete" : "replace",
+				Date.now(),
+				Date.now(),
+				lifecycle.windows.current?.currentWindowId ?? "",
+				lifecycle.runId,
+			);
+			return {
+				...noteResult(serverResponse),
+				details: {
+					notesCompaction: {
+						protocol: 1,
+						saved: true,
+						runId: lifecycle.runId,
+					},
+				},
+			};
+		}
+
+		const params = normalizeNoteParams(localRaw, agent);
+		const action = String(params["action"] ?? "");
 		if (
-			params["action"] === "write_file" ||
-			params["action"] === "append_to_file"
-		)
+			action === "write_file" ||
+			action === "write" ||
+			action === "append_to_file" ||
+			action === "append" ||
+			action === "delete_file" ||
+			action === "delete"
+		) {
 			return {
 				...noteResult(
-					writeNote(
+					mutateLocalNote(
 						pi,
 						store,
 						params,
@@ -135,37 +191,11 @@ export function createQueryExecutor(
 							}),
 				},
 			};
-		const notes = collectNotes(store, ctx.sessionManager.getBranch());
-		const local = readNotes(notes, params, agent);
-		if (
-			params["action"] === "read_file" &&
-			notes.get(params["path"] as string)?.mode === "replace"
-		)
-			return noteResult(local);
-		const prefix = String(params["prefix"] ?? params["path_prefix"] ?? "");
-		const replacementsInScope =
-			params["action"] !== "read_file" &&
-			[...notes.values()].some(
-				(note) => note.mode === "replace" && note.path.startsWith(prefix),
-			);
-		const remoteParams = { ...params };
-		for (const field of ["path", "prefix", "path_prefix"])
-			if (typeof remoteParams[field] === "string")
-				remoteParams[field] =
-					`${storageAgent}/notes${remoteParams[field] ? `/${remoteParams[field]}` : ""}`;
-		return lookupNotes(
-			pi,
-			store,
-			lifecycle,
-			{ namespace: "notes", params: remoteParams },
-			local,
-			callId,
-			ctx,
-			signal,
-			shared,
-			replacementsInScope,
-		);
+		}
+		const savedNotes = collectNotes(store, ctx.sessionManager.getBranch());
+		return noteResult(readNotes(savedNotes, params, agent));
 	}
+
 	async function history(
 		callId: string,
 		input: unknown,
@@ -225,7 +255,7 @@ export function createQueryExecutor(
 			)
 		)
 			throw new Error(
-				"Agent history unavailable. Omit agent_name for local history or request an accessible handoff.",
+				"Agent history unavailable. Omit agent for local history or request an accessible handoff.",
 			);
 		signal?.throwIfAborted();
 		return result(
@@ -240,5 +270,6 @@ export function createQueryExecutor(
 			),
 		);
 	}
+
 	return { notes, history };
 }

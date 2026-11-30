@@ -50,7 +50,7 @@
   },
   "dependencies": {
     "@earendil-works/pi-schema": "1.7.0",
-    "@howaboua/agent-board-core": "0.0.1",
+    "@howaboua/agent-comms-core": "0.0.1",
     "better-sqlite3": "13.2.0",
     "dompurify": "3.5.0",
     "marked": "18.2.1",

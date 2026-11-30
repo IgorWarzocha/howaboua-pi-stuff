@@ -171,8 +171,6 @@ export function registerContextSharingService(
 				return false;
 			};
 			check();
-			if (binding.storage === "remote")
-				throw new Error("New shared agents require local Notes storage");
 			// Auth can yield to input or a session switch; the live owner commits only while still fresh.
 			if (!check()) pi.appendEntry(CONTEXT_AGENT_ENTRY, identity);
 			return identity;
@@ -275,8 +273,6 @@ export function registerContextSharingService(
 					get: () => savedSessionLoader?.find?.bind(savedSessionLoader),
 				},
 			),
-			requiresRemoteScope: (ctx: ExtensionContext) =>
-				router?.requiresRemoteScope?.(ctx) ?? false,
 		},
 	);
 }

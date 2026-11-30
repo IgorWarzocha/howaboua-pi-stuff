@@ -6,7 +6,6 @@ import type {
 	SharedContextRequest,
 	SharedContextResult,
 } from "@howaboua/pi-agent-comms/context-sharing";
-import { attachmentOwner, attachmentRoutes } from "./attachment-protocol.js";
 import type { AgentBoard } from "./board/host.js";
 import type { AgentFleet } from "./fleet/index.js";
 import { connectNotesContextSharing } from "./notes-discovery.js";
@@ -90,29 +89,17 @@ export async function registerSharedAgentContext(
 			savedContextLoader(fleet),
 		);
 		unregister = notes()?.registerRouter(
-			Object.assign(
-				async (
-					context: ExtensionContext,
-					request: SharedContextRequest,
-					signal?: AbortSignal,
-				) => {
-					return shared.handle(
-						context,
-						{ operation: "context", request, visited: [] },
-						signal,
-					) as Promise<SharedContextResult>;
-				},
-				{
-					requiresRemoteScope: (context: ExtensionContext) =>
-						attachmentOwner(context)?.context?.controller.storage ===
-							"remote" ||
-						attachmentRoutes(context).some(
-							(route) =>
-								route.phase === "ready" &&
-								route.plan.context?.target.storage === "remote",
-						),
-				},
-			),
+			async (
+				context: ExtensionContext,
+				request: SharedContextRequest,
+				signal?: AbortSignal,
+			) => {
+				return shared.handle(
+					context,
+					{ operation: "context", request, visited: [] },
+					signal,
+				) as Promise<SharedContextResult>;
+			},
 		);
 	};
 	pi.on("session_start", async () => {

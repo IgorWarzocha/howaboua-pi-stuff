@@ -3,7 +3,7 @@ import { binding, type BoardBinding } from "../identity.js";
 import type { BoardEnvelope } from "../protocol.js";
 
 type Notice = Extract<BoardEnvelope, { operation: "board-notify" }>["notice"];
-type BoardKernel = typeof import("@howaboua/agent-board-core/pi");
+type BoardKernel = typeof import("@howaboua/agent-comms-core/pi");
 type OwnerScope = {
 	key: string;
 	lifetime: AbortController;
@@ -72,7 +72,7 @@ export class BoardExternalNotices {
 		try {
 			await previous;
 			delete scope.previousStop;
-			const kernel = await import("@howaboua/agent-board-core/pi");
+			const kernel = await import("@howaboua/agent-comms-core/pi");
 			if (
 				scope.lifetime.signal.aborted ||
 				revision !== scope.revision ||

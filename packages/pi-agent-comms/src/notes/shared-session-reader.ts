@@ -42,26 +42,8 @@ export function createSharedSessionReader(
 		let result: Record<string, unknown>;
 		if (access.namespace === "notes") {
 			const normalized = normalizeNoteParams(query, native);
-			const isRead = normalized["action"] === "read_file";
-			const notes = isRead ? collectNotes(store, session.branch) : undefined;
-			const replacement =
-				notes?.get(String(normalized["path"]))?.mode === "replace";
-			// Never replace a merged hybrid read with a local-only saved branch.
-			if (
-				!replacement &&
-				(savedNotesIdentity(session).storage === "remote" ||
-					session.branch.some(
-						(entry) =>
-							entry.type === "custom" &&
-							entry.customType === "notes-compaction:cache:v1",
-					))
-			)
-				return;
-			result = readNotes(
-				notes ?? collectNotes(store, session.branch),
-				normalized,
-				outputAgent,
-			);
+			const notes = collectNotes(store, session.branch);
+			result = readNotes(notes, normalized, outputAgent);
 		} else
 			result = await useHistory(
 				session.branch,

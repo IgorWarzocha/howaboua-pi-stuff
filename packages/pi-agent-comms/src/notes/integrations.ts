@@ -157,7 +157,7 @@ export async function registerNotesCompactionIntegration(
 	return prepareProviderWindow;
 }
 
-export function optionalPccMissing(error: unknown): boolean {
+function optionalPccMissing(error: unknown): boolean {
 	return (
 		error instanceof Error &&
 		"code" in error &&
