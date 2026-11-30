@@ -1,8 +1,8 @@
 import {
 	formatUserAgent,
 	type ClientIdentity,
-} from "@earendil-works/pi-ai/utils/identity";
-import type { ProviderHeaders } from "@earendil-works/pi-ai";
+	type ProviderHeaders,
+} from "@earendil-works/pi-ai";
 
 export {
 	extractAccountId,
