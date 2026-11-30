@@ -38,7 +38,7 @@ export function codexStreamMaxRetries(
 	return Math.min(Math.floor(configured), MAX_STREAM_MAX_RETRIES);
 }
 
-export function retryAdviceRecoveryBudgetError(
+function retryAdviceRecoveryBudgetError(
 	error: unknown,
 ): NonRetryableProviderError {
 	const requestedDelayMs = codexStreamRetryDelay(error);
@@ -58,11 +58,14 @@ export class CodexRecoveryBudget {
 	private adviceController: AbortController | undefined;
 	private adviceTimer: ReturnType<typeof setTimeout> | undefined;
 	private readonly callerSignal: AbortSignal | undefined;
+	private readonly maxRetryDelayMs: number;
 	recoveryDeadlineAt: number | undefined;
 	recoveryController: AbortController | undefined;
 	private recoveryTimer: ReturnType<typeof setTimeout> | undefined;
-	constructor(callerSignal?: AbortSignal) {
-		this.callerSignal = callerSignal;
+	constructor(options: OpenAICodexStreamOptions) {
+		this.callerSignal = options.signal;
+		this.maxRetryDelayMs =
+			options.maxRetryDelayMs ?? DEFAULT_MAX_RETRY_DELAY_MS;
 	}
 	close(): void {
 		if (this.recoveryTimer) clearTimeout(this.recoveryTimer);
@@ -123,6 +126,20 @@ export class CodexRecoveryBudget {
 		const requestedDelayMs = codexStreamRetryDelay(error);
 		const serverDirected =
 			requestedDelayMs !== undefined || isCodexRateLimitError(error);
+		const plan = { overload, serverDirected };
+		if (
+			this.maxRetryDelayMs > 0 &&
+			requestedDelayMs !== undefined &&
+			requestedDelayMs > this.maxRetryDelayMs
+		) {
+			return {
+				...plan,
+				delayMs: undefined,
+				rejection: new NonRetryableProviderError(
+					`Codex server requested a wait of ${Math.ceil(requestedDelayMs)}ms, above the configured maximum of ${this.maxRetryDelayMs}ms (maxRetryDelayMs).`,
+				),
+			};
+		}
 		// One logical request owns this clock, including attempts and SSE fallback.
 		if ((overload || serverDirected) && this.adviceStartedAt === undefined) {
 			this.adviceStartedAt = performance.now();
@@ -140,26 +157,27 @@ export class CodexRecoveryBudget {
 		const delayMs = overload
 			? codexOverloadRetryDelay(error, this.overloadRetryCount, elapsedMs)
 			: (requestedDelayMs ?? fallbackDelayMs);
-		const adviceBudgetExhausted =
-			(overload || serverDirected) &&
-			(this.adviceExpired() ||
-				delayMs === undefined ||
-				delayMs >
-					Math.max(0, DEFAULT_RATE_LIMIT_RECOVERY_BUDGET_MS - elapsedMs));
-		return {
-			overload,
-			serverDirected,
-			adviceBudgetExhausted,
-			delayMs: adviceBudgetExhausted ? undefined : delayMs,
-		};
+		if (
+			delayMs === undefined ||
+			((overload || serverDirected) &&
+				(this.adviceExpired() ||
+					delayMs >
+						Math.max(0, DEFAULT_RATE_LIMIT_RECOVERY_BUDGET_MS - elapsedMs)))
+		) {
+			return {
+				...plan,
+				delayMs: undefined,
+				rejection: retryAdviceRecoveryBudgetError(error),
+			};
+		}
+		return { ...plan, delayMs, rejection: undefined };
 	};
 	waitBeforeRetry = async (
 		error: unknown,
-		retryCount: number,
-		plan = this.planRetry(error, retryCount),
+		plan: ReturnType<CodexRecoveryBudget["planRetry"]>,
 		switchingOnExpiry = false,
 	) => {
-		if (plan.delayMs === undefined) throw retryAdviceRecoveryBudgetError(error);
+		if (plan.rejection) throw plan.rejection;
 		// Hooks and diagnostics may take time. Expired advice means zero,
 		// not another full delay or a fresh local backoff.
 		const delayMs = codexStreamRetryDelay(error) ?? plan.delayMs;
@@ -188,7 +206,7 @@ export class CodexRecoveryBudget {
 		}
 		const retrySignal = this.signal();
 		try {
-			await sleep(delayMs, retrySignal?.signal ?? this.callerSignal);
+			await sleep(Math.ceil(delayMs), retrySignal?.signal ?? this.callerSignal);
 		} catch (error) {
 			if (!this.callerSignal?.aborted && this.expired())
 				throw this.deadlineError();

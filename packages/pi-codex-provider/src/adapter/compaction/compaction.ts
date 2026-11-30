@@ -94,7 +94,7 @@ async function compactWithPiSummary(
 		ctx,
 		state.config,
 	).codexOrConfiguredResponses;
-	if (codexTransport) rewriteRelationshipHeaders(headers, ctx);
+	if (codexTransport) rewriteRelationshipHeaders(headers, ctx, false);
 	try {
 		const result = await runPortablePiCompaction(
 			{ ...event, branchEntries },
@@ -112,7 +112,7 @@ async function compactWithPiSummary(
 							state,
 						)) ?? payload;
 					return codexTransport
-						? rewriteRelationshipPayload(rewritten, ctx)
+						? rewriteRelationshipPayload(rewritten, ctx, false)
 						: rewritten;
 				},
 			},
@@ -193,10 +193,6 @@ async function handleCodexSessionBeforeCompactInner(
 
 	const runtime = resolution.runtime;
 	const compactionTargetModel = runtime.currentModel;
-	if (runtime.codexTransport) {
-		runtime.headers = { ...runtime.headers };
-		rewriteRelationshipHeaders(runtime.headers, ctx);
-	}
 	const latestNativeCompaction = resolveLatestNativeCompactionEntry(
 		branchEntries,
 		{
@@ -331,6 +327,10 @@ async function handleCodexSessionBeforeCompactInner(
 		layout,
 		branchEntries,
 	);
+	if (runtime.codexTransport) {
+		runtime.headers = { ...runtime.headers };
+		rewriteRelationshipHeaders(runtime.headers, ctx);
+	}
 	const compactResult = await executeRemoteCompactionV2({
 		runtime,
 		...(runtime.codexTransport

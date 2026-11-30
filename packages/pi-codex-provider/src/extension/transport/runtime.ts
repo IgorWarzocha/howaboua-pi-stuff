@@ -42,7 +42,7 @@ import {
 	supportsCodexReasoningUpdates,
 } from "../../adapter/reasoning-updates.ts";
 import { priceGeneratedPrewarm } from "../../providers/openai-codex/usage.ts";
-import { responsesLiteImageCacheSessionId } from "../../providers/openai-codex/responses-lite.ts";
+import { codexCacheSessionId } from "../../providers/openai-codex/cache-session.ts";
 import { getToolkitToolLayout } from "../tool-layout.ts";
 import { createCacheKeepaliveScheduler } from "./keepalive-scheduler.ts";
 
@@ -72,6 +72,7 @@ interface PreparedKeepaliveRequest {
 	body: ResponsesBody;
 	responsesLite: boolean;
 	headers: OpenAICodexStreamOptions["headers"];
+	clientIdentity: OpenAICodexStreamOptions["identity"];
 }
 
 function prewarmReasoningOption(
@@ -117,7 +118,7 @@ export function createCodexExtensionTransport(
 			ctx,
 			responsesLite,
 			model.baseUrl,
-			responsesLiteImageCacheSessionId(options),
+			codexCacheSessionId(options),
 		);
 	};
 	const requestIdentity = (ctx: ExtensionContext) =>
@@ -199,6 +200,9 @@ export function createCodexExtensionTransport(
 				const options: OpenAICodexStreamOptions = {
 					apiKey: auth.apiKey,
 					headers: { ...auth.headers, ...preparedRequest.headers },
+					...(preparedRequest.clientIdentity
+						? { identity: preparedRequest.clientIdentity }
+						: {}),
 					...(auth.env ? { env: auth.env } : {}),
 					transport: pi.getSettings().transport ?? "auto",
 					sessionId: ctx.sessionManager.getSessionId(),
@@ -411,6 +415,9 @@ export function createCodexExtensionTransport(
 							body: structuredClone(body),
 							responsesLite,
 							headers: options.headers ? { ...options.headers } : undefined,
+							clientIdentity: options.identity
+								? structuredClone(options.identity)
+								: undefined,
 						}
 					: undefined;
 			if (!ordinaryPrewarmPending) return;

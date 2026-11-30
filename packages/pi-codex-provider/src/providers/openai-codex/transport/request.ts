@@ -15,9 +15,11 @@ import {
 	buildWebSocketHeaders,
 	createCodexRequestId,
 	extractAccountId,
+	resolveCodexUserAgent,
 	resolveCodexWebSocketUrl,
 } from "../headers.ts";
 import { codexDiagnosticsFailure } from "../diagnostic-failure.ts";
+import { codexCacheSessionId } from "../cache-session.ts";
 import { resolveCodexTranscript } from "../request-body.ts";
 import { applyResponsesLiteWebSocketMetadata } from "../responses-lite.ts";
 import { normalizeTimeoutMs } from "../sse.ts";
@@ -106,7 +108,6 @@ export class CodexTransportRequest<TApi extends Api> {
 	private readonly model: Model<TApi>;
 	private readonly context: TranscriptContext;
 	private readonly deps: CodexTransportRecoveryDependencies;
-	private readonly options: CodexProviderStreamOptions | undefined;
 
 	constructor(
 		model: Model<TApi>,
@@ -117,7 +118,6 @@ export class CodexTransportRequest<TApi extends Api> {
 		this.model = model;
 		this.context = context;
 		this.deps = deps;
-		this.options = options;
 		this.runtimeConfig = deps.getConfig?.();
 		this.responsesLite = deps.responsesLite;
 		this.resolvedContext = resolveCodexTranscript(model, context);
@@ -131,10 +131,11 @@ export class CodexTransportRequest<TApi extends Api> {
 			getDeclaredTools(context.messages),
 			this.responsesLite || modelSupportsGrammarTools,
 		);
+		const cacheSessionId = codexCacheSessionId(options);
 		this.preferredTransport = getEffectiveCodexTransport(options?.transport);
 		this.effectiveTransport = getEffectiveCodexTransport(
-			options?.transport,
-			options?.sessionId,
+			this.preferredTransport,
+			cacheSessionId,
 		);
 		this.effectiveOptions = options
 			? {
@@ -146,6 +147,8 @@ export class CodexTransportRequest<TApi extends Api> {
 						: {}),
 				}
 			: { transport: this.effectiveTransport, grammarToolInputProperties };
+		// Transport options must never put an uncached request in a reusable lane.
+		if (cacheSessionId === undefined) delete this.effectiveOptions.sessionId;
 	}
 	async close(): Promise<void> {
 		await this.preconnect?.close();
@@ -155,7 +158,6 @@ export class CodexTransportRequest<TApi extends Api> {
 		const {
 			model,
 			deps,
-			options,
 			runtimeConfig,
 			responsesLite,
 			resolvedContext,
@@ -168,6 +170,7 @@ export class CodexTransportRequest<TApi extends Api> {
 		}
 
 		const accountId = extractAccountId(apiKey);
+		const userAgent = resolveCodexUserAgent(effectiveOptions.identity);
 		const canonicalSessionToken = captureCanonicalSessionToken(
 			effectiveOptions?.sessionId,
 		);
@@ -180,8 +183,7 @@ export class CodexTransportRequest<TApi extends Api> {
 			effectiveTransport !== "sse" &&
 			deps.beforeRequestSend &&
 			effectiveOptions.sessionId &&
-			!effectiveOptions.canonicalCompaction &&
-			effectiveOptions.cacheRetention !== "none"
+			!effectiveOptions.canonicalCompaction
 		) {
 			validateWebSocketTimeoutOptions(effectiveOptions);
 			// Do not let async OS discovery change the route's User-Agent mid-preparation.
@@ -198,6 +200,7 @@ export class CodexTransportRequest<TApi extends Api> {
 						model: model.id,
 						service_tier: effectiveOptions.serviceTier ?? undefined,
 					},
+					userAgent,
 				),
 				effectiveOptions.sessionId,
 				accountId,
@@ -236,14 +239,17 @@ export class CodexTransportRequest<TApi extends Api> {
 				apiKey,
 				websocketRequestId,
 				body,
+				userAgent,
 			);
 			const failure = await this.preconnect.handoff(
 				resolveCodexWebSocketUrl(model.baseUrl),
 				finalHeaders,
 				accountId,
 				effectiveOptions.env,
-				getEffectiveCodexTransport(options?.transport, options?.sessionId) !==
-					"sse",
+				getEffectiveCodexTransport(
+					this.preferredTransport,
+					effectiveOptions.sessionId,
+				) !== "sse",
 			);
 			if (
 				failure &&
@@ -298,6 +304,7 @@ export class CodexTransportRequest<TApi extends Api> {
 			effectiveOptions?.sessionId,
 			responsesLite,
 			body,
+			userAgent,
 		);
 		const websocketHeaders = buildWebSocketHeaders(
 			model.headers,
@@ -306,6 +313,7 @@ export class CodexTransportRequest<TApi extends Api> {
 			apiKey,
 			websocketRequestId,
 			body,
+			userAgent,
 		);
 		const websocketBody = responsesLite
 			? applyResponsesLiteWebSocketMetadata(body)
@@ -313,8 +321,8 @@ export class CodexTransportRequest<TApi extends Api> {
 		// Final-body preparation may prewarm the main lane and discover a sticky
 		// WebSocket incompatibility. Re-read session routing before the real send.
 		const transport = getEffectiveCodexTransport(
-			options?.transport,
-			options?.sessionId,
+			this.preferredTransport,
+			effectiveOptions.sessionId,
 		);
 		return {
 			accountId,

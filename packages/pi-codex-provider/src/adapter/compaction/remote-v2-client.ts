@@ -7,9 +7,10 @@ import {
 	type Transport,
 	type Usage,
 } from "@earendil-works/pi-ai";
-import type {
-	ExtensionContext,
-	ModelRegistry,
+import {
+	VERSION,
+	type ExtensionContext,
+	type ModelRegistry,
 } from "@earendil-works/pi-coding-agent";
 import { formatUtcMinute } from "../../time-format.ts";
 import type { NativeCompactionRuntime } from "./compaction-runtime.ts";
@@ -246,7 +247,11 @@ async function runAttempt(
 			: {}),
 		...(options.signal ? { signal: options.signal } : {}),
 		...(options.transport ? { transport: options.transport } : {}),
-		...(options.runtime.codexTransport ? { canonicalCompaction: true } : {}),
+		// This stream bypasses Pi's SDK wrapper. Match its normal User-Agent
+		// so the compaction request can take over the sampling WebSocket.
+		...(options.runtime.codexTransport
+			? { canonicalCompaction: true, identity: { version: VERSION } }
+			: {}),
 		compactionDiagnostics: compactionDiagnostic,
 		maxRetries: options.runtime.codexTransport ? MAX_STREAM_RETRIES : 0,
 		...(options.requestOptions.service_tier

@@ -3,6 +3,7 @@ import type { Api, Model } from "@earendil-works/pi-ai";
 import {
 	buildCodexModelDiscoveryHeaders,
 	extractAccountId,
+	resolveCodexUserAgent,
 	resolveCodexUrl,
 } from "./headers.ts";
 import { combineAbortSignals } from "./sse.ts";
@@ -94,6 +95,7 @@ export async function resolveDaybreakAccess(
 		options.headers,
 		extractAccountId(token),
 		token,
+		resolveCodexUserAgent(options.identity),
 	);
 	const url = new URL(resolveCodexUrl(model.baseUrl));
 	url.pathname = url.pathname.replace(/\/responses$/, "/models");

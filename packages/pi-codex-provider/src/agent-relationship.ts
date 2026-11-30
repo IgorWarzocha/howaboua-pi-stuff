@@ -4,6 +4,7 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import type { ProviderHeaders } from "@earendil-works/pi-ai";
+import { addCodexCacheAffinity } from "./providers/openai-codex/headers.ts";
 
 const RELATIONSHIP_ENTRY = "codex-agent-relationship";
 const PARENT_HEADER = "x-codex-parent-thread-id";
@@ -127,14 +128,15 @@ export function relationshipTurnMetadata(
 export function rewriteRelationshipHeaders(
 	headers: ProviderHeaders,
 	ctx: ExtensionContext,
+	includeCacheAffinity = true,
 ): void {
 	const relationship = codexAgentRelationship(ctx);
 	if (relationship?.parentThreadId)
 		headers[PARENT_HEADER] = relationship.parentThreadId;
 	if (relationship?.subagentKind)
 		headers[SUBAGENT_HEADER] = relationship.subagentKind;
-	if (relationship?.cacheAffinityId)
-		headers["session-id"] = relationship.cacheAffinityId;
+	if (includeCacheAffinity)
+		addCodexCacheAffinity(headers, relationship?.cacheAffinityId);
 	if (relationship)
 		headers[TURN_METADATA] = mergeTurnMetadata(headers[TURN_METADATA], ctx);
 }
@@ -150,6 +152,7 @@ function mergeTurnMetadata(existing: unknown, ctx: ExtensionContext): string {
 export function rewriteRelationshipPayload(
 	payload: unknown,
 	ctx: ExtensionContext,
+	includeCacheAffinity = true,
 ): unknown {
 	const relationship = codexAgentRelationship(ctx);
 	if (
@@ -167,7 +170,7 @@ export function rewriteRelationshipPayload(
 			: {};
 	return {
 		...body,
-		...(relationship.cacheAffinityId
+		...(includeCacheAffinity && relationship.cacheAffinityId
 			? { prompt_cache_key: relationship.cacheAffinityId }
 			: {}),
 		client_metadata: {

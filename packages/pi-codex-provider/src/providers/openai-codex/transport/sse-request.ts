@@ -12,7 +12,11 @@ import {
 	type CodexTurnState,
 } from "../turn-state.ts";
 import { createCodexHttpError } from "../stream-events.ts";
-import { combineAbortSignals, createSSEHeaderTimeout } from "../sse.ts";
+import {
+	combineAbortSignals,
+	createSSEHeaderTimeout,
+	normalizeTimeoutMs,
+} from "../sse.ts";
 import { resolveCodexUrl, headersToRecord } from "../headers.ts";
 import type { OpenAICodexStreamOptions } from "../types.ts";
 
@@ -27,34 +31,30 @@ export async function openCodexSSE<TApi extends Api>(
 ): Promise<Response> {
 	// The logical stream loop owns retries, including failures before headers.
 	if (options?.signal?.aborted) throw new Error("Request was aborted");
+	const timeoutMs =
+		normalizeTimeoutMs(options?.timeoutMs, "timeoutMs") ??
+		DEFAULT_SSE_HEADER_TIMEOUT_MS;
 	const timing = startAttempt();
-	const headerTimeout = createSSEHeaderTimeout(DEFAULT_SSE_HEADER_TIMEOUT_MS);
+	const headerTimeout =
+		timeoutMs > 0 ? createSSEHeaderTimeout(timeoutMs) : undefined;
 	const combinedSignal = combineAbortSignals([
 		options?.signal,
-		headerTimeout.signal,
+		headerTimeout?.signal,
 	]);
 	let response: Response;
 	try {
-		try {
-			timing.sent();
-			response = await (options?.fetch ?? fetch)(
-				resolveCodexUrl(model.baseUrl),
-				{
-					method: "POST",
-					headers: withCodexTurnStateHeader(baseHeaders, turnState),
-					body,
-					signal: combinedSignal.signal,
-				},
-			);
-		} catch (error) {
-			const timeoutError = headerTimeout.error();
-			throw timeoutError && !options?.signal?.aborted ? timeoutError : error;
-		} finally {
-			headerTimeout.clear();
-		}
+		timing.sent();
+		response = await (options?.fetch ?? fetch)(resolveCodexUrl(model.baseUrl), {
+			method: "POST",
+			headers: withCodexTurnStateHeader(baseHeaders, turnState),
+			body,
+			signal: combinedSignal.signal,
+		});
 	} catch (error) {
 		combinedSignal.cleanup();
 		timing.finish(options?.signal?.aborted ? "aborted" : "failed");
+		const timeoutError = headerTimeout?.error();
+		if (timeoutError && !options?.signal?.aborted) throw timeoutError;
 		if (
 			error instanceof Error &&
 			(error.name === "AbortError" || error.message === "Request was aborted")
@@ -63,7 +63,7 @@ export async function openCodexSSE<TApi extends Api>(
 		}
 		throw error;
 	} finally {
-		headerTimeout.clear();
+		headerTimeout?.clear();
 	}
 
 	let errorSignal: ReturnType<typeof combineAbortSignals> | undefined;

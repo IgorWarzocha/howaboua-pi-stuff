@@ -13,7 +13,10 @@ import {
 	supportsCodexReasoningUpdates,
 } from "../adapter/reasoning-updates.ts";
 import { resolveProviderPolicy } from "../adapter/provider-policy.ts";
-import { registerCodexAgentRelationships } from "../agent-relationship.ts";
+import {
+	codexAgentRelationship,
+	registerCodexAgentRelationships,
+} from "../agent-relationship.ts";
 import {
 	rewriteCodexProviderHeaders,
 	rewriteCodexProviderRequest,
@@ -45,24 +48,36 @@ export function registerCodexProvider(pi: ExtensionAPI): void {
 	const { state, transport, diagnostics } = runtime;
 	const policy = (model: ExtensionContext["model"]) =>
 		resolveProviderPolicy({ model }, state.config);
-	const { provider, streamCodex } = registerOpenAICodexCustomProvider(pi, {
-		getConfig: () => state.config,
-		responsesFormat: (model) => policy(model).responsesFormat ?? "responses",
-		turnState: state.codexTurnState,
-		getDiagnostics: (sessionId) => diagnostics.sink({ sessionId }),
-		beforeRequestSend: transport.beforeRequestSend,
-		recordUsage: recordCodexSpend,
-	});
+	let activeSession: ExtensionContext | undefined;
+	const { provider, streamCodexSimple } = registerOpenAICodexCustomProvider(
+		pi,
+		{
+			getConfig: () => state.config,
+			getCacheAffinityId: (sessionId) =>
+				activeSession?.sessionManager.getSessionId() === sessionId
+					? codexAgentRelationship(activeSession)?.cacheAffinityId
+					: undefined,
+			responsesFormat: (model) => policy(model).responsesFormat ?? "responses",
+			turnState: state.codexTurnState,
+			getDiagnostics: (sessionId) => diagnostics.sink({ sessionId }),
+			beforeRequestSend: transport.beforeRequestSend,
+			recordUsage: recordCodexSpend,
+		},
+	);
 	const overlay = createResponsesProviderOverlay(
 		pi,
 		() => state.config,
-		streamCodex,
+		streamCodexSimple,
 		transport.beforeRequestSend,
 	);
 	const ownsCodexTransport = (providerId: string, ctx: ExtensionContext) =>
 		providerId === provider.id
 			? ctx.modelRegistry.getRegisteredNativeProvider(providerId) === provider
 			: overlay.handlesCodexTransport(providerId);
+	const ownsActiveCodexTransport = (ctx: ExtensionContext) =>
+		!!ctx.model &&
+		policy(ctx.model).codexTransport &&
+		ownsCodexTransport(ctx.model.provider, ctx);
 	const status = createCodexProviderStatus(state);
 	const reserve = createCodexReserveController(
 		pi,
@@ -114,6 +129,7 @@ export function registerCodexProvider(pi: ExtensionAPI): void {
 	});
 
 	const activate = (ctx: ExtensionContext) => {
+		activeSession = ctx;
 		status.clear(ctx);
 		state.pendingPiCompactionNativeWindow = undefined;
 		state.config = readConfig(ctx);
@@ -122,6 +138,15 @@ export function registerCodexProvider(pi: ExtensionAPI): void {
 	};
 	pi.on("session_start", async (_event, ctx) => {
 		activate(ctx);
+		// Pi can restore the selector before our registration replaces model metadata.
+		if (
+			ctx.model?.reasoning &&
+			ctx.model.thinkingLevelMap?.off === null &&
+			policy(ctx.model).codexTransport &&
+			ownsCodexTransport(ctx.model.provider, ctx) &&
+			pi.getThinkingLevel() === "off"
+		)
+			pi.setThinkingLevel("off");
 		state.developerMessages.clear();
 		await runtime.configureDiagnostics(ctx);
 		void status.refresh(ctx);
@@ -144,6 +169,7 @@ export function registerCodexProvider(pi: ExtensionAPI): void {
 		overlay.applyConfig(state.config, ctx.modelRegistry);
 	});
 	pi.on("session_shutdown", async (_event, ctx) => {
+		activeSession = undefined;
 		status.clear(ctx);
 		for (const dispose of off) dispose();
 		state.developerMessages.clear();
@@ -209,9 +235,7 @@ export function registerCodexProvider(pi: ExtensionAPI): void {
 	pi.on("cache_warming_decision", (_event, ctx) => {
 		const plan = policy(ctx.model);
 		if (
-			(ctx.model &&
-				plan.codexTransport &&
-				ownsCodexTransport(ctx.model.provider, ctx)) ||
+			ownsActiveCodexTransport(ctx) ||
 			plan.responsesFormat === "responses-lite"
 		)
 			return { action: "stop" };
@@ -225,9 +249,7 @@ export function registerCodexProvider(pi: ExtensionAPI): void {
 				ctx,
 				state,
 				pi.getSettings().images?.blockImages,
-				!!ctx.model &&
-					policy(ctx.model).codexTransport &&
-					ownsCodexTransport(ctx.model.provider, ctx),
+				ownsActiveCodexTransport(ctx),
 			);
 		} catch (error) {
 			// Pi logs hook errors and otherwise proceeds with the unrewritten request.
@@ -236,7 +258,13 @@ export function registerCodexProvider(pi: ExtensionAPI): void {
 		}
 	});
 	pi.on("before_provider_headers", (event, ctx) =>
-		rewriteCodexProviderHeaders(event.headers, ctx, state.config),
+		rewriteCodexProviderHeaders(
+			event.headers,
+			ctx,
+			state.config,
+			// The owned stream knows the per-request cache policy; this hook does not.
+			!ownsActiveCodexTransport(ctx),
+		),
 	);
 	pi.on("session_before_compact", compaction.beforeCompact);
 	pi.on("session_compact_failed", compaction.failed);

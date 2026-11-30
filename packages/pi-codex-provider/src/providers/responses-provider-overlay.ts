@@ -16,6 +16,7 @@ import type {
 import type { ResponseCreateParamsStreaming } from "openai/resources/responses/responses.js";
 import type { ProviderConfig } from "../adapter/activation/config.ts";
 import { resolveProviderPolicy } from "../adapter/provider-policy.ts";
+import { codexCacheSessionId } from "./openai-codex/cache-session.ts";
 import {
 	buildRequestBody,
 	resolveCodexTranscript,
@@ -25,7 +26,6 @@ import {
 	isResponsesLiteRequest,
 	namespaceExistingResponsesLiteRequest,
 	prepareResponsesLiteRequestImages,
-	responsesLiteImageCacheSessionId,
 	RESPONSES_LITE_HEADER,
 } from "./openai-codex/responses-lite.ts";
 import {
@@ -165,7 +165,7 @@ export function streamResponsesLiteProxy<TApi extends Api>(
 				: applyResponsesLiteRequest(body);
 			body = await prepareResponsesLiteRequestImages(
 				body,
-				responsesLiteImageCacheSessionId(options),
+				codexCacheSessionId(options),
 			);
 			headers = mergeHeaders(headers, { [RESPONSES_LITE_HEADER]: "true" });
 			if (hasRemoteCompactionV2Input(body.input))
@@ -282,7 +282,7 @@ function resolveProviderApis(
 export function createResponsesProviderOverlay(
 	pi: ExtensionAPI,
 	getConfig: () => ProviderConfig,
-	streamCodex: NonNullable<RegisteredProviderConfig["streamSimple"]>,
+	streamCodexSimple: NonNullable<RegisteredProviderConfig["streamSimple"]>,
 	beforeRequestSend?: BeforeCodexRequestSend,
 ): ResponsesProviderOverlay {
 	const registeredProviders = new Map<
@@ -356,7 +356,7 @@ export function createResponsesProviderOverlay(
 				RegisteredProviderConfig["streamSimple"]
 			> = (model, context, options) => {
 				if (api === "openai-codex-responses")
-					return streamCodex(model, context, options);
+					return streamCodexSimple(model, context, options);
 				const plan = resolveProviderPolicy({ model }, getConfig());
 				if (
 					model.api === "openai-responses" &&

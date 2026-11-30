@@ -72,16 +72,26 @@ export function openAICodexProviderModels(): Model<"openai-codex-responses">[] {
 		...models,
 		...SUPPLEMENTAL_MODELS.filter(({ id }) => !existing.has(id)),
 	].map((model) => {
-		// Codex advertises low and above, not the API models' reasoning-off option.
-		if (["gpt-6.1-terra", "gpt-6-sol", "gpt-6-luna"].includes(model.id)) {
-			return {
-				...model,
-				thinkingLevelMap: { ...model.thinkingLevelMap, off: null },
-			};
-		}
-		return /^gpt-5\.6-(?:luna|terra|sol)$/i.test(model.id) &&
-			model.contextWindow > GPT_56_PRODUCTION_CONTEXT_WINDOW
-			? { ...model, contextWindow: GPT_56_PRODUCTION_CONTEXT_WINDOW }
-			: model;
+		const isGpt56 = /^gpt-5\.6-(?:luna|terra|sol)$/i.test(model.id);
+		// These Codex routes advertise low and above, not the Pi catalogue's Off.
+		if (
+			!isGpt56 &&
+			![
+				CODEX_RESERVE_MODEL,
+				"gpt-daybreak-blue-latest",
+				"gpt-daybreak-red-latest",
+				"gpt-6.1-terra",
+				"gpt-6-sol",
+				"gpt-6-luna",
+			].includes(model.id)
+		)
+			return model;
+		return {
+			...model,
+			thinkingLevelMap: { ...model.thinkingLevelMap, off: null },
+			contextWindow: isGpt56
+				? Math.min(model.contextWindow, GPT_56_PRODUCTION_CONTEXT_WINDOW)
+				: model.contextWindow,
+		};
 	});
 }

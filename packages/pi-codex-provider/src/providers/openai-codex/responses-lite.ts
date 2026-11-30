@@ -1,7 +1,4 @@
-import {
-	registerSessionResourceCleanup,
-	type SimpleStreamOptions,
-} from "@earendil-works/pi-ai";
+import { registerSessionResourceCleanup } from "@earendil-works/pi-ai";
 import { resizeImage } from "@earendil-works/pi-coding-agent";
 import {
 	clearResponsesLiteImageCache,
@@ -31,10 +28,4 @@ export function prepareResponsesLiteRequestImages<
 	TBody extends ResponsesLiteCompatibleBody,
 >(body: TBody, sessionId?: string): Promise<TBody> {
 	return prepareRequestImages(body, resizeImage, sessionId);
-}
-
-export function responsesLiteImageCacheSessionId(
-	options?: Pick<SimpleStreamOptions, "cacheRetention" | "sessionId">,
-): string | undefined {
-	return options?.cacheRetention === "none" ? undefined : options?.sessionId;
 }

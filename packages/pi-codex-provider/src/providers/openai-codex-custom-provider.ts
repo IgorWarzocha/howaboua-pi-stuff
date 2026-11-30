@@ -7,12 +7,15 @@ import {
 	type TranscriptContext,
 } from "@earendil-works/pi-ai";
 import {
+	addCodexCacheAffinity,
 	extractAccountId,
 	buildWebSocketHeaders,
+	resolveCodexUserAgent,
 	resolveCodexWebSocketUrl,
 } from "./openai-codex/headers.ts";
 import { noThrowCodexDiagnosticsSink } from "./openai-codex/diagnostic-failure.ts";
 import { buildRequestBody } from "./openai-codex/request-body.ts";
+import { codexCacheSessionId } from "./openai-codex/cache-session.ts";
 import { normalizeCodexConfigurationUpdates } from "../adapter/reasoning-updates.ts";
 import type { ResponsesFormat } from "../adapter/provider-policy.ts";
 import { openAICodexProviderModels } from "./openai-codex/model-catalog.ts";
@@ -24,14 +27,12 @@ import {
 	isResponsesLiteRequest,
 	namespaceExistingResponsesLiteRequest,
 	prepareResponsesLiteRequestImages,
-	responsesLiteImageCacheSessionId,
 } from "./openai-codex/responses-lite.ts";
 import type {
 	BeforeCodexRequestSend,
 	CodexDiagnosticsSink,
 	CodexPrewarmDiagnostics,
 	CodexPrewarmResult,
-	CodexProviderStreamOptions,
 	CodexUsageRecorder,
 	OpenAICodexStreamOptions,
 	ResponsesBody,
@@ -100,7 +101,7 @@ async function prepareCodexRequestBody<TApi extends Api>(
 			: applyResponsesLiteRequest(body);
 		body = await prepareResponsesLiteRequestImages(
 			body,
-			responsesLiteImageCacheSessionId(options),
+			codexCacheSessionId(options),
 		);
 	}
 	if (!body.previous_response_id) {
@@ -126,16 +127,17 @@ export async function prewarmPreparedOpenAICodexWebSocket<TApi extends Api>(
 			| undefined;
 	},
 ): Promise<CodexPrewarmResult | undefined> {
+	const cacheSessionId = codexCacheSessionId(options);
+	if (!options.apiKey || !cacheSessionId) return;
 	const transport = getEffectiveCodexTransport(
 		options.transport,
-		options.sessionId,
+		cacheSessionId,
 	);
 	if (
 		transport === "sse" ||
 		(transport === "websocket" && !deps.preserveContinuation)
 	)
 		return;
-	if (!options.apiKey || !options.sessionId) return;
 	if (assertRemoteDeliveryPairs(body.input) > 0 && !deps.validateRequest)
 		throw new Error(
 			"Remote delivery requires its session validation before prewarm",
@@ -151,8 +153,9 @@ export async function prewarmPreparedOpenAICodexWebSocket<TApi extends Api>(
 		requestHeaders,
 		accountId,
 		options.apiKey,
-		options.sessionId,
+		cacheSessionId,
 		body,
+		resolveCodexUserAgent(options.identity),
 	);
 	const turnState = deps.preserveContinuation ? undefined : deps.turnState;
 	const websocketBody = withCodexTurnState(
@@ -188,7 +191,7 @@ export async function prewarmPreparedOpenAICodexWebSocket<TApi extends Api>(
 			(isWebSocketUpgradeRequiredError(error) ||
 				error instanceof WebSocketMessageTooBigError)
 		) {
-			recordWebSocketSseFallback(options.sessionId);
+			recordWebSocketSseFallback(cacheSessionId);
 			diagnostics?.({
 				type: "fallback",
 				lane: "prewarm",
@@ -209,6 +212,7 @@ export function registerOpenAICodexCustomProvider(
 	pi: ExtensionAPI,
 	options: {
 		getConfig?: () => CodexProviderRuntimeConfig | undefined;
+		getCacheAffinityId?: (sessionId: string) => string | undefined;
 		responsesFormat: (model: Model<Api>) => ResponsesFormat;
 		turnState?: CodexTurnState | undefined;
 		onPreparedPayload?: ((payload: ResponsesBody) => void) | undefined;
@@ -222,10 +226,20 @@ export function registerOpenAICodexCustomProvider(
 	const streamCodex = (
 		model: Model<Api>,
 		context: TranscriptContext,
-		streamOptions: CodexProviderStreamOptions | undefined,
+		streamOptions?: OpenAICodexStreamOptions,
 	) => {
 		const diagnostics = options.getDiagnostics?.(streamOptions?.sessionId);
-		const stream = createCodexTransportStream(model, context, streamOptions, {
+		const cacheSessionId = codexCacheSessionId(streamOptions);
+		const cacheAffinityId = cacheSessionId
+			? options.getCacheAffinityId?.(cacheSessionId)
+			: undefined;
+		let requestOptions = streamOptions;
+		if (cacheAffinityId && streamOptions) {
+			const headers = { ...streamOptions.headers };
+			addCodexCacheAffinity(headers, cacheAffinityId);
+			requestOptions = { ...streamOptions, headers };
+		}
+		const stream = createCodexTransportStream(model, context, requestOptions, {
 			prepareRequestBody: prepareCodexRequestBody,
 			...(options.getConfig ? { getConfig: options.getConfig } : {}),
 			responsesLite: options.responsesFormat(model) === "responses-lite",
@@ -241,6 +255,18 @@ export function registerOpenAICodexCustomProvider(
 		});
 		return stream;
 	};
+	// Pi encodes the agent's Off selector as an omitted SimpleStreamOptions.reasoning.
+	// The raw stream still leaves omitted reasoning to the backend.
+	const streamCodexSimple: typeof streamCodex = (model, context, options) =>
+		streamCodex(
+			model,
+			context,
+			model.reasoning &&
+				options?.reasoning === undefined &&
+				options?.reasoningEffort === undefined
+				? { ...options, reasoningEffort: "none" }
+				: options,
+		);
 	const models = openAICodexProviderModels();
 	// Native registration puts the catalog below models.json, not above it.
 	const provider: Provider<"openai-codex-responses"> = {
@@ -252,8 +278,8 @@ export function registerOpenAICodexCustomProvider(
 		filterModels: (available) =>
 			available.filter(({ id }) => id !== CODEX_RESERVE_MODEL),
 		stream: streamCodex,
-		streamSimple: streamCodex,
+		streamSimple: streamCodexSimple,
 	};
 	pi.registerProvider(provider);
-	return { provider, streamCodex };
+	return { provider, streamCodexSimple };
 }

@@ -13,6 +13,16 @@ This is the maintainer checklist for syncing the bundled provider with Pi and Op
 - Standalone web search: [`../pi-codex-web-run/UPSTREAM_SYNC.md`](../pi-codex-web-run/UPSTREAM_SYNC.md)
 - Standalone image generation: [`../pi-codex-imagegen/UPSTREAM_SYNC.md`](../pi-codex-imagegen/UPSTREAM_SYNC.md)
 
+## Pi 1.7 reasoning Off
+
+An Off selection now sends the model's native Off mapping (normally `none`) when the model supports it. The simple stream follows Pi 1.7 and treats an omitted reasoning option as Off; the native raw stream still leaves an omitted effort to the backend. Pi routes legacy Codex overlays through the simple stream for both entry points. GPT-6 chronological reasoning updates retain their initial request effort.
+
+The [Codex catalogue at `89bc4351be`](https://github.com/openai/codex/blob/89bc4351be/codex-rs/models-manager/models.json) starts at `low` for GPT-5.6 and Daybreak. The extension no longer offers Off on those routes or on the Luna Reserve alias, and asks Pi to re-clamp any restored Off selection on startup or reload. This follows the advertised Codex catalogue; it does not assume how the backend would handle an unadvertised `none` request.
+
+## Pi 1.7 request identity
+
+Codex inference, WebSocket preparation and model discovery use Pi's formatter when the caller sets a User-Agent mode or version. Native compaction bypasses Pi's SDK wrapper and supplies the host version itself so it can continue the normal SDK sampling WebSocket. As in stock Pi, model headers can override the result and request headers can override or remove it. Without an explicit mode, version or header, the extension retains its existing User-Agent. It continues to send `originator: codex_cli_rs` rather than stock Pi's `originator: pi`. The standalone legacy image-description request keeps its existing headers.
+
 ## November 27 response stream exclusions
 
 Adapted Codex [#62863](https://github.com/openai/codex/pull/62863), [#63219](https://github.com/openai/codex/pull/63219) and [#63461](https://github.com/openai/codex/pull/63461). Codex WebSocket handshakes and SSE response requests omit the echoed tool catalogue, per-item usage attribution, selected delta sequence numbers and preliminary reasoning ciphertext where the backend supports the exclusions. Finished reasoning ciphertext and aggregate usage remain available. Model and request headers can override the defaults. Model discovery, stock Pi and generic Responses routes do not inherit them.
@@ -265,6 +275,8 @@ Also check `x-codex-turn-state`, WebSocket metadata event names, session/thread 
 ### Prompt caching and custom tools
 
 `prompt_cache_key` remains stable for a Pi session. Live backend checks confirmed that one Codex WebSocket can continue across model and reasoning changes with `previous_response_id`, so this package excludes those generation settings from its continuation comparison while still requiring every other request property and the serialized input prefix to match. This reduces transport latency but does not transfer prompt-cache discounts: models and reasoning levels maintain separately warmed cache lanes. Changing the tool set changes request content and disables continuation when the previous request is no longer an exact compatible prefix. Measure `cached_tokens` against the real backend rather than inferring server cache hits from local request shape.
+
+Like stock Pi, `cacheRetention: "none"` suppresses implicit cache affinity, disables prewarm and WebSocket continuation, and leaves any existing cached lane untouched. A bound Agent Relationship shares affinity on normal cached turns and native checkpoints, not on one-off summaries; parent and subagent metadata still apply. Explicit request header and payload overrides remain available. The caller's session ID still groups local diagnostics. This controls the client's request and transport, not whether the server reports cache use.
 
 ### Responses compaction
 

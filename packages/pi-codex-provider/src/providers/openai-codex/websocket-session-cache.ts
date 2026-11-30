@@ -24,9 +24,9 @@ const websocketSessionCache = new Map<
 const websocketPreparations = new Map<string, Set<AbortController>>();
 const websocketSseFallbackSessions = new Set<string>();
 const retiringWebSockets = new Map<WebSocketLike, string | undefined>();
+// Include session-id in the route identity: callers can change backend affinity.
 const CONTINUATION_HEADERS = new Set([
 	"openai-beta",
-	"session-id",
 	"thread-id",
 	"x-client-request-id",
 	// Upgrade-time model/tier hints may differ from later authoritative bodies.

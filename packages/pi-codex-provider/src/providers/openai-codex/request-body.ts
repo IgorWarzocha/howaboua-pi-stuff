@@ -17,6 +17,7 @@ import {
 	convertResponsesTools,
 } from "../openai-responses/shared.ts";
 import { OPENAI_PROMPT_CACHE_KEY_MAX_LENGTH } from "./constants.ts";
+import { codexCacheSessionId } from "./cache-session.ts";
 import type { OpenAICodexStreamOptions, ResponsesBody } from "./types.ts";
 
 function clampOpenAIPromptCacheKey(
@@ -137,6 +138,7 @@ export function buildRequestBody<TApi extends Api>(
 		});
 	}
 
+	const cacheSessionId = codexCacheSessionId(options);
 	const body: ResponsesBody = {
 		model: model.id,
 		store: false,
@@ -148,14 +150,14 @@ export function buildRequestBody<TApi extends Api>(
 			)?.textVerbosity ?? "low") as string,
 		},
 		include: ["reasoning.encrypted_content"],
-		prompt_cache_key: clampOpenAIPromptCacheKey(options?.sessionId),
+		prompt_cache_key: clampOpenAIPromptCacheKey(cacheSessionId),
 		tool_choice: options?.toolChoice ?? "auto",
 		parallel_tool_calls: true,
-		...(options?.sessionId
+		...(cacheSessionId
 			? {
 					client_metadata: {
-						session_id: options.sessionId,
-						thread_id: options.sessionId,
+						session_id: cacheSessionId,
+						thread_id: cacheSessionId,
 					},
 				}
 			: {}),
@@ -190,12 +192,13 @@ export function buildRequestBody<TApi extends Api>(
 		});
 	}
 
-	const clampedReasoning = options?.reasoning
-		? clampThinkingLevel(model, options.reasoning)
-		: undefined;
+	const clampedReasoning =
+		options?.reasoning && model.reasoning
+			? clampThinkingLevel(model, options.reasoning)
+			: undefined;
 	const reasoningEffort =
 		options?.reasoningEffort ??
-		(clampedReasoning === "off" ? undefined : clampedReasoning);
+		(clampedReasoning === "off" ? "none" : clampedReasoning);
 	if (reasoningEffort !== undefined) {
 		const thinkingLevelMap = model.thinkingLevelMap as
 			| Record<string, string | null | undefined>

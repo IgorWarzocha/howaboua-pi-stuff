@@ -101,12 +101,21 @@ function buildBaseCodexHeaders(
 	additionalHeaders: ProviderHeaders | undefined,
 	accountId: string,
 	token: string,
+	userAgent?: string,
 	routingRequest?: RoutingRequest,
 	defaults?: Record<string, string>,
 ): Headers {
-	const headers = new Headers(modelHeaders);
-	for (const [key, value] of Object.entries(defaults ?? {})) {
-		if (!headers.has(key)) headers.set(key, value);
+	const os = osInfo.current;
+	const headers = new Headers({
+		...defaults,
+		"User-Agent":
+			userAgent ??
+			(os
+				? `pi (${os.platform()} ${os.release()}; ${os.arch()})`
+				: "pi (browser)"),
+	});
+	for (const [key, value] of Object.entries(modelHeaders ?? {})) {
+		headers.set(key, value);
 	}
 	for (const [key, value] of Object.entries(additionalHeaders ?? {})) {
 		if (value === null) {
@@ -119,11 +128,6 @@ function buildBaseCodexHeaders(
 	headers.set("Authorization", `Bearer ${token}`);
 	headers.set("chatgpt-account-id", accountId);
 	headers.set("originator", "codex_cli_rs");
-	const os = osInfo.current;
-	headers.set(
-		"User-Agent",
-		os ? `pi (${os.platform()} ${os.release()}; ${os.arch()})` : "pi (browser)",
-	);
 	if (headers.get("x-codex-guardian") === "reviewer") {
 		headers.delete("x-codex-routing-hint");
 	} else if (routingRequest) {
@@ -141,12 +145,14 @@ export function buildCodexModelDiscoveryHeaders(
 	additionalHeaders: ProviderHeaders | undefined,
 	accountId: string,
 	token: string,
+	userAgent?: string,
 ): Headers {
 	const headers = buildBaseCodexHeaders(
 		modelHeaders,
 		additionalHeaders,
 		accountId,
 		token,
+		userAgent,
 	);
 	headers.set("OpenAI-Beta", "responses=experimental");
 	headers.set("accept", "application/json");
@@ -162,12 +168,14 @@ export function buildSSEHeaders(
 	sessionId: string | undefined,
 	responsesLite = false,
 	routingRequest?: RoutingRequest,
+	userAgent?: string,
 ): Headers {
 	const headers = buildBaseCodexHeaders(
 		modelHeaders,
 		additionalHeaders,
 		accountId,
 		token,
+		userAgent,
 		routingRequest,
 		CODEX_RESPONSE_EXCLUSIONS,
 	);
@@ -178,7 +186,7 @@ export function buildSSEHeaders(
 
 	if (sessionId) {
 		// Explicit affinity changes routing only. Thread and request identity stay native.
-		headers.set("session-id", additionalHeaders?.["session-id"] ?? sessionId);
+		headers.set("session-id", headers.get("session-id") ?? sessionId);
 		headers.set("thread-id", sessionId);
 		headers.set("x-client-request-id", sessionId);
 	}
@@ -193,12 +201,14 @@ export function buildWebSocketHeaders(
 	token: string,
 	requestId: string,
 	routingRequest?: RoutingRequest,
+	userAgent?: string,
 ): Headers {
 	const headers = buildBaseCodexHeaders(
 		modelHeaders,
 		additionalHeaders,
 		accountId,
 		token,
+		userAgent,
 		routingRequest,
 		CODEX_RESPONSE_EXCLUSIONS,
 	);
@@ -209,7 +219,7 @@ export function buildWebSocketHeaders(
 	headers.set("OpenAI-Beta", OPENAI_BETA_RESPONSES_WEBSOCKETS);
 	headers.set("x-responsesapi-include-timing-metrics", "true");
 	headers.set("x-client-request-id", requestId);
-	headers.set("session-id", additionalHeaders?.["session-id"] ?? requestId);
+	headers.set("session-id", headers.get("session-id") ?? requestId);
 	headers.set("thread-id", requestId);
 	return headers;
 }

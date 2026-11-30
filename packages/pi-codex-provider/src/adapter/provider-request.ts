@@ -35,12 +35,14 @@ export function rewriteCodexProviderHeaders(
 	headers: ProviderHeaders,
 	ctx: ExtensionContext,
 	config: ProviderState["config"],
+	includeCacheAffinity = true,
 ): void {
 	const plan = resolveProviderPolicy(ctx, config);
 	if (plan.responsesFormat === "responses-lite") {
 		headers[RESPONSES_LITE_HEADER] = "true";
 	}
-	if (plan.codexOrConfiguredResponses) rewriteRelationshipHeaders(headers, ctx);
+	if (plan.codexOrConfiguredResponses)
+		rewriteRelationshipHeaders(headers, ctx, includeCacheAffinity);
 }
 
 export async function rewriteCodexProviderRequest(
@@ -49,7 +51,7 @@ export async function rewriteCodexProviderRequest(
 	ctx: ExtensionContext,
 	state: ProviderState,
 	blockImages = false,
-	validatesProtectedOutputAtSend = false,
+	ownsCodexTransport = false,
 ): Promise<unknown | undefined> {
 	const plan = resolveProviderPolicy(ctx, state.config);
 	if (!plan.responsesFormat) return undefined;
@@ -82,7 +84,7 @@ export async function rewriteCodexProviderRequest(
 			rewrittenPayload;
 	}
 	if (
-		!validatesProtectedOutputAtSend &&
+		!ownsCodexTransport &&
 		isCodeModeCompatibleBody(rewrittenPayload) &&
 		assertRemoteDeliveryPairs(rewrittenPayload.input) > 0
 	)
@@ -94,7 +96,14 @@ export async function rewriteCodexProviderRequest(
 		plan.responsesFormat === "responses-lite",
 	);
 	return plan.codexOrConfiguredResponses
-		? rewriteRelationshipPayload(finalPayload, ctx)
+		? rewriteRelationshipPayload(
+				finalPayload,
+				ctx,
+				// Our Codex stream omits the key when the request is uncached.
+				!ownsCodexTransport ||
+					(isCodeModeCompatibleBody(payload) &&
+						typeof payload["prompt_cache_key"] === "string"),
+			)
 		: finalPayload;
 }
 

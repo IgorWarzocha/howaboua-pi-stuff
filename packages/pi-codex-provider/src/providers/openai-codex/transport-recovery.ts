@@ -61,7 +61,6 @@ import { recordCanonicalSessionResponse } from "./session-continuity.ts";
 import {
 	CodexRecoveryBudget,
 	codexStreamMaxRetries,
-	retryAdviceRecoveryBudgetError,
 } from "./transport/recovery-budget.ts";
 import {
 	CodexTransportRequest,
@@ -103,7 +102,7 @@ export function createCodexTransportStream<TApi extends Api>(
 		const requestTiming = createCodexRequestTiming(
 			sink,
 			undefined,
-			effectiveOptions?.sessionId,
+			options?.sessionId,
 		);
 		const diagnostics: CodexDiagnosticsSink | undefined = sink
 			? (event) =>
@@ -141,7 +140,7 @@ export function createCodexTransportStream<TApi extends Api>(
 			const lane = request.lane;
 			const streamMaxRetries = codexStreamMaxRetries(effectiveOptions);
 			const callerSignal = effectiveOptions.signal;
-			const recovery = new CodexRecoveryBudget(callerSignal);
+			const recovery = new CodexRecoveryBudget(effectiveOptions);
 			recoveryForCleanup = recovery;
 			let websocketRecoveryRetries = 0;
 			let streamStarted = false;
@@ -265,17 +264,14 @@ export function createCodexTransportStream<TApi extends Api>(
 										retryPlan.delayMs !== undefined &&
 										retryPlan.delayMs >=
 											recovery.recoveryDeadlineAt - performance.now())));
-						const overloadBudgetExhausted =
-							retryPlan.overload && retryPlan.delayMs === undefined;
-						const adviceBudgetExhausted = retryPlan.adviceBudgetExhausted;
 						const immediateFallback =
 							!(error instanceof CodexProtocolError) &&
 							(upgradeRequired || messageTooBig || unauthorized);
 						const fallbackArmed =
-							immediateFallback ||
-							websocketRecoveryExhausted ||
-							(retryableWebSocketError &&
-								(attempt >= streamMaxRetries || overloadBudgetExhausted));
+							!retryPlan.rejection &&
+							(immediateFallback ||
+								websocketRecoveryExhausted ||
+								(retryableWebSocketError && attempt >= streamMaxRetries));
 						appendAssistantMessageDiagnostic(
 							output,
 							createAssistantMessageDiagnostic(
@@ -299,34 +295,27 @@ export function createCodexTransportStream<TApi extends Api>(
 							!websocketRecoveryExhausted &&
 							retryableWebSocketError &&
 							attempt < streamMaxRetries &&
-							!overloadBudgetExhausted &&
-							!adviceBudgetExhausted
+							!retryPlan.rejection
 						) {
 							diagnostics?.({
 								type: "retry",
 								lane,
 								transport: "websocket",
 								attempt: requestTiming.nextAttempt,
-								...(retryPlan.delayMs !== undefined
-									? { delayMs: retryPlan.delayMs }
-									: {}),
+								delayMs: retryPlan.delayMs,
 								failure: codexDiagnosticsFailure(error),
 							});
 							try {
-								await recovery.waitBeforeRetry(
-									error,
-									attempt + 1,
-									retryPlan,
-									true,
-								);
+								await recovery.waitBeforeRetry(error, retryPlan, true);
 								continue;
 							} catch (waitError) {
 								if (callerSignal?.aborted || !recovery.expired())
 									throw waitError;
 							}
 						}
-						if (adviceBudgetExhausted && retryableWebSocketError) {
-							throw retryAdviceRecoveryBudgetError(error);
+						if (retryPlan.rejection && retryableWebSocketError) {
+							recordFailure("websocket", retryPlan.rejection);
+							throw retryPlan.rejection;
 						}
 						if (!fallbackArmed && !recovery.expired()) {
 							recordFailure("websocket", error);
@@ -348,7 +337,7 @@ export function createCodexTransportStream<TApi extends Api>(
 							!immediateFallback &&
 							(retryPlan.serverDirected || retryPlan.overload)
 						)
-							await recovery.waitBeforeRetry(error, attempt + 1, retryPlan);
+							await recovery.waitBeforeRetry(error, retryPlan);
 						// A transient failure says nothing about the next request's connectivity.
 						// Only known WebSocket incompatibilities justify session-wide fallback.
 						if (upgradeRequired || messageTooBig)
@@ -513,9 +502,6 @@ export function createCodexTransportStream<TApi extends Api>(
 					}
 					if (retryable) recovery.start();
 					const retryPlan = recovery.planRetry(error, attempt + 1);
-					const overloadBudgetExhausted =
-						retryPlan.overload && retryPlan.delayMs === undefined;
-					const adviceBudgetExhausted = retryPlan.adviceBudgetExhausted;
 					appendAssistantMessageDiagnostic(
 						output,
 						createAssistantMessageDiagnostic(
@@ -534,27 +520,21 @@ export function createCodexTransportStream<TApi extends Api>(
 							},
 						),
 					);
-					if (
-						retryable &&
-						attempt < streamMaxRetries &&
-						!overloadBudgetExhausted &&
-						!adviceBudgetExhausted
-					) {
+					if (retryable && attempt < streamMaxRetries && !retryPlan.rejection) {
 						diagnostics?.({
 							type: "retry",
 							lane,
 							transport: "sse",
 							attempt: requestTiming.nextAttempt,
-							...(retryPlan.delayMs !== undefined
-								? { delayMs: retryPlan.delayMs }
-								: {}),
+							delayMs: retryPlan.delayMs,
 							failure: codexDiagnosticsFailure(error),
 						});
-						await recovery.waitBeforeRetry(error, attempt + 1, retryPlan);
+						await recovery.waitBeforeRetry(error, retryPlan);
 						continue;
 					}
-					if (adviceBudgetExhausted && retryable) {
-						throw retryAdviceRecoveryBudgetError(error);
+					if (retryPlan.rejection && retryable) {
+						recordFailure("sse", retryPlan.rejection);
+						throw retryPlan.rejection;
 					}
 					recordFailure("sse", error);
 					if (retryable)
