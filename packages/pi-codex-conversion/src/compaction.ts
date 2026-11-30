@@ -1,3 +1,4 @@
+import type { SimpleStreamOptions } from "@earendil-works/pi-ai";
 import type {
 	ExtensionAPI,
 	ExtensionContext,
@@ -5,13 +6,24 @@ import type {
 	SessionBeforeCompactResult,
 	SessionEntry,
 } from "@earendil-works/pi-coding-agent";
-import type { NativeCompactionSummaryRequest } from "./adapter/compaction/native-summary.ts";
+export type NativeCompactionSummaryReasoning =
+	| NonNullable<SimpleStreamOptions["reasoning"]>
+	| "off";
 
-export type {
-	NativeCompactionSummaryModelSelection,
-	NativeCompactionSummaryReasoning,
-	NativeCompactionSummaryRequest,
-} from "./adapter/compaction/native-summary.ts";
+export interface NativeCompactionSummaryModelSelection {
+	provider: string;
+	modelId: string;
+	reasoning?: NativeCompactionSummaryReasoning | string | undefined;
+}
+
+export interface NativeCompactionSummaryRequest {
+	ctx: ExtensionContext;
+	entries: readonly SessionEntry[];
+	model: NativeCompactionSummaryModelSelection;
+	systemPrompt: string;
+	request: string;
+	signal?: AbortSignal | undefined;
+}
 
 const WINDOW_PREPARATION_CHANNEL =
 	"pi-codex-conversion:context-window-preparation:v1";
@@ -93,7 +105,7 @@ type Preparation = (
 	| Promise<SessionBeforeCompactResult | void>;
 interface PreparationRequest {
 	protocol: 1;
-	add(prepare: Preparation): void;
+	add(prepare: Preparation, afterPolicies?: boolean): void;
 }
 
 /**
@@ -104,6 +116,7 @@ interface PreparationRequest {
 export function registerCompactionPreparation(
 	pi: ExtensionAPI,
 	handler: Preparation,
+	options?: { afterPolicies?: boolean },
 ): { prepare: Preparation; dispose(): void } {
 	const results = new WeakMap<
 		SessionBeforeCompactEvent,
@@ -119,8 +132,9 @@ export function registerCompactionPreparation(
 	};
 	const dispose = pi.events.on(PREPARATION_CHANNEL, (value) => {
 		const request = value as Partial<PreparationRequest> | undefined;
-		if (request?.protocol === 1 && typeof request.add === "function")
-			request.add(prepare);
+		if (request?.protocol !== 1 || typeof request.add !== "function") return;
+		if (options?.afterPolicies) request.add(prepare, true);
+		else request.add(prepare);
 	});
 	return { prepare, dispose };
 }
@@ -131,15 +145,27 @@ export async function prepareExtensionCompaction(
 	ctx: ExtensionContext,
 ): Promise<SessionBeforeCompactResult | undefined> {
 	const preparations: Preparation[] = [];
+	const finalPreparations: Preparation[] = [];
 	pi.events.emit(PREPARATION_CHANNEL, {
 		protocol: 1,
-		add: (prepare: Preparation) => preparations.push(prepare),
+		add: (prepare, afterPolicies) => {
+			(afterPolicies ? finalPreparations : preparations).push(prepare);
+		},
 	} satisfies PreparationRequest);
 	let result: SessionBeforeCompactResult | undefined;
 	for (const prepare of preparations) {
 		const prepared = await prepare(event, ctx);
 		if (prepared) result = prepared;
 		if (result?.cancel) return result;
+	}
+	// Post-policy side effects, such as Notebook checkpointing, are only
+	// needed when Pi or its provider still has to perform the compaction.
+	if (!result?.compaction) {
+		for (const prepare of finalPreparations) {
+			const prepared = await prepare(event, ctx);
+			if (prepared) result = prepared;
+			if (result?.cancel || result?.compaction) return result;
+		}
 	}
 	return result;
 }

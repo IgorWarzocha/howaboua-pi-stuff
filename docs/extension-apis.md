@@ -57,6 +57,7 @@ When switching to Agent Comms, update Shepherdr in controllers and workers toget
 | `@howaboua/pi-codex-conversion/code-mode-preflight` | Supported older preflight import | [`code-mode-preflight.ts`](../packages/pi-codex-conversion/src/code-mode-preflight.ts) |
 | `@howaboua/pi-codex-conversion/developer-messages` | Developer delivery, reminder annotation and context briefings | [`developer-messages.ts`](../packages/pi-codex-conversion/src/developer-messages.ts) |
 | `@howaboua/pi-codex-conversion/apply-patch-display` | Custom patch presentation | [`apply-patch-display.ts`](../packages/pi-codex-conversion/src/apply-patch-display.ts) |
+| `@howaboua/pi-codex-provider/compaction` | The same compaction and projection protocol without the toolkit | [`compaction.ts`](../packages/pi-codex-provider/src/compaction.ts) |
 | `@howaboua/pi-pulses/runner/v1` | Source-only detached-worker protocol, not an npm import | [`integration.ts`](../packages/pi-pulses/integration.ts) |
 | `@howaboua/pi-live-voice/tools` | Register local voice tools (OpenAI Realtime and Grok) | [`tools.ts`](../packages/pi-live-voice/src/tools.ts) |
 | `@howaboua/pi-live-voice/realtime-voice` | Voice announcements | [`realtime-voice.ts`](../packages/pi-live-voice/src/realtime-voice.ts) |
@@ -212,7 +213,7 @@ For `canBind`, the optional `entries: readonly SessionEntry[]` argument excludes
 
 ### Compaction preparation
 
-Extensions whose policy or context edits must precede PCC provider work can call `registerCompactionPreparation(pi, handler)` from PCC's `compaction` export. Register the returned `prepare` with Pi's `session_before_compact` hook too. The helper memoises by event, so the handler runs once in either extension load order. It returns `{ prepare, dispose }`. Dispose the registration on shutdown.
+Extensions whose policy or context edits must precede Pi Codex Provider compaction can call `registerCompactionPreparation(pi, handler)` from either package's `compaction` export. The toolkit import remains supported. Use one import and register the returned `prepare` with Pi's `session_before_compact` hook too. The helper memoises by event, so the handler runs once in either extension load order. It returns `{ prepare, dispose }`. Dispose the registration on shutdown.
 
 The handler uses Pi's ordinary compaction event and result, including cancellation. Notes uses this generic API to prepare its projected branch and apply its own rollover policy. It is not a Notes ownership hook or a substitute for normal turn preparation.
 
@@ -220,9 +221,11 @@ For context retirement without compaction, register an asynchronous consumer wit
 
 ### Context for isolated consumers
 
-PCC's `compaction` export also provides `registerContextBranchProjection(pi, project)` and `projectContextBranch(pi, ctx, entries)`. The synchronous `project(entries, ctx)` callback returns a projected branch without changing saved entries. Registration returns an unsubscribe function for shutdown. Without a registered projector, the original branch is returned.
+Both `compaction` exports provide `registerContextBranchProjection(pi, project)` and `projectContextBranch(pi, ctx, entries)`. The synchronous `project(entries, ctx)` callback returns a projected branch without changing saved entries. Registration returns an unsubscribe function for shutdown. Without a registered projector, the original branch is returned.
 
 Use this read-only projection when an isolated consumer, such as voice summarisation, needs current context outside Pi's normal context hook. Notes supplies archived checkpoints, window cuts and handoff reads through this API. Projection does not run turn preparation or trigger compaction.
+
+`trySummarizeNativeCompactionBranch(pi, request)` on the same export looks up the independent Pi Codex Provider. It returns `undefined` when the provider has not registered the summary service. Provider failures propagate.
 
 ### Remote content and local authority
 
@@ -254,7 +257,7 @@ Notes' `context-sharing` API does not depend on Shepherdr. It supplies family id
 
 ### Migrating from PCC's context-sharing API
 
-PCC 4.0.5 removes `@howaboua/pi-codex-conversion/context-sharing`. Update integrations to use the independent services below. Shared notes and history use Agent Comms Notes. Older Notes releases used the same `context-sharing` suffix under `@howaboua/pi-notes-compaction`. Native parent linkage and cache affinity require PCC 4.0.5 or newer, without Notes.
+PCC 4.0.5 removed `@howaboua/pi-codex-conversion/context-sharing`. Update integrations to use the independent services below. Shared notes and history use Agent Comms Notes. Older Notes releases used the same `context-sharing` suffix under `@howaboua/pi-notes-compaction`. Native parent linkage and cache affinity now require [Pi Codex Provider](../packages/pi-codex-provider); the connector import remains in PCC.
 
 | Previous API | Replacement |
 |---|---|
@@ -320,6 +323,8 @@ The optional attachment methods vary with the installed provider. Check their pr
 
 PCC separately exports `connectCodexAgentRelationships(pi)` from `@howaboua/pi-codex-conversion/agent-relationship`. Its optional live service exposes `bind(ctx: ExtensionContext, relationship: unknown): CodexAgentRelationship` and `cacheAffinityId(ctx): string`. The exported `CodexAgentRelationship` type has optional `parentThreadId: string`, `subagentKind: string` and `cacheAffinityId: string` fields. At least one must be present. Values must be nonempty printable ASCII without spaces. Cache affinity is limited to 64 characters. A worker cannot name itself as its parent.
 
+Pi Codex Provider also hosts the same relationship service when the toolkit is not loaded. Shepherdr discovers either host through the `pi-codex:agent-relationship:request` and `pi-codex:agent-relationship:available` events without importing either package.
+
 Check capability availability on the live child service before binding:
 
 ```ts
@@ -343,7 +348,7 @@ Your orchestrator supplies the trusted transport to that live child owner. This 
 
 Parent and worker retain distinct native Pi session IDs. Linkage does not merge their transcripts, grant notes access or require **Share subagent context**. Shared-note family IDs and agent paths remain a separate contract. Establishing a relationship requires an idle thread, not empty history. Fresh children, native forks and previously used unbound idle threads can all receive explicit linkage. The caller supplies the intended parent and root cache affinity. Repeating the same binding is idempotent; a conflicting binding fails. Resume preserves the relationship on the original native thread. A fork creates a new native thread and does not inherit it automatically.
 
-PCC includes the relationship in supported Codex request metadata, including prewarm and native compaction. These fields identify linkage and classification, not shared storage or a promised backend quota policy. Targets without this service retain ordinary delegation.
+Pi Codex Provider includes the relationship in supported Codex request metadata, including prewarm and native compaction. These fields identify linkage and classification, not shared storage or a promised backend quota policy. Targets without this service retain ordinary delegation.
 
 An orchestrator can explicitly add `cacheAffinityId` to route selected workers with a shared `prompt_cache_key` and Responses `session-id`. The `cacheAffinityId(ctx)` relationship method returns the parent's effective affinity, falling back to its native Pi session ID. It works with shared notes disabled and can be read after the parent has started work. Shepherdr uses it for fresh workers, so roots and nested children use matching routing without rebinding active parents. Verify the returned binding includes the requested affinity, since older services may omit unsupported fields. Shepherdr accepts older targets' parent linkage with a warning that shared cache routing is unavailable. Native `thread-id`, request identity, sockets, cancellation and canonical history remain private to each worker. Attachments do not change cache routing. Sharing helps only matching prompt prefixes. Fresh workers do not inherit their parent's transcript, and different instructions, models or tools can reduce overlap.
 
@@ -494,6 +499,7 @@ Use the `developer-messages` subpath for these functions:
 | `sendCodexDeveloperMessage(pi, content, options?)` | Accepts persistent developer content for delivery or throws |
 | `trySendCodexDeveloperMessage(pi, content, options?)` | Returns `true` when accepted, or `false` only when delivery capability is unavailable. Delivery failures throw |
 | `trySendCodexDeveloperCustomMessage(pi, message, options?)` | Same distinction while preserving the caller's custom renderer/details |
+| `registerCodexDeveloperMessageBroker(pi, isActive)` | Registers a delivery host when neither Codex extension is installed, or an admission policy when one is. Returns a disposer |
 | `withCodexDeveloperMessageDetails(message)` | Return a copy with PCC developer-message metadata. Requires object-valued `details`. Does not send or start a turn |
 | `registerCodexContextBriefing(pi, handler)` | Registers an admission-time briefing callback; returns an unsubscribe function |
 | `hasCodexContextBriefingHost(pi)` | Checks whether briefing projection is available |
@@ -502,7 +508,7 @@ Message options are optional `deliverAs: "steer" | "followUp" | "nextTurn"` and 
 
 PCC 4.0 removed `tryStartCodexPreparedIdlePrompt`, `tryStartCodexPreparedIdleKickoff` and `updateCodexPreparedIdleKickoff`. Use Pi's `pi.sendUserMessage(content, options?)` for a user task, or `pi.sendMessage(message, { triggerTurn: true })` for a custom-message kickoff. Pi runs `before_agent_start` for new user-message runs and idle custom kickoffs. Custom kickoffs skip `input` hooks, and steering into an existing run does not start a new preparation cycle. Finish any tree navigation before starting the run, since preparation already counts as busy.
 
-The PCC delivery helpers require an active Responses adapter and mark their messages for developer-role projection. An ordinary Pi custom message is not automatically a developer message. Its `display` flag controls UI visibility, not provider role.
+The PCC delivery helpers require a compatible Responses route. Pi Codex Conversion handles delivery when active on that route without Pi Codex Provider. With both installed, the provider handles delivery once. When the capability is unavailable, callers can use ordinary Pi custom-message delivery. Its `display` flag controls UI visibility, not provider role.
 
 A custom message supplies `customType`, nonempty `content`, `display` and optional plain-object `details`. PCC reserves the `@howaboua/pi-codex-conversion/developer-message` details key. Do not fall back after a delivery failure and risk sending the same task twice.
 

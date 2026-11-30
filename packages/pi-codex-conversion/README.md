@@ -2,7 +2,7 @@
 
 If you're expecting details about the code, you've come to the wrong place. Clone it and ask your Clanka.
 
-Pi already runs GPT models. This extension gives them Codex-shaped tools and prompt handling, then adds compaction and OpenAI controls without turning the provider request into a schema landfill.
+Pi already runs GPT models. This extension gives them Codex-shaped tools and prompts without turning every request into a schema landfill.
 
 For the argument and token numbers, read [How I gave Pi 17 tools without loading 17 schemas](https://howaboua.dev/writing/how-i-gave-pi-17-tools-without-loading-17-schemas/). This README is for using the thing.
 
@@ -11,11 +11,12 @@ For the argument and token numbers, read [How I gave Pi 17 tools without loading
 - Codex-shaped shell, patch and image tools
 - tools composed in one-shot JavaScript, conversation-local VM Code or a persistent TypeScript notebook
 - foreground, background and interactive shell sessions with resumable output
-- image descriptions for blind models
-- OpenAI reasoning, verbosity, fast mode, cache controls, usage and compaction
+- optional image descriptions for text-only models using a vision model you choose
 - compact Pi-native rendering, status and background-shell controls
 
 Pi keeps its sessions, project context, skills and UI. The model gets the dialect it already knows.
+
+Install [Pi Codex Provider](../pi-codex-provider) for Codex transport, native compaction and OpenAI controls. Either extension works on its own.
 
 Install [Pi Live Voice](../pi-live-voice) for realtime voice, dictation and remote browser control, or [Web Run](../pi-codex-web-run) / [Imagegen](../pi-codex-imagegen) for web search or image generation.
 
@@ -29,11 +30,18 @@ Requires the latest Pi release and Node.js 22.19 or newer. Native helpers for ma
 
 Open `/codex` after installation. Scoped models use **VM Code** by default. Saved **Structured** settings switch to **VM Code** automatically.
 
-**My recommended setup:** select **TS Notebook** under **General**, enable **Heavy system prompt overwrite**, and choose **Codex V2** compaction under **Context**. These are opt-in, but they're what I'm daily-driving and fine-tuning towards.
+**My recommended setup:** select **TS Notebook** under **General** and enable **Heavy system prompt overwrite**. With [Pi Codex Provider](../pi-codex-provider) installed, I also choose **Codex V2** compaction.
+
+## Upgrading
+
+Provider features that previously lived in this package now require [Pi Codex Provider](../pi-codex-provider). Install it before resuming sessions that depend on an encrypted Codex V2 checkpoint. Open `/codex-provider` for those settings. The tools and prompts stay here.
+
+If your old settings enable Notes, install [Agent Comms](../pi-agent-comms/docs/NOTES.md) or explicitly set `compaction.continuity` to `"compaction"` in the legacy settings file.
 
 ## Reference
 
 <a name="modes"></a>
+<a name="models-and-providers"></a>
 
 <details>
 <summary><strong>Modes</strong></summary>
@@ -68,14 +76,11 @@ Background shells survive context compaction and Notes rollover. The agent recei
 | Tab | Covers |
 | --- | --- |
 | General | Settings scope, execution mode, model scope, prompt overwrite, time reminders |
-| Context | Compaction method and retained user messages |
 | Tools | Auto reasoning, image descriptions, Code and Notebook shell output |
-| OpenAI | Fast and Ultrafast modes, Daybreak, verbosity, transport, diagnostics, Responses Lite |
 | Display | Statusline, tool naming and details, background shells |
-| Usage | Spend by model and reset window, Codex limits, reset credits |
 | About | GitHub, changelog, Discord, issues |
 
-Open a tab directly with commands such as `/codex tools`, `/codex openai` or `/codex usage`.
+Open a tab directly with commands such as `/codex tools` or `/codex display`.
 
 ### Global or project settings
 
@@ -94,64 +99,18 @@ Press **Ctrl+O** to expand tool output and see the available source, output and 
 ### Optional controls
 
 - **Heavy system prompt overwrite:** **Off** keeps Pi's default prompt and adds Codex guidance in plain prose. **On** replaces Pi's default instructions with shorter Codex guidance. Both preserve other extensions' contributions.
-- **Current time reminders:** adds periodic time updates for the model. Choose 30 or 60 minutes under General. Off by default.
-- **Auto reasoning:** asks supported GPT-6 models to adjust effort during work, never below your selected level. Your selection returns when the run settles. Off by default. The model can ignore the instruction, so this is not a guarantee of adaptive effort.
-- **Fast Mode:** choose off, priority processing or Ultrafast independently for Astra, Sol, Terra and Luna. Availability depends on the model and account.
-- **Daybreak:** requests the connected account's available Daybreak access program without changing the selected model. Requests stop if support cannot be confirmed. See [OpenAI's Daybreak guide](https://developers.openai.com/api/docs/guides/daybreak).
+- **Current time reminders:** adds developer messages in conversation order on Codex and OpenAI Responses routes. Choose 30 or 60 minutes under General. Off by default.
+- **Auto reasoning:** asks supported GPT-6 models to adjust effort during work, never below your selected level. Your selection returns when the run settles. Off by default. The model can ignore the instruction.
+- **Image descriptions fallback:** off by default. In Global → Tools, turn it on and choose an **Image description model** configured in Pi. For text-only models, `view_image` sends the image and a fixed prompt to that model's provider. Existing enabled settings without a model keep their Codex Luna route. No Codex Provider install is required.
 
-### Usage and quota
-
-`/codex usage` shows recorded tokens, API-equivalent spend, Codex limits and reset credits. These dollar values are estimates, not subscription charges. Quota shares are approximate because other apps and devices can use the same allowance. Renamed providers and custom endpoints carry an accuracy warning.
-
-`/codex usage analyse` asks your agent to inspect longer-term trends and reasoning levels. Tracking is local and stores no conversation content. The first view imports available session costs, but cannot recover missing calls or exact historical reset times.
-
-When ordinary quota runs out, eligible accounts may receive **Luna Reserve**. PCC switches only after backend authorisation and asks you to send `continue`. It does not redeem reset credits automatically. An unlisted Reserve model uses stock Pi in Selected models scope; an explicit Off rule prevents automatic entry. Your original model returns after ordinary quota recovers, unless you choose another model first.
+  Pi's **Block images** setting also blocks description requests. The text goes to the current model, and the image preview is saved in the local session history.
 
 </details>
 
 <a name="context-management"></a>
-
-<details>
-<summary><strong>Context management</strong></summary>
-
-Choose under `/codex context`:
-
-| Method | What survives compaction |
-| --- | --- |
-| **Pi summary** | A readable summary. Default. |
-| **Codex V2** | An encrypted OpenAI checkpoint and recent user messages. |
-| **Both** | The checkpoint plus a readable summary, at extra summarisation cost. |
-
-V2 can preserve 16k, 32k or 64k of recent user messages verbatim. The default is 64k. This is not the total context limit.
-
-V2 and Both require Codex or a configured compatible passthrough. **Choose Both before creating a checkpoint you need on a different provider or with the adapter off.** If you already have an encrypted-only checkpoint, convert it to a Pi summary before switching. Other routes use Pi summary without erasing your saved method.
-
-For notes, history, context-window rollover and shared agent context, install [Agent Comms](../pi-agent-comms/docs/NOTES.md) and configure it under `/notes`. These are not built into PCC. Existing Notes-enabled PCC configurations require Notes to be loaded or that old continuity setting to be explicitly disabled.
-
-</details>
-
 <a name="cache-diagnostics"></a>
 
-<details>
-<summary><strong>Cache and diagnostics</strong></summary>
-
-Pi's footer shows cache percentage. Enable **Codex diagnostics** under `/codex openai` for connection status:
-
-| Status | Meaning |
-| --- | --- |
-| `HIT • WS delta` | Cached input reported and only continuation input sent |
-| `HIT • WS full` | A full request was needed, but the prompt cache still hit |
-| `MISS` | No cached input reported |
-| `WS retry` | Retrying the WebSocket connection |
-| `WS → SSE` | Switched to SSE after WebSocket recovery |
-
-**Prompt caching and WebSocket continuation are separate.** A full request can still hit the cache.
-
-**Status + log** writes diagnostic files to `~/.pi/agent/pi-codex-logs/`. They include usage, timings, retries and safe error metadata, but exclude prompts, tool arguments, images and credentials. These logs are useful when reporting a problem.
-
-**Keepalive uses quota while idle and does not guarantee cache retention.** It is off by default. Astra, Sol and Terra offer per-project request intervals of 25 or 55 minutes. Luna has a global duration of 5, 10 or 15 minutes, with requests every 2.5 or 4.5 minutes until that duration expires.
-
-</details>
+For [compaction](../pi-codex-provider#context-management), [cache diagnostics](../pi-codex-provider#cache-and-diagnostics) and [usage](../pi-codex-provider#usage-and-quota), see Pi Codex Provider. For notes, history, context-window rollover and shared agent context, install [Agent Comms](../pi-agent-comms/docs/NOTES.md) and use `/notes`.
 
 <a name="code-mode-and-custom-tools"></a>
 
@@ -218,23 +177,6 @@ See the [working examples](./examples/custom-tools/) and [definition contract](.
 
 </details>
 
-<a name="models-and-providers"></a>
-
-<details>
-<summary><strong>Models and providers</strong></summary>
-
-PCC supports GPT-6 Astra, Sol and Luna, GPT-6.1 Sol and Terra, and GPT-6.2 Sol and Astra, with Responses Lite and live reasoning adjustments on Codex transport. Available context sizes and reasoning levels depend on the selected model. Cost estimates use [published API rates](https://developers.openai.com/api/docs/pricing).
-
-An explicit **On** rule for a compatible Responses passthrough also makes it eligible for provider features such as Codex V2 compaction and Proxy Responses Lite.
-
-Upgrading from **Additional providers**: when you activate a previously enabled Responses model in **Automatic** or **All providers**, PCC saves it as **On** in the settings file that enabled its provider. Existing model rules take precedence over old provider lists. Set a migrated model to **Default** to follow the scope without importing its old provider choice again. To stop importing models you have not used yet, remove the old `scope.additionalProviders` list from the settings file.
-
-In JSON, `scope.modelOverrides` maps exact Pi provider IDs to model IDs, for example `{"my-proxy":{"gpt-6-sol":true,"gpt-6-luna":false}}`. Use `true` for **On**, `false` for **Off** and `null` for **Default**. A trusted project's rule takes precedence over the matching global rule. A missing rule can inherit a global rule or import the old provider choice.
-
-Usage and image descriptions can use the Codex login while another provider's model is active. The separate voice, web and image-generation extensions also use their configured access independently.
-
-</details>
-
 <a name="troubleshooting"></a>
 
 <details>
@@ -243,7 +185,6 @@ Usage and image descriptions can use the Codex login while another provider's mo
 - **Runtime download failed:** check npm, registry or proxy access, then retry. Downloaded runtimes are cached.
 - **TS cannot start:** check its platform requirements above and that npm installs optional dependencies.
 - **Bundled helper cannot run:** report the platform and error. Custom builds can be selected with `tools.customRustBinariesDir`, followed by `/reload`. Do not replace system glibc.
-- **Configured provider fails:** the endpoint must support the selected API and features, including Responses Lite or native compaction when enabled.
 
 See the [changelog](./CHANGELOG.md) or [report an issue](https://github.com/IgorWarzocha/howaboua-agent-stuff/issues).
 

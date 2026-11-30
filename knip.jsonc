@@ -89,7 +89,6 @@
 				"src/compaction.ts",
 				"src/developer-messages.ts",
 				"src/apply-patch-display.ts",
-				"src/codex-usage/analyse.ts",
 				"scripts/**/*.mjs",
 				"examples/custom-tools/**/*.mjs",
 			],
@@ -98,6 +97,19 @@
 				"scripts/**/*.mjs",
 				"examples/custom-tools/**/*.mjs",
 			],
+			"ignoreDependencies": ["proxy-from-env"],
+		},
+		"packages/pi-codex-wire": {
+			"project": ["src/**/*.ts"],
+		},
+		"packages/pi-codex-provider": {
+			"ignoreExportsUsedInFile": true,
+			"entry": [
+				"src/index.ts",
+				"src/compaction.ts",
+				"src/codex-usage/analyse.ts",
+			],
+			"project": ["src/**/*.ts"],
 			"ignoreDependencies": ["proxy-from-env"],
 		},
 		"packages/pi-sandbox": {

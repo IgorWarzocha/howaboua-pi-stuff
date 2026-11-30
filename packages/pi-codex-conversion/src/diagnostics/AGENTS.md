@@ -1,4 +1,0 @@
-- Only `lazy.ts` eager. `runtime.ts` for cache status; filesystem-owning `logger.ts` only for `status-and-log`.
-- Typed provider metadata only. No prompts, messages, tool arguments, images, credentials or response IDs. Correlation IDs local. Allowlist header/client classes or presence before emission. Backend timing ≠ usage or inference duration.
-- Scope at stream creation by native session ID, not cache affinity. Auxiliary requests: logs only. Usage transport labels by request ID, not lane.
-- Pin newest miss three seconds; retain latest subsequent status only. `Codex Cache` beside `Codex adapter` on official row, no footer replacement/widget. HIT/MISS and transport/continuation only; Pi owns percentages.

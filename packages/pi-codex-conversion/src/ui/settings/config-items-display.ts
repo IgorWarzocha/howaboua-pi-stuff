@@ -16,7 +16,7 @@ export function buildDisplaySettings(
 				...current,
 				ui: { ...current.ui, statusLine: enabled },
 			}),
-			"Show the adapter mode, context settings and available Codex usage information in Pi's status area.",
+			"Show the active execution mode in Pi’s status area.",
 		),
 		toggle(
 			"toolRenaming",

@@ -4,27 +4,14 @@ import {
 } from "./execution-mode.ts";
 import type { ModelScopeMode, ModelScopeOverrides } from "./model-scope.ts";
 
-export type CodexVerbosity = "low" | "medium" | "high";
-export const FAST_MODE_FAMILIES = ["astra", "sol", "terra", "luna"] as const;
-export type FastModeFamily = (typeof FAST_MODE_FAMILIES)[number];
-export type FastModeConfig = Record<
-	FastModeFamily | "other",
-	boolean | "ultrafast"
->;
-export type CacheDiagnosticsMode = "off" | "status" | "status-and-log";
 export type ToolDetailsMode = "minimal" | "compact" | "preview";
-export type LunaCacheKeepaliveMinutes = 0 | 5 | 10 | 15;
-export type LunaCacheKeepaliveIntervalMinutes = 2.5 | 4.5;
-export type CacheKeepaliveIntervalMinutes = 25 | 55;
-export type CompactionMethod = "pi" | "v2" | "both";
-export type V2UserMessageRetention = 16 | 32 | 64;
 export const MIN_NOTEBOOK_HEAP_MIB = 256;
 export const MAX_NOTEBOOK_HEAP_MIB = 65_536;
 
-export const V2_USER_MESSAGE_RETENTION_OPTIONS: readonly V2UserMessageRetention[] =
-	[16, 32, 64];
-export const LUNA_CACHE_KEEPALIVE_MINUTES_OPTIONS: readonly LunaCacheKeepaliveMinutes[] =
-	[0, 5, 10, 15];
+export interface ImageDescriptionModel {
+	provider: string;
+	model: string;
+}
 
 export interface CodexConversionConfig {
 	executionMode: ExecutionMode;
@@ -40,6 +27,8 @@ export interface CodexConversionConfig {
 		autoReasoning: boolean;
 		customRustBinariesDir: string;
 		viewImageFallback: boolean;
+		/** Global only. Absent keeps the legacy route; null blocks an invalid selection. */
+		imageDescriptionModel?: ImageDescriptionModel | null | undefined;
 	};
 	ui: {
 		statusLine: boolean;
@@ -51,32 +40,17 @@ export interface CodexConversionConfig {
 		backgroundShellNextShortcut: string;
 		backgroundShellCloseShortcut: string;
 	};
-	compaction: {
-		method: CompactionMethod;
-		v2UserMessageRetention: V2UserMessageRetention;
-	};
 	notebook: {
 		maxHeapMiB: number;
 		plainCommandOutput: boolean;
 		profile?: string | undefined;
-	};
-	openai: {
-		fast: FastModeConfig;
-		daybreak: boolean;
-		verbosity: CodexVerbosity;
-		lunaCacheKeepaliveMinutes: LunaCacheKeepaliveMinutes;
-		lunaCacheKeepaliveIntervalMinutes: LunaCacheKeepaliveIntervalMinutes;
-		cacheKeepalive: boolean;
-		cacheKeepaliveIntervalMinutes: CacheKeepaliveIntervalMinutes;
-		proxyResponsesLite: boolean;
-		cacheDiagnostics: CacheDiagnosticsMode;
 	};
 }
 
 export const DEFAULT_CODEX_CONVERSION_CONFIG: CodexConversionConfig = {
 	executionMode: DEFAULT_EXECUTION_MODE,
 	prompt: { heavySystemPromptOverwrite: false, currentTimeReminderMinutes: 0 },
-	scope: { mode: "automatic", modelOverrides: {} },
+	scope: { mode: "all", modelOverrides: {} },
 	tools: {
 		autoReasoning: false,
 		customRustBinariesDir: "",
@@ -92,23 +66,8 @@ export const DEFAULT_CODEX_CONVERSION_CONFIG: CodexConversionConfig = {
 		backgroundShellNextShortcut: "alt+e",
 		backgroundShellCloseShortcut: "alt+r",
 	},
-	compaction: {
-		method: "pi",
-		v2UserMessageRetention: 64,
-	},
 	notebook: {
 		maxHeapMiB: 4_096,
 		plainCommandOutput: true,
-	},
-	openai: {
-		fast: { astra: false, sol: false, terra: false, luna: false, other: false },
-		daybreak: false,
-		verbosity: "low",
-		lunaCacheKeepaliveMinutes: 0,
-		lunaCacheKeepaliveIntervalMinutes: 2.5,
-		cacheKeepalive: false,
-		cacheKeepaliveIntervalMinutes: 25,
-		proxyResponsesLite: false,
-		cacheDiagnostics: "off",
 	},
 };

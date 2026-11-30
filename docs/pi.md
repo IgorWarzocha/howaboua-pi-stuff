@@ -21,7 +21,7 @@ pi install npm:@howaboua/pi-skills
 
 Pet is a standalone install. Follow its link in the extension list below.
 
-`pi-codex-conversion` is separate because it changes Pi's tool surface for GPT/Codex models. `pi-codex-web-run` and `pi-codex-imagegen` are separate because they use Codex endpoints and login. `omarchy-help` is separate because it targets Arch desktops configured with Omarchy.
+`pi-codex-conversion` adapts Pi's tools and prompts for GPT/Codex models. `pi-codex-provider` adds Codex transport, native compaction and OpenAI controls to Pi. Install either on its own or both together. `pi-codex-web-run` and `pi-codex-imagegen` are separate because they use Codex endpoints and login. `omarchy-help` is separate because it targets Arch desktops configured with Omarchy.
 
 Install `pi-browser` separately for logged-in browser control. The standalone `pi-subdir-agents` loader is also opt-in.
 
@@ -45,6 +45,7 @@ Install `pi-codex-guardian` separately for tool-call approval reviews. It requir
 | [`pi-chatgpt-sites`](../packages/pi-chatgpt-sites) | ChatGPT Sites management, committed-source saves and deployment |
 | [`pi-codex-conversion`](../packages/pi-codex-conversion) | Codex-shaped shell, patch, image inspection, and Code Mode tools for GPT/Codex models |
 | [`pi-codex-guardian`](../packages/pi-codex-guardian) | Guardian approval reviews before tool execution in native Pi, Code Mode, and Notebook Mode |
+| [`pi-codex-provider`](../packages/pi-codex-provider) | Codex WebSocket continuation, Responses Lite, native compaction, and OpenAI controls |
 | [`pi-github-watch`](../packages/pi-github-watch) | Opt-in notifications when GitHub issue or pull request comments arrive |
 | [`pi-gpt-switcher`](../packages/pi-gpt-switcher) | `/sol`, `/terra`, `/luna` and `/astra` shortcuts for Codex models with configurable reasoning defaults |
 | [`pi-codex-imagegen`](../packages/pi-codex-imagegen) | Codex image generation and editing in normal Pi, Code Mode, and Notebook Mode |

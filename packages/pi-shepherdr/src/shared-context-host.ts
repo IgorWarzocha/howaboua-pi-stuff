@@ -7,6 +7,7 @@ import type {
 	SharedContextResult,
 } from "@howaboua/pi-agent-comms/context-sharing";
 import type { AgentBoard } from "./board/host.js";
+import { discoverCodexAgentRelationships } from "./codex-relationship-discovery.js";
 import type { AgentFleet } from "./fleet/index.js";
 import { connectNotesContextSharing } from "./notes-discovery.js";
 import {
@@ -25,37 +26,12 @@ export async function registerSharedAgentContext(
 	const connection = connectNotesContextSharing(pi, () => {
 		if (started) connectRoutes();
 	});
-	let relationships:
-		| ReturnType<
-				(typeof import("@howaboua/pi-codex-conversion/agent-relationship"))["connectCodexAgentRelationships"]
-		  >
-		| undefined;
-	try {
-		const relationshipApi =
-			await import("@howaboua/pi-codex-conversion/agent-relationship");
-		relationships = relationshipApi.connectCodexAgentRelationships(pi);
-	} catch (error) {
-		const failure = error as { code?: string; message?: string };
-		if (
-			!(
-				(failure.code === "ERR_MODULE_NOT_FOUND" ||
-					failure.code === "MODULE_NOT_FOUND" ||
-					failure.code === "ERR_PACKAGE_PATH_NOT_EXPORTED") &&
-				failure.message?.includes("pi-codex-conversion")
-			)
-		)
-			throw error;
-	}
 	const notes = () =>
 		connection?.service?.registerSavedSessionLoader
 			? connection.service
 			: undefined;
-	const shared = new SharedAgentContext(
-		pi,
-		fleet,
-		notes,
-		board,
-		() => relationships?.service,
+	const shared = new SharedAgentContext(pi, fleet, notes, board, () =>
+		discoverCodexAgentRelationships(pi),
 	);
 	let close: (() => Promise<void>) | undefined;
 	let unregister: (() => void) | undefined;
@@ -118,7 +94,6 @@ export async function registerSharedAgentContext(
 		unregisterSaved?.();
 		await close?.();
 		connection?.dispose();
-		relationships?.dispose();
 	});
 	fleet.setContextRelay(
 		(ctx, request, signal) => shared.handle(ctx, request, signal),

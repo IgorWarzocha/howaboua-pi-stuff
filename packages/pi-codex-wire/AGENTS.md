@@ -1,0 +1,3 @@
+- Shared Codex Responses wire primitives and developer-message delivery. Keep host registration, provider retries and continuation outside this package.
+- Published library, not a Pi extension. No toolkit or provider-extension dependencies.
+- Runtime has no Pi SDK imports. Consumers inject the Pi image resizer across the native loader boundary.

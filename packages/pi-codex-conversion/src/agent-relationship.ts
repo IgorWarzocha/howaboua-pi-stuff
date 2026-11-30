@@ -12,6 +12,7 @@ const TURN_METADATA = "x-codex-turn-metadata";
 
 const AVAILABLE = "pi-codex:agent-relationship:available";
 const REQUEST = "pi-codex:agent-relationship:request";
+const TOOLKIT_HOST = "pi-codex:agent-relationship:toolkit-host:v1";
 
 export interface CodexAgentRelationshipService {
 	protocol: 1;
@@ -27,9 +28,18 @@ export function registerCodexAgentRelationships(pi: ExtensionAPI): void {
 			codexAgentRelationship(ctx)?.cacheAffinityId ??
 			ctx.sessionManager.getSessionId(),
 	};
+	const offHost = pi.events.on(TOOLKIT_HOST, (value) => {
+		const request = value as
+			| { protocol?: unknown; available?: boolean }
+			| undefined;
+		if (request?.protocol === 1) request.available = true;
+	});
 	const off = pi.events.on(REQUEST, () => pi.events.emit(AVAILABLE, service));
 	pi.events.emit(AVAILABLE, service);
-	pi.on("session_shutdown", off);
+	pi.on("session_shutdown", () => {
+		off();
+		offHost();
+	});
 }
 
 export function connectCodexAgentRelationships(pi: ExtensionAPI): {

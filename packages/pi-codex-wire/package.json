@@ -1,0 +1,74 @@
+{
+  "name": "@howaboua/pi-codex-wire",
+  "version": "0.0.0",
+  "description": "Codex Responses wire primitives for Pi extensions",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/IgorWarzocha/howaboua-agent-stuff.git",
+    "directory": "packages/pi-codex-wire"
+  },
+  "exports": {
+    "./developer-carriers": {
+      "types": "./src/developer-carriers.ts",
+      "bun": "./src/developer-carriers.ts",
+      "default": "./dist/developer-carriers.js"
+    },
+    "./developer-delivery": {
+      "types": "./src/developer-delivery.ts",
+      "bun": "./src/developer-delivery.ts",
+      "default": "./dist/developer-delivery.js"
+    },
+    "./headers": {
+      "types": "./src/headers.ts",
+      "bun": "./src/headers.ts",
+      "default": "./dist/headers.js"
+    },
+    "./lite": {
+      "types": "./src/responses-lite.ts",
+      "bun": "./src/responses-lite.ts",
+      "default": "./dist/responses-lite.js"
+    },
+    "./sse": {
+      "types": "./src/sse.ts",
+      "bun": "./src/sse.ts",
+      "default": "./dist/sse.js"
+    },
+    "./tool-route": {
+      "types": "./src/tool-route.ts",
+      "bun": "./src/tool-route.ts",
+      "default": "./dist/tool-route.js"
+    }
+  },
+  "files": [
+    "dist",
+    "src/**/*.ts",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check": "bun run lint && bun run typecheck",
+    "lint": "oxfmt --check 'src/**/*.ts' '*.json' && oxlint --type-aware",
+    "typecheck": "tsrs --noEmit",
+    "prepare": "node ../../scripts/prepare-codex-package.mjs",
+    "prepublishOnly": "bun run build"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-ai": ">=1.7.0",
+    "@earendil-works/pi-coding-agent": ">=1.7.0"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-ai": "1.7.0",
+    "@earendil-works/pi-coding-agent": "1.7.0",
+    "@types/node": "26.6.6",
+    "tsrs": "7.1.0-beta.tsrs5",
+    "typescript": "7.0.2"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

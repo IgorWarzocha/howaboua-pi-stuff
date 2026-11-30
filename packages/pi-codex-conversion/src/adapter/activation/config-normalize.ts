@@ -1,18 +1,14 @@
 import {
 	type CodexConversionConfig,
+	type ImageDescriptionModel,
 	DEFAULT_CODEX_CONVERSION_CONFIG,
 	MAX_NOTEBOOK_HEAP_MIB,
 	MIN_NOTEBOOK_HEAP_MIB,
 } from "./config-contract.ts";
 import {
 	isObject,
-	normalizeCacheDiagnosticsMode,
-	normalizeCodexVerbosity,
-	normalizeCompactionMethod,
 	normalizeToolDetailsMode,
 	normalizeCustomRustBinariesDir,
-	normalizeLunaCacheKeepaliveMinutes,
-	normalizeV2UserMessageRetention,
 } from "./config-normalizers.ts";
 import {
 	normalizeBoolean,
@@ -21,12 +17,26 @@ import {
 	normalizeString,
 } from "./config-values.ts";
 import { normalizeExecutionMode } from "./execution-mode.ts";
-import { normalizeFastMode } from "./fast-mode.ts";
 import {
 	legacyAllProvidersMode,
 	normalizeModelScopeMode,
 	normalizeModelScopeOverrides,
 } from "./model-scope.ts";
+
+function normalizeImageDescriptionModel(
+	value: unknown,
+): ImageDescriptionModel | null | undefined {
+	if (value === undefined) return undefined;
+	if (!isObject(value)) return null;
+	const provider = value["provider"];
+	const model = value["model"];
+	return typeof provider === "string" &&
+		provider.trim() &&
+		typeof model === "string" &&
+		model.trim()
+		? { provider: provider.trim(), model: model.trim() }
+		: null;
+}
 
 export function normalizeCodexConversionConfig(
 	value: unknown,
@@ -36,9 +46,7 @@ export function normalizeCodexConversionConfig(
 	const scope = isObject(value["scope"]) ? value["scope"] : {};
 	const tools = isObject(value["tools"]) ? value["tools"] : {};
 	const ui = isObject(value["ui"]) ? value["ui"] : {};
-	const compaction = isObject(value["compaction"]) ? value["compaction"] : {};
 	const notebook = isObject(value["notebook"]) ? value["notebook"] : {};
-	const openai = isObject(value["openai"]) ? value["openai"] : {};
 	const notebookProfile =
 		value["executionMode"] === "notebook"
 			? undefined
@@ -77,6 +85,9 @@ export function normalizeCodexConversionConfig(
 				tools["viewImageFallback"],
 				DEFAULT_CODEX_CONVERSION_CONFIG.tools["viewImageFallback"],
 			),
+			imageDescriptionModel: normalizeImageDescriptionModel(
+				tools["imageDescriptionModel"],
+			),
 		},
 		ui: {
 			statusLine: normalizeBoolean(
@@ -114,14 +125,6 @@ export function normalizeCodexConversionConfig(
 				DEFAULT_CODEX_CONVERSION_CONFIG.ui["backgroundShellCloseShortcut"],
 			),
 		},
-		compaction: {
-			method:
-				normalizeCompactionMethod(compaction["method"]) ??
-				DEFAULT_CODEX_CONVERSION_CONFIG.compaction.method,
-			v2UserMessageRetention:
-				normalizeV2UserMessageRetention(compaction["v2UserMessageRetention"]) ??
-				DEFAULT_CODEX_CONVERSION_CONFIG.compaction.v2UserMessageRetention,
-		},
 		notebook: {
 			maxHeapMiB: normalizeIntegerInRange(
 				notebook["maxHeapMiB"],
@@ -134,32 +137,6 @@ export function normalizeCodexConversionConfig(
 				DEFAULT_CODEX_CONVERSION_CONFIG.notebook.plainCommandOutput,
 			),
 			...(notebookProfile ? { profile: notebookProfile } : {}),
-		},
-		openai: {
-			fast: normalizeFastMode(openai["fast"]),
-			daybreak: openai["daybreak"] === true,
-			verbosity:
-				normalizeCodexVerbosity(openai["verbosity"]) ??
-				DEFAULT_CODEX_CONVERSION_CONFIG.openai["verbosity"],
-			lunaCacheKeepaliveMinutes:
-				normalizeLunaCacheKeepaliveMinutes(
-					openai["lunaCacheKeepaliveMinutes"],
-				) ?? DEFAULT_CODEX_CONVERSION_CONFIG.openai.lunaCacheKeepaliveMinutes,
-			cacheKeepalive: normalizeBoolean(
-				openai["cacheKeepalive"],
-				DEFAULT_CODEX_CONVERSION_CONFIG.openai["cacheKeepalive"],
-			),
-			lunaCacheKeepaliveIntervalMinutes:
-				openai["lunaCacheKeepaliveIntervalMinutes"] === 4.5 ? 4.5 : 2.5,
-			cacheKeepaliveIntervalMinutes:
-				openai["cacheKeepaliveIntervalMinutes"] === 55 ? 55 : 25,
-			proxyResponsesLite: normalizeBoolean(
-				openai["proxyResponsesLite"],
-				DEFAULT_CODEX_CONVERSION_CONFIG.openai.proxyResponsesLite,
-			),
-			cacheDiagnostics:
-				normalizeCacheDiagnosticsMode(openai["cacheDiagnostics"]) ??
-				DEFAULT_CODEX_CONVERSION_CONFIG.openai.cacheDiagnostics,
 		},
 	};
 }

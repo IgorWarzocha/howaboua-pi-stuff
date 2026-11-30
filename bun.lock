@@ -234,14 +234,12 @@
       "version": "5.1.3",
       "dependencies": {
         "@earendil-works/pi-schema": "1.7.0",
+        "@howaboua/pi-codex-wire": "0.0.0",
         "acorn": "8.19.0",
-        "https-proxy-agent": "9.1.0",
-        "openai": "7.62.0",
         "proxy-from-env": "2.1.0",
         "smol-toml": "1.9.1",
         "undici": "8.13.1",
         "web-tree-sitter": "0.27.2",
-        "ws": "8.23.0",
       },
       "devDependencies": {
         "@earendil-works/pi-agent-core": "1.7.0",
@@ -249,7 +247,6 @@
         "@earendil-works/pi-coding-agent": "1.7.0",
         "@earendil-works/pi-tui": "1.7.0",
         "@types/node": "26.6.6",
-        "@types/ws": "8.18.2",
         "tsrs": "7.1.0-beta.tsrs5",
         "tsx": "4.23.15",
         "typescript": "7.0.2",
@@ -306,6 +303,33 @@
         "@howaboua/pi-codex-conversion",
       ],
     },
+    "packages/pi-codex-provider": {
+      "name": "@howaboua/pi-codex-provider",
+      "version": "0.0.0",
+      "dependencies": {
+        "@earendil-works/pi-schema": "1.7.0",
+        "@howaboua/pi-codex-wire": "0.0.0",
+        "https-proxy-agent": "9.1.0",
+        "openai": "7.62.0",
+        "proxy-from-env": "2.1.0",
+        "ws": "8.23.0",
+      },
+      "devDependencies": {
+        "@earendil-works/pi-agent-core": "1.7.0",
+        "@earendil-works/pi-ai": "1.7.0",
+        "@earendil-works/pi-coding-agent": "1.7.0",
+        "@earendil-works/pi-tui": "1.7.0",
+        "@types/node": "26.6.6",
+        "@types/ws": "8.18.2",
+        "tsrs": "7.1.0-beta.tsrs5",
+        "typescript": "7.0.2",
+      },
+      "peerDependencies": {
+        "@earendil-works/pi-ai": ">=1.7.0",
+        "@earendil-works/pi-coding-agent": ">=1.7.0",
+        "@earendil-works/pi-tui": ">=1.7.0",
+      },
+    },
     "packages/pi-codex-web-run": {
       "name": "@howaboua/pi-codex-web-run",
       "version": "0.0.14",
@@ -330,6 +354,21 @@
       "optionalPeers": [
         "@howaboua/pi-codex-conversion",
       ],
+    },
+    "packages/pi-codex-wire": {
+      "name": "@howaboua/pi-codex-wire",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@earendil-works/pi-ai": "1.7.0",
+        "@earendil-works/pi-coding-agent": "1.7.0",
+        "@types/node": "26.6.6",
+        "tsrs": "7.1.0-beta.tsrs5",
+        "typescript": "7.0.2",
+      },
+      "peerDependencies": {
+        "@earendil-works/pi-ai": ">=1.7.0",
+        "@earendil-works/pi-coding-agent": ">=1.7.0",
+      },
     },
     "packages/pi-extensions": {
       "name": "@howaboua/pi-extensions",
@@ -876,7 +915,11 @@
 
     "@howaboua/pi-codex-imagegen": ["@howaboua/pi-codex-imagegen@workspace:packages/pi-codex-imagegen"],
 
+    "@howaboua/pi-codex-provider": ["@howaboua/pi-codex-provider@workspace:packages/pi-codex-provider"],
+
     "@howaboua/pi-codex-web-run": ["@howaboua/pi-codex-web-run@workspace:packages/pi-codex-web-run"],
+
+    "@howaboua/pi-codex-wire": ["@howaboua/pi-codex-wire@workspace:packages/pi-codex-wire"],
 
     "@howaboua/pi-extensions": ["@howaboua/pi-extensions@workspace:packages/pi-extensions"],
 

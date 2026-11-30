@@ -8,7 +8,6 @@ import type {
 	SharedContextRequest,
 	SharedContextResult,
 } from "@howaboua/pi-agent-comms/context-sharing";
-import type { CodexAgentRelationshipService } from "@howaboua/pi-codex-conversion/agent-relationship";
 import { AgentAttachment } from "./attachment.js";
 import {
 	attachmentRoutes,
@@ -17,6 +16,7 @@ import {
 } from "./attachment-protocol.js";
 import type { AgentBoard } from "./board/host.js";
 import { children, isBoardEnvelope } from "./board/records.js";
+import type { CodexAgentRelationshipService } from "./codex-relationship-discovery.js";
 import {
 	contextRouteMatches,
 	countContextTargets,

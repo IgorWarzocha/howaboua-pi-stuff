@@ -15,7 +15,7 @@ export function buildAdapterSettings(
 		setting(
 			{
 				id: "modelScope",
-				description: "Choose which models use the Codex adapter.",
+				description: "Choose which models use Codex tools and prompts.",
 				label: "Model scope",
 				currentValue: MODEL_SCOPE_LABELS[config.scope.mode],
 				values: Object.values(MODEL_SCOPE_LABELS),
@@ -55,8 +55,7 @@ export function buildAdapterSettings(
 			{
 				id: "currentTimeReminderMinutes",
 				label: "Current time reminders",
-				description:
-					"Include UTC time on the first inference and at the chosen interval. Never starts a turn.",
+				description: "Include UTC time at inference. Never starts a turn.",
 				currentValue:
 					config.prompt.currentTimeReminderMinutes === 0
 						? "off"
@@ -89,7 +88,7 @@ export function buildAdapterSettings(
 }
 
 export const MODEL_SCOPE_LABELS = {
-	automatic: "Automatic",
+	automatic: "Automatic (preferred models)",
 	all: "All providers",
 	selected: "Selected models",
 } as const;

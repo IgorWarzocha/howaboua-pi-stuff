@@ -1,6 +1,0 @@
-- `compaction.ts`: execution and portable fallback. `request.ts`: native requests from prepared prompts and canonical history. `provider-replay.ts`: select/stash opaque fallback windows, rewrite replay/summary payloads. Pending windows on `AdapterState`: inject once, clear at compaction cleanup.
-- Replay checkpoint in Pi's effective context only, regardless of next method. Provenance from session entries, not Notes marker. Selecting Pi consumes opaque checkpoint on isolated summary lane before retirement.
-- V2 only. Legacy V1 strategy strings: existing shared-session replay only. V2 cached checkpoint/replay, not prose. Opt-in because encrypted. Active cache/continuation lane; retain canonical outputs/tools, bounded real user messages, live tail. Truncate outputs only for endpoint budget.
-- Repeated compaction: complete projected context + generation replay replacement. Tail-only loses restored guidance. Preamble clones keep wire types/metadata for exact replay.
-- Portable summaries: Pi compaction on isolated lanes, cumulative across providers. Inject opaque window only without readable summary. Prepared event branch only; persist physical cut-point IDs.
-- Replay replaces surviving summaries, never restores removed ones. Reconstruction matches actual provider tail; preserve other extensions' edits.

@@ -1,81 +1,19 @@
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-
-export interface AdapterModelDescriptor {
+export interface ToolkitModelDescriptor {
 	provider: string;
 	api: string;
 	id: string;
-	baseUrl: string;
-}
-
-export function hasOpenAICodexProviderId(
-	model: Partial<AdapterModelDescriptor> | null | undefined,
-): boolean {
-	if (!model) return false;
-	return (model.provider ?? "").toLowerCase() === "openai-codex";
-}
-
-export function isCanonicalCodexBaseUrl(
-	value: string | null | undefined,
-): boolean {
-	if (!value?.trim()) return false;
-	try {
-		const url = new URL(value);
-		const path = url.pathname.replace(/\/+$/, "");
-		return (
-			url.protocol === "https:" &&
-			url.hostname === "chatgpt.com" &&
-			url.port === "" &&
-			url.username === "" &&
-			url.password === "" &&
-			url.search === "" &&
-			url.hash === "" &&
-			(path === "/backend-api" || path === "/backend-api/codex")
-		);
-	} catch {
-		return false;
-	}
-}
-
-export function isCanonicalCodexSubscriptionModel(
-	model: Partial<AdapterModelDescriptor> | null | undefined,
-): boolean {
-	return Boolean(
-		model &&
-		model.api === "openai-codex-responses" &&
-		isCanonicalCodexBaseUrl(model.baseUrl),
-	);
-}
-
-export function isStandardCodexSubscriptionModel(
-	model: Partial<AdapterModelDescriptor> | null | undefined,
-): boolean {
-	return (
-		model?.provider === "openai-codex" &&
-		isCanonicalCodexSubscriptionModel(model)
-	);
-}
-
-export function isCodexTransportModel(
-	model: Partial<AdapterModelDescriptor> | null | undefined,
-): boolean {
-	return Boolean(
-		model &&
-		(hasOpenAICodexProviderId(model) ||
-			(model.api ?? "").trim().toLowerCase() === "openai-codex-responses"),
-	);
 }
 
 export function isResponsesModel(
-	model: Partial<AdapterModelDescriptor> | null | undefined,
+	model: Partial<ToolkitModelDescriptor> | null | undefined,
 ): boolean {
 	if (!model) return false;
 	return (model.api ?? "").toLowerCase().includes("responses");
 }
 
-// Keep model detection intentionally conservative. The adapter replaces the
-// system prompt and tool surface, so false positives are worse than misses.
-export function isDefaultAdapterModel(
-	model: Partial<AdapterModelDescriptor> | null | undefined,
+// Preserve the historical preference only when Automatic was explicitly selected.
+export function isPreferredToolkitModel(
+	model: Partial<ToolkitModelDescriptor> | null | undefined,
 ): boolean {
 	if (!model) return false;
 
@@ -92,22 +30,4 @@ export function isDefaultAdapterModel(
 		(provider.includes("openai") && id.includes("gpt")) ||
 		isCopilotGpt
 	);
-}
-
-export function isCodexTransportContext(
-	ctx: Pick<ExtensionContext, "model">,
-): boolean {
-	return isCodexTransportModel(ctx.model);
-}
-
-export function isResponsesContext(
-	ctx: Pick<ExtensionContext, "model">,
-): boolean {
-	return isResponsesModel(ctx.model);
-}
-
-export function isOpenAIResponsesContext(
-	ctx: Pick<ExtensionContext, "model">,
-): boolean {
-	return (ctx.model?.api ?? "").trim().toLowerCase() === "openai-responses";
 }

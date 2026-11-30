@@ -1,53 +1,28 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { registerCodeModeProxyProvider } from "../providers/code-mode-proxy-provider.ts";
-import { registerOpenAICodexCustomProvider } from "../providers/openai-codex-custom-provider.ts";
 import { registerApplyPatchDisplayBroker } from "../tools/apply-patch/display-broker.ts";
 import { registerCodexCommand } from "../ui/settings/command.ts";
 import { registerCodexCodeMode } from "../adapter/code-mode.ts";
+import { registerCodexAgentRelationships } from "../agent-relationship.ts";
+import {
+	registerToolkitContextHost,
+	registerToolkitToolLayout,
+} from "../provider-capabilities.ts";
 import { registerCodexEvents } from "./events.ts";
 import { prepareExecutionHost } from "./session-lifecycle.ts";
 import { createCodexExtensionRuntime } from "./runtime.ts";
 import { registerCodexTools } from "./tools.ts";
 import { registerCodexUi } from "./ui.ts";
-import {
-	hasCodexTransportConfigChanged,
-	isAdapterRuntime,
-	resolveAdapterRuntimePlanForState,
-} from "../adapter/activation/runtime-plan.ts";
-import { hasCodexCacheKeepalivePlanChanged } from "../adapter/activation/cache-keepalive.ts";
-import { recordCodexSpend } from "../codex-usage/ledger-store.ts";
-import { registerCodexAgentRelationships } from "../agent-relationship.ts";
-import { registerProtectedOutputHost } from "../tools/code-mode/protected-output.ts";
+import { registerProtectedAuthClient } from "../tools/code-mode/protected-output.ts";
+import { registerToolkitDeveloperMessageBroker } from "./developer-delivery.ts";
 import { registerNotesMigrationGuard } from "./notes-migration.ts";
 
 export async function registerCodexConversion(pi: ExtensionAPI): Promise<void> {
 	registerNotesMigrationGuard(pi);
 	registerApplyPatchDisplayBroker(pi);
 	registerCodexAgentRelationships(pi);
-	const runtime = createCodexExtensionRuntime(pi, recordCodexSpend);
+	const runtime = createCodexExtensionRuntime(pi);
 	const codeMode = await registerCodexCodeMode(pi, runtime);
-	let cleanupProxyProvider:
-		| ReturnType<typeof registerCodeModeProxyProvider>
-		| undefined;
 	try {
-		registerOpenAICodexCustomProvider(pi, {
-			getConfig: () => runtime.state.config,
-			responsesFormat: (model) =>
-				resolveAdapterRuntimePlanForState({ model }, runtime.state)
-					.responsesFormat,
-			turnState: runtime.state.codexTurnState,
-			getDiagnostics: (sessionId) => runtime.diagnosticsSink(sessionId),
-			beforeRequestSend: runtime.beforeRequestSend,
-			recordUsage: recordCodexSpend,
-		});
-		const proxyProvider = registerCodeModeProxyProvider(
-			pi,
-			() => runtime.state.config,
-			() => runtime.state.executionMode,
-			() => runtime.state.availableToolNames,
-			runtime.beforeRequestSend,
-		);
-		cleanupProxyProvider = proxyProvider;
 		const tools = registerCodexTools(pi, runtime);
 		const ui = registerCodexUi(pi, runtime);
 		registerCodexCommand(pi, runtime.state, (config, ctx, previousConfig) => {
@@ -61,40 +36,7 @@ export async function registerCodexConversion(pi: ExtensionAPI): Promise<void> {
 			)
 				runtime.state.bindingStatus = undefined;
 			tools.applyConfig(config);
-			runtime.state.availableToolNames = pi
-				.getAllTools()
-				.map((tool) => tool.name);
-			proxyProvider.applyConfig(config, ctx.modelRegistry);
-			ui.applyConfig(config, ctx, previousConfig);
-			if (
-				config.openai.cacheDiagnostics !==
-				previousConfig.openai.cacheDiagnostics
-			) {
-				void runtime.configureDiagnostics(
-					ctx,
-					previousConfig.openai.cacheDiagnostics !== "status-and-log" &&
-						config.openai.cacheDiagnostics === "status-and-log",
-				);
-			}
-			if (
-				hasCodexCacheKeepalivePlanChanged(
-					ctx.model?.id,
-					previousConfig.openai,
-					config.openai,
-				)
-			) {
-				runtime.cancelCacheKeepalive();
-			}
-			const adapterWasActive = runtime.state.enabled;
-			const adapterWillBeActive = isAdapterRuntime(
-				resolveAdapterRuntimePlanForState(ctx, runtime.state),
-			);
-			if (
-				adapterWasActive !== adapterWillBeActive ||
-				hasCodexTransportConfigChanged(previousConfig, config)
-			) {
-				runtime.resetTransport(ctx.sessionManager.getSessionId());
-			}
+			ui.renderBackgroundWidget();
 			if (executionModeChanged) {
 				void codeMode
 					.shutdownHost()
@@ -107,19 +49,14 @@ export async function registerCodexConversion(pi: ExtensionAPI): Promise<void> {
 					});
 			}
 		});
-		registerCodexEvents(pi, runtime, tools, ui, codeMode, proxyProvider);
-		const stopProtectedOutput = registerProtectedOutputHost(pi, (ctx) => {
-			const plan = resolveAdapterRuntimePlanForState(ctx, runtime.state);
-			return plan.codexTransport && isAdapterRuntime(plan);
-		});
-		pi.on("session_shutdown", stopProtectedOutput);
+		registerCodexEvents(pi, runtime, ui, codeMode);
+		registerProtectedAuthClient(pi);
+		registerToolkitDeveloperMessageBroker(pi, runtime.state);
+		pi.on("session_shutdown", registerToolkitContextHost(pi));
+		pi.on("session_shutdown", registerToolkitToolLayout(pi, runtime.state));
 	} catch (registrationError) {
 		try {
-			try {
-				cleanupProxyProvider?.shutdown();
-			} finally {
-				await codeMode.shutdown();
-			}
+			await codeMode.shutdown();
 		} catch (shutdownError) {
 			throw new AggregateError(
 				[registrationError, shutdownError],

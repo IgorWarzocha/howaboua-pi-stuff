@@ -4,8 +4,6 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import type { CodexConversionConfig } from "../../adapter/activation/config.ts";
-import { FAST_MODE_FAMILIES } from "../../adapter/activation/config-contract.ts";
-import { allModelsFastModeState } from "../../adapter/activation/fast-mode.ts";
 import {
 	clearFolderCodexConversionConfig,
 	getCodexConversionConfigPath,
@@ -14,9 +12,6 @@ import {
 	materializeFolderCodexConversionConfig,
 	readCodexConversionConfig,
 	readEffectiveCodexConversionConfig,
-	readLayeredCodexConversionConfig,
-	setGlobalCodexLunaCacheKeepalive,
-	setProjectCodexCacheKeepalive,
 	type CodexConversionConfigScope,
 	writeCodexConversionConfig,
 } from "../../adapter/activation/config-store.ts";
@@ -32,20 +27,11 @@ import {
 	type SettingsTab,
 } from "./tabs.ts";
 import { openCodexSettingsScreen } from "./screen.ts";
-import { COMPACTION_METHOD_LABELS } from "./config-items-context.ts";
 import { MODEL_SCOPE_LABELS } from "./config-items-adapter.ts";
 import { EXECUTION_MODE_LABELS } from "../../adapter/activation/execution-mode.ts";
-import { captureSpendReport } from "../../codex-usage/report.ts";
-import { startUsageAnalysis } from "../../codex-usage/report.ts";
-import { isStandardCodexSubscriptionModel } from "../../adapter/prompt/model-support.ts";
-import { NONSTANDARD_CODEX_USAGE_WARNING } from "../../codex-usage/format.ts";
 
-const CODEX_COMMAND_COMPLETIONS = [
-	...ROUTABLE_SETTINGS_TABS.map(({ id }) => id),
-	"usage analyse",
-];
-const CODEX_USAGE =
-	"Usage: /codex [context|tools|openai|display|usage [analyse]|about]";
+const CODEX_COMMAND_COMPLETIONS = ROUTABLE_SETTINGS_TABS.map(({ id }) => id);
+const CODEX_USAGE = "Usage: /codex [tools|display|about]";
 
 export function registerCodexCommand(
 	pi: ExtensionAPI,
@@ -174,39 +160,6 @@ export function registerCodexCommand(
 		tab: SettingsTab,
 	): Promise<void> {
 		if (!ctx.hasUI) {
-			if (tab === "usage") {
-				const [{ fetchCodexUsage }, { formatCodexUsage }] = await Promise.all([
-					import("../../codex-usage/client.ts"),
-					import("../../codex-usage/format.ts"),
-				]);
-				let nonstandard =
-					ctx.model?.api === "openai-codex-responses" &&
-					!isStandardCodexSubscriptionModel(ctx.model);
-				try {
-					const usage = await fetchCodexUsage(ctx, (_key, custom) => {
-						nonstandard = custom;
-					});
-					const lines = await captureSpendReport(usage, {
-						sessionDir: ctx.sessionManager.getSessionDir(),
-						signal: ctx.signal,
-					});
-					if (nonstandard && !lines.includes(NONSTANDARD_CODEX_USAGE_WARNING))
-						lines.unshift(NONSTANDARD_CODEX_USAGE_WARNING, "");
-					ctx.ui.notify(
-						[...lines, "", formatCodexUsage(usage)].join("\n"),
-						"info",
-					);
-				} catch (error) {
-					ctx.ui.notify(
-						[
-							...(nonstandard ? [NONSTANDARD_CODEX_USAGE_WARNING] : []),
-							error instanceof Error ? error.message : String(error),
-						].join("\n"),
-						"error",
-					);
-				}
-				return;
-			}
 			ctx.ui.notify(formatCodexSettings(state.config), "info");
 			return;
 		}
@@ -227,72 +180,18 @@ export function registerCodexCommand(
 				return;
 			}
 		}
-		const readSelectedConfig = () => {
-			const effective = readEffectiveCodexConversionConfig(configLocation(ctx));
-			const selected =
-				configScope === "folder"
-					? readLayeredCodexConversionConfig({
-							cwd: ctx.cwd,
-							projectTrusted: true,
-						})
-					: readCodexConversionConfig();
-			return {
-				...selected,
-				openai: {
-					...selected.openai,
-					lunaCacheKeepaliveMinutes: effective.openai.lunaCacheKeepaliveMinutes,
-					lunaCacheKeepaliveIntervalMinutes:
-						effective.openai.lunaCacheKeepaliveIntervalMinutes,
-					cacheKeepalive: effective.openai.cacheKeepalive,
-					cacheKeepaliveIntervalMinutes:
-						effective.openai.cacheKeepaliveIntervalMinutes,
-				},
-			};
-		};
+		const readSelectedConfig = () =>
+			configScope === "folder"
+				? readEffectiveCodexConversionConfig({
+						...configLocation(ctx),
+						activatingModel: ctx.model,
+					})
+				: readCodexConversionConfig();
 		await openCodexSettingsScreen(ctx, {
-			setModel: (model) => pi.setModel(model),
-			waitForIdle: async () => {
-				do {
-					await ctx.waitForIdle();
-				} while (!ctx.isIdle());
-			},
 			initialConfig: readSelectedConfig(),
 			initialTab: tab,
 			onChange: (config, previous) =>
 				saveAndApply(ctx, configScope, config, previous),
-			onGlobalLunaCacheKeepalive: (minutes, interval) => {
-				const result = setGlobalCodexLunaCacheKeepalive(
-					minutes,
-					undefined,
-					interval,
-				);
-				if (!result.ok) {
-					ctx.ui.notify(
-						`Failed to save global Luna cache keepalive: ${result.error}`,
-						"error",
-					);
-					return undefined;
-				}
-				applyEffectiveConfig(ctx);
-				return readSelectedConfig();
-			},
-			onProjectCacheKeepalive: (enabled, interval) => {
-				const result = setProjectCodexCacheKeepalive(
-					ctx.cwd,
-					ctx.isProjectTrusted(),
-					enabled,
-					interval,
-				);
-				if (!result.ok) {
-					ctx.ui.notify(
-						`Failed to save project cache keepalive: ${result.error}`,
-						"error",
-					);
-					return undefined;
-				}
-				applyEffectiveConfig(ctx);
-				return readSelectedConfig();
-			},
 			configScope: {
 				current: () => configScope,
 				canUseFolder: ctx.isProjectTrusted(),
@@ -328,17 +227,13 @@ export function registerCodexCommand(
 	}
 
 	pi.registerCommand("codex", {
-		description: "Configure Codex adapter settings",
+		description: "Configure Codex tools and prompts",
 		getArgumentCompletions: (prefix) =>
 			CODEX_COMMAND_COMPLETIONS.filter((item) =>
 				item.startsWith(prefix.trim().toLowerCase()),
 			).map((value) => ({ label: value, value })),
 		handler: async (args, ctx) => {
 			const arg = args.trim().toLowerCase();
-			if (arg === "usage analyse") {
-				await startUsageAnalysis(pi, ctx);
-				return;
-			}
 
 			const tab = arg ? parseSettingsTab(arg) : "adapter";
 			if (tab) {
@@ -351,16 +246,8 @@ export function registerCodexCommand(
 }
 
 function formatCodexSettings(config: CodexConversionConfig): string {
-	const fast = [
-		`all models ${allModelsFastModeState(config.openai.fast)}`,
-		...FAST_MODE_FAMILIES.map(
-			(family) =>
-				`${family} ${config.openai.fast[family] === "ultrafast" ? "ultrafast" : config.openai.fast[family] ? "on" : "off"}`,
-		),
-	].join(", ");
-	const accessProgram = config.openai.daybreak ? "on" : "off";
 	const promptOverwrite = config.prompt.heavySystemPromptOverwrite
 		? "on"
 		: "off";
-	return `Codex settings: execution ${EXECUTION_MODE_LABELS[config.executionMode]}, model scope ${MODEL_SCOPE_LABELS[config.scope.mode]}, Rust binaries ${config.tools.customRustBinariesDir || "bundled"}, heavy prompt overwrite ${promptOverwrite}, Proxy Responses Lite ${config.openai.proxyResponsesLite ? "on" : "off"}, compaction method ${COMPACTION_METHOD_LABELS[config.compaction.method]}, preserved user messages (V2 only) ${config.compaction.v2UserMessageRetention}k, Luna cache keepalive ${config.openai.lunaCacheKeepaliveMinutes === 0 ? "off" : `${config.openai.lunaCacheKeepaliveMinutes} mins duration, ${config.openai.lunaCacheKeepaliveIntervalMinutes} mins request interval`}, Astra/Sol/Terra cache keepalive ${config.openai.cacheKeepalive ? `${config.openai.cacheKeepaliveIntervalMinutes} mins request interval` : "off"}, cache diagnostics ${config.openai.cacheDiagnostics}, Daybreak ${accessProgram}, Fast Mode ${fast}, verbosity ${config.openai.verbosity}`;
+	return `Codex settings: execution ${EXECUTION_MODE_LABELS[config.executionMode]}, model scope ${MODEL_SCOPE_LABELS[config.scope.mode]}, Rust binaries ${config.tools.customRustBinariesDir || "bundled"}, heavy prompt overwrite ${promptOverwrite}`;
 }

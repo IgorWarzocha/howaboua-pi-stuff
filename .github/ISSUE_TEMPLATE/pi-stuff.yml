@@ -26,6 +26,7 @@ body:
         - pi-browser
         - pi-cache-hit-predictor
         - pi-codex-conversion
+        - pi-codex-provider
         - pi-codex-guardian
         - pi-codex-imagegen
         - pi-codex-web-run

@@ -1,13 +1,9 @@
 import {
 	getSettingsListTheme,
 	type ExtensionContext,
-	type Theme,
 } from "@earendil-works/pi-coding-agent";
 import { SettingsList, type TUI } from "@earendil-works/pi-tui";
-import type {
-	CodexConversionConfig,
-	LunaCacheKeepaliveMinutes,
-} from "../../../adapter/activation/config.ts";
+import type { CodexConversionConfig } from "../../../adapter/activation/config.ts";
 import {
 	EXECUTION_MODE_LABELS,
 	executionModeFromLabel,
@@ -16,19 +12,16 @@ import type { CodexSettingsScreenOptions } from "../screen.ts";
 import { openCodexConfigInExternalEditor } from "../config-editor.ts";
 import { buildConfigSettings, type ConfigSetting } from "../config-items.ts";
 import type { SettingsTab } from "../tabs.ts";
-import { contextWindowPicker } from "../context-window-picker.ts";
 
 export function createSettingsConfiguration(
 	ctx: ExtensionContext,
 	options: CodexSettingsScreenOptions,
 	tui: TUI,
-	theme: Theme,
 	done: (result: void) => void,
 ) {
 	let draft = options.initialConfig;
 	let activeTab: SettingsTab = options.initialTab ?? "adapter";
 	let settingsList: SettingsList;
-	let contextWindowPickerOpen = false;
 
 	const runEditConfig = async () => {
 		if (!options.onChange(draft)) {
@@ -88,33 +81,11 @@ export function createSettingsConfiguration(
 						},
 					]
 				: []),
-			...buildConfigSettings(activeTab, draft, ctx),
-			...(activeTab === "context"
-				? [
-						{
-							item: {
-								id: "contextWindows",
-								label: "Context windows (openai-codex)",
-								currentValue: "",
-								description:
-									"Set local capacity per model in Pi models.json. Global, regardless of the Editing scope above.",
-								submenu: (_value: string, back: () => void) => {
-									contextWindowPickerOpen = true;
-									return contextWindowPicker(
-										ctx,
-										theme,
-										options.setModel,
-										options.waitForIdle,
-										() => {
-											contextWindowPickerOpen = false;
-											back();
-										},
-									);
-								},
-							},
-						},
-					]
-				: []),
+			...buildConfigSettings(
+				activeTab,
+				draft,
+				options.configScope.current() === "global" ? ctx : { model: ctx.model },
+			),
 		];
 		list = new SettingsList(
 			buildSettings().map(({ item }) => item),
@@ -122,62 +93,8 @@ export function createSettingsConfiguration(
 			getSettingsListTheme(),
 			(id, value) => {
 				const definition = buildSettings().find(({ item }) => item.id === id);
-				if (
-					definition?.action === "edit-config" ||
-					(id === "taskBoundaryReminder" && value === "custom (edit JSON)")
-				) {
+				if (definition?.action === "edit-config") {
 					void runEditConfig();
-					return;
-				}
-				if (definition?.action === "project-cache-keepalive") {
-					const interval =
-						value === "off"
-							? draft.openai.cacheKeepaliveIntervalMinutes
-							: value === "55 mins"
-								? 55
-								: 25;
-					const nextDraft = options.onProjectCacheKeepalive(
-						value !== "off",
-						interval,
-					);
-					if (nextDraft) {
-						draft = nextDraft;
-						for (const { item } of buildSettings())
-							list.updateValue(item.id, item.currentValue);
-					} else {
-						list.updateValue(id, definition.item.currentValue);
-					}
-					tui.requestRender();
-					return;
-				}
-				if (
-					definition?.action === "global-luna-cache-keepalive" ||
-					definition?.action === "global-luna-cache-keepalive-interval"
-				) {
-					const editingInterval =
-						definition.action === "global-luna-cache-keepalive-interval";
-					const minutes = editingInterval
-						? draft.openai.lunaCacheKeepaliveMinutes
-						: ((value === "off"
-								? 0
-								: Number.parseInt(value, 10)) as LunaCacheKeepaliveMinutes);
-					const interval = editingInterval
-						? value === "4.5 mins"
-							? 4.5
-							: 2.5
-						: draft.openai.lunaCacheKeepaliveIntervalMinutes;
-					const nextDraft = options.onGlobalLunaCacheKeepalive(
-						minutes,
-						interval,
-					);
-					if (nextDraft) {
-						draft = nextDraft;
-						for (const { item } of buildSettings())
-							list.updateValue(item.id, item.currentValue);
-					} else {
-						list.updateValue(id, definition.item.currentValue);
-					}
-					tui.requestRender();
 					return;
 				}
 				if (id === "configScope") {
@@ -203,13 +120,8 @@ export function createSettingsConfiguration(
 				if (options.onChange(nextDraft, draft)) {
 					draft =
 						id === "modelScope" ? options.configScope.reload() : nextDraft;
-					if (activeTab === "context") {
-						settingsList = createSettingsList();
-						settingsList.selectItem(id);
-					} else {
-						for (const { item } of buildSettings())
-							list.updateValue(item.id, item.currentValue);
-					}
+					for (const { item } of buildSettings())
+						list.updateValue(item.id, item.currentValue);
 				} else {
 					list.updateValue(id, previousValue);
 				}
@@ -230,12 +142,6 @@ export function createSettingsConfiguration(
 		},
 		get list() {
 			return settingsList;
-		},
-		get contextWindowPickerOpen() {
-			return contextWindowPickerOpen;
-		},
-		get pickerOpen() {
-			return contextWindowPickerOpen;
 		},
 		activateTab(tab: SettingsTab) {
 			activeTab = tab;

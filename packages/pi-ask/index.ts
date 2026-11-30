@@ -5,10 +5,7 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { loadAskConfig } from "./ask/config.js";
-import {
-	createSteerDelivery,
-	type TryCodexDeveloperMessage,
-} from "./ask/delivery.js";
+import { createSteerDelivery } from "./ask/delivery.js";
 import {
 	publishAskRequest,
 	registerAskReplies,
@@ -24,13 +21,11 @@ const REALTIME_VOICE_PROMPT_CHANNEL =
 	"@howaboua/pi-codex-conversion/realtime-voice-prompt/v1";
 const CODE_MODE_PACKAGE = "@howaboua/pi-codex-conversion";
 const CODE_MODE_MODULE = `${CODE_MODE_PACKAGE}/code-mode`;
-const DEVELOPER_MESSAGES_MODULE = `${CODE_MODE_PACKAGE}/developer-messages`;
 
 export default async function humanInTheLoop(pi: ExtensionAPI): Promise<void> {
-	const trySendCodexDeveloperMessage = await loadCodexDeveloperMessageSender();
 	const askRuntime = createAskRuntime({
 		onRequestChange: (change) => publishAskRequest(pi, change),
-		deliverSteer: createSteerDelivery(pi, trySendCodexDeveloperMessage),
+		deliverSteer: createSteerDelivery(pi),
 		onBlockedChange: (state) => {
 			pi.events.emit(REALTIME_VOICE_PROMPT_CHANNEL, {
 				id: state.id,
@@ -69,23 +64,6 @@ export default async function humanInTheLoop(pi: ExtensionAPI): Promise<void> {
 			],
 		};
 	});
-}
-
-async function loadCodexDeveloperMessageSender(): Promise<
-	TryCodexDeveloperMessage | undefined
-> {
-	try {
-		const { trySendCodexDeveloperMessage } =
-			await import("@howaboua/pi-codex-conversion/developer-messages");
-		return trySendCodexDeveloperMessage;
-	} catch (error) {
-		if (
-			isMissingCodexModule(error, DEVELOPER_MESSAGES_MODULE) ||
-			isUnavailableCodexSubpath(error, "developer-messages")
-		)
-			return undefined;
-		throw error;
-	}
 }
 
 async function registerAskInCodeMode(
@@ -136,23 +114,6 @@ function isMissingCodexModule(error: unknown, moduleName: string): boolean {
 		missing === CODE_MODE_PACKAGE ||
 		normalizedMissing === moduleName ||
 		normalizedMissing?.endsWith(`/${moduleName}`) === true
-	);
-}
-
-function isUnavailableCodexSubpath(error: unknown, subpath: string): boolean {
-	if (
-		!error ||
-		typeof error !== "object" ||
-		!("code" in error) ||
-		!("message" in error) ||
-		typeof error.message !== "string"
-	)
-		return false;
-	return (
-		(error.code === "ERR_PACKAGE_PATH_NOT_EXPORTED" ||
-			error.code === "ERR_UNSUPPORTED_DIR_IMPORT") &&
-		error.message.includes(`Package subpath './${subpath}'`) &&
-		error.message.includes(CODE_MODE_PACKAGE)
 	);
 }
 

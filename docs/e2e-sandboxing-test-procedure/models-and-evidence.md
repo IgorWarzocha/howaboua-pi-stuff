@@ -23,20 +23,21 @@ The settings we vary are:
 | Setting | What it changes |
 | --- | --- |
 | Provider and model | The backend, model capabilities and declared API |
-| PCC execution mode | Structured tools, Code or Notebook |
-| PCC provider scope | Whether Code or Notebook also adapts a non-Codex provider |
+| Toolkit execution mode | Stock Pi tools, VM Code, Code or TS Notebook |
+| Toolkit model scope | Whether the toolkit adapts the selected model |
+| Provider extension | Whether Pi Codex Provider is loaded and the selected route is eligible |
 | Notes activation | All models or an exact model whitelist |
-| Continuity owner | Notes, or PCC's own Local, Tree or Remote context management |
+| Continuity and compaction | Notes window policy, Pi summary, or Pi Codex Provider's native compaction |
 
-For non-Codex Code and Notebook checks, PCC's **all providers** scope keeps the selected model's declared API. It does not turn Chat Completions into Codex Responses. For PCC Remote checks, Notes must not take over continuity in that test session.
+For non-Codex Code and Notebook checks, the toolkit's **All providers** scope keeps the selected model's declared API. It does not turn Chat Completions into Codex Responses.
 
 Recent live checks used `openai-codex/gpt-6-sol`, OpenRouter's `cohere/north-mini-code:free` and a Dots preview model through OpenRouter. Those are examples of models we exercised, not a permanent test-model list. We check the current catalogue, capabilities and pricing before choosing a route. A free model's tool-support claim still needs a real tool call and result-consumption check.
 
 ## Responses Lite is a request format
 
-PCC selects Lite automatically for eligible Codex models when the adapter is active. The current [model gate](../../packages/pi-codex-conversion/src/providers/openai-codex/responses-lite-model.ts) and [runtime plan](../../packages/pi-codex-conversion/src/adapter/activation/runtime-plan.ts) define eligibility.
+Pi Codex Provider selects Lite automatically for eligible Codex models. The current [model gate](../../packages/pi-codex-provider/src/providers/openai-codex/responses-lite-model.ts) and [provider policy](../../packages/pi-codex-provider/src/adapter/provider-policy.ts) define eligibility. Pi Codex Conversion's tool layout is independent.
 
-We inspect the request rather than treating the Notebook setting as proof. A fresh Lite request has an `additional_tools` input item and no top-level `tools` or `instructions`. The [Lite transformation](../../packages/pi-codex-conversion/src/providers/openai-codex/responses-lite.ts) owns that format. HTTP streaming and WebSocket are separate transport choices, not synonyms for Responses and Lite.
+We inspect the request rather than treating the Notebook setting as proof. A fresh Lite request has an `additional_tools` input item and no top-level `tools` or `instructions`. The [Lite transformation](../../packages/pi-codex-provider/src/providers/openai-codex/responses-lite.ts) owns that format. HTTP streaming and WebSocket are separate transport choices, not synonyms for Responses and Lite.
 
 Codex's Remote notes and history also need actual Codex backend acceptance. A successful OpenRouter tool call cannot establish that the reserved namespaces, encrypted arguments or nested result delivery work there.
 

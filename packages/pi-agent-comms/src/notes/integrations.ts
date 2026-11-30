@@ -3,6 +3,7 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
+import { annotateDeveloperMessage } from "../developer-message-metadata.js";
 import type { NotesActivation } from "./activation.js";
 import type { NotesLifecycle } from "./lifecycle.js";
 import {
@@ -21,6 +22,7 @@ export async function registerNotesToolIntegrations(
 	registration: ReturnType<typeof createTools>,
 ) {
 	const { tools, requestContext } = registration;
+	lifecycle.prepareReminder = annotateDeveloperMessage;
 	let refreshNested = () => {};
 	try {
 		const { adaptToolForCodeMode, registerCodeModeExtensionTools } =
@@ -89,9 +91,6 @@ export async function registerNotesToolIntegrations(
 		);
 		refreshNested = registration.refresh;
 		pi.on("session_shutdown", () => registration.unregister());
-		const { withCodexDeveloperMessageDetails } =
-			await import("@howaboua/pi-codex-conversion/developer-messages");
-		lifecycle.prepareReminder = withCodexDeveloperMessageDetails;
 	} catch (error) {
 		if (!optionalPccMissing(error)) throw error;
 	}
@@ -126,12 +125,13 @@ export async function registerNotesCompactionIntegration(
 		activation.available
 			? (checkpoints.prepare(event, ctx) ?? lifecycle.beforeCompact(event, ctx))
 			: undefined;
-	try {
+	const protocol = await loadOptionalCompactionProtocol();
+	if (protocol) {
 		const {
 			registerCompactionPreparation,
 			registerContextBranchProjection,
 			prepareContextWindow,
-		} = await import("@howaboua/pi-codex-conversion/compaction");
+		} = protocol;
 		prepareProviderWindow = (ctx) => prepareContextWindow(pi, ctx);
 		const registration = registerCompactionPreparation(pi, prepareCompaction);
 		const stopProjection = registerContextBranchProjection(pi, (entries, ctx) =>
@@ -149,15 +149,44 @@ export async function registerNotesCompactionIntegration(
 		pi.on("session_shutdown", stopProjection);
 		pi.on("session_before_compact", registration.prepare);
 		pi.on("session_shutdown", () => registration.dispose());
-	} catch (error) {
-		if (!optionalPccMissing(error)) throw error;
+	} else {
 		pi.on("session_before_compact", prepareCompaction);
 	}
 
 	return prepareProviderWindow;
 }
 
+type CompactionProtocol = Pick<
+	typeof import("@howaboua/pi-codex-conversion/compaction"),
+	| "registerCompactionPreparation"
+	| "registerContextBranchProjection"
+	| "prepareContextWindow"
+>;
+
+async function loadOptionalCompactionProtocol(): Promise<
+	CompactionProtocol | undefined
+> {
+	const provider = "@howaboua/pi-codex-provider";
+	const providerProtocol = `${provider}/compaction`;
+	try {
+		// Same lightweight event contract; neither package needs the other installed.
+		return await import(providerProtocol);
+	} catch (error) {
+		if (!optionalPackageMissing(error, provider)) throw error;
+	}
+	try {
+		return await import("@howaboua/pi-codex-conversion/compaction");
+	} catch (error) {
+		if (!optionalPccMissing(error)) throw error;
+		return undefined;
+	}
+}
+
 function optionalPccMissing(error: unknown): boolean {
+	return optionalPackageMissing(error, "@howaboua/pi-codex-conversion");
+}
+
+function optionalPackageMissing(error: unknown, packageName: string): boolean {
 	return (
 		error instanceof Error &&
 		"code" in error &&
@@ -166,6 +195,6 @@ function optionalPccMissing(error: unknown): boolean {
 			"MODULE_NOT_FOUND",
 			"ERR_PACKAGE_PATH_NOT_EXPORTED",
 		].includes(String(error.code)) &&
-		error.message.includes("@howaboua/pi-codex-conversion")
+		error.message.includes(packageName)
 	);
 }

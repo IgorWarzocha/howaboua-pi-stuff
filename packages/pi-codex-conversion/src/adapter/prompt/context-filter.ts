@@ -1,4 +1,3 @@
-import type { CustomMessageEntry } from "@earendil-works/pi-coding-agent";
 import { NATIVE_COMPACTION_DISPLAY_MESSAGE_TYPE } from "../compaction/types.ts";
 import { EXECUTION_MODE_SESSION_ENTRY } from "../activation/execution-mode.ts";
 import { EXECUTION_TREE_EPOCH_ENTRY } from "../../tools/code-mode/session-identity.ts";
@@ -20,14 +19,4 @@ export function isProviderContextExcludedMessage(message: {
 		typeof message.customType === "string" &&
 		ADAPTER_CONTEXT_EXCLUDED_CUSTOM_MESSAGE_TYPES.has(message.customType)
 	);
-}
-
-export function isProviderContextExcludedCustomMessageEntry(
-	entry: CustomMessageEntry,
-): boolean {
-	return isProviderContextExcludedMessage({
-		role: "custom",
-		customType: entry.customType,
-		content: entry.content,
-	});
 }

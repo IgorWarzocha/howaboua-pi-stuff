@@ -312,15 +312,10 @@ export class BoardRuntime {
 	private ensureBriefing() {
 		return (this.briefingReady ??= import("../context-briefing.js").then(
 			({ registerContextBriefing }) => {
-				registerContextBriefing(
-					this.pi,
-					"board",
-					(ctx) => this.enabled(ctx),
-					async (ctx, windowId) => {
-						if (!this.enabled(ctx)) return;
-						return (await this.ensureEngine()).awareness.record(ctx, windowId);
-					},
-				);
+				registerContextBriefing(this.pi, async (ctx, windowId) => {
+					if (!this.enabled(ctx)) return;
+					return (await this.ensureEngine()).awareness.record(ctx, windowId);
+				});
 			},
 		));
 	}

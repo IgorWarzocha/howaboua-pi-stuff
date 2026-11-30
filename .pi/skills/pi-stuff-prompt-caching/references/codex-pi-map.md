@@ -20,16 +20,22 @@ Confirm the active lifecycle rather than assuming an old hook order. Inspect sys
 
 ## Pi Codex Conversion
 
-- `packages/pi-codex-conversion/src/adapter/activation/runtime-plan.ts` selects conversion, Code Mode, tool surface, transport, and compaction policy.
-- `src/extension/events.ts` maps Pi lifecycle hooks to prompt, provider-request, context, runtime, and compaction owners.
-- `src/extension/runtime.ts` owns prewarm identity and lifecycle. A prewarm request must match the next real request it prepares.
-- `src/adapter/provider-request.ts` adapts the final provider payload around runtime selection and compaction.
+- `packages/pi-codex-conversion/src/adapter/activation/runtime-plan.ts` selects toolkit activation and execution mode.
+- `src/extension/events.ts` maps Pi lifecycle hooks to prompt, context and toolkit owners. The toolkit advertises its tool layout through Pi events, without changing provider payloads.
+
+## Pi Codex Provider
+
+Paths below are relative to `packages/pi-codex-provider/`.
+
+- `src/adapter/provider-policy.ts` selects Codex and configured Responses features independently of toolkit scope.
+- `src/extension/transport/runtime.ts` owns prewarm identity and lifecycle. A prewarm request must match the next real request it prepares.
+- `src/adapter/provider-request.ts` adapts the final payload for the selected provider features and compaction.
 - `src/providers/openai-codex/request-body.ts` owns the normal Codex request.
 - `src/providers/openai-codex/responses-lite.ts` and `responses-lite-tools.ts` own Code Mode's leading developer input and tool layout.
 - `src/providers/openai-codex-custom-provider.ts`, `openai-codex/websocket-stream.ts`, `session-continuity.ts`, and `transport-recovery.ts` own transport, replay baseline, continuation, and fallback.
 - `src/adapter/compaction/compaction.ts` owns native compaction orchestration. `src/adapter/replay/` owns canonical replay reconstruction and matching.
 
-Active PCC and stock Pi intentionally have different prompt and tool layouts. Do not claim continuity across that boundary. A ready WebSocket is transport state, not provider cache evidence. Preserve canonical replay item IDs, types, tool pairing, and order after compaction.
+The toolkit changes the prompt and tool layout. The provider changes the wire format and continuation policy. Do not claim continuity across a change in layout or format. A ready WebSocket is transport state, not provider cache evidence. Preserve canonical replay item IDs, types, tool pairing, and order after compaction.
 
 ## Other local cache surfaces
 

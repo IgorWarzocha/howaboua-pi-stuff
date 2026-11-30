@@ -6,6 +6,7 @@ export const bundleExcludedPackages = new Set([
 	"@howaboua/pi-codex-conversion",
 	"@howaboua/pi-codex-guardian",
 	"@howaboua/pi-codex-imagegen",
+	"@howaboua/pi-codex-provider",
 	"@howaboua/pi-codex-web-run",
 	"@howaboua/pi-observatory",
 	"@howaboua/pi-pet",

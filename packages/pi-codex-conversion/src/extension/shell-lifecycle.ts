@@ -11,7 +11,7 @@ import {
 	CODEX_CONTEXT_BRIEFING_TYPE,
 	type CodexContextBriefing,
 } from "../context-briefings.ts";
-import { admitCustomTurn } from "../custom-turn-admission.ts";
+import { admitCustomTurn } from "@howaboua/pi-codex-wire/developer-delivery";
 import { withCodexDeveloperMessageDetails } from "../developer-messages.ts";
 import {
 	formatShellControlGuidance,

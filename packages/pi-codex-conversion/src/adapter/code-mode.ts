@@ -16,6 +16,7 @@ import { createApplyPatchTool } from "../tools/apply-patch/tool.ts";
 import { createExecCommandTool } from "../tools/exec/command-tool.ts";
 import { createWriteStdinTool } from "../tools/exec/write-stdin-tool.ts";
 import { createViewImageTool } from "../tools/view-image/tool.ts";
+import { createImageDescription } from "../tools/view-image/description.ts";
 import { supportsViewImageInputs } from "./tool-support.ts";
 import { resolveAdapterRuntimePlanForState } from "./activation/runtime-plan.ts";
 import {
@@ -86,6 +87,7 @@ export async function registerCodexCodeMode(
 			});
 			return [
 				...createNestedTools(
+					pi,
 					runtime,
 					context
 						? callableNames
@@ -153,12 +155,16 @@ export async function registerCodexCodeMode(
 }
 
 function createNestedTools(
+	pi: ExtensionAPI,
 	runtime: CodexExtensionRuntime,
 	toolNames: ReadonlySet<string>,
 	ctx?: ExtensionContext,
 ): ProgrammaticCodeModeToolDefinition[] {
+	const describeImagesForTextModels = createImageDescription(
+		pi,
+		runtime.state.config.tools,
+	);
 	const options = {
-		describeImagesForTextModels: runtime.state.config.tools.viewImageFallback,
 		promptSnippet: false,
 		customRendering: runtime.state.config.ui.toolRenaming,
 		showOutputWhenCollapsed: true,
@@ -247,7 +253,7 @@ function createNestedTools(
 	if (
 		!ctx ||
 		supportsViewImageInputs(ctx.model) ||
-		runtime.state.config.tools.viewImageFallback
+		describeImagesForTextModels
 	) {
 		const imageCapable = !ctx || supportsViewImageInputs(ctx.model);
 		tools.push(
@@ -255,7 +261,7 @@ function createNestedTools(
 				createViewImageTool({
 					customRustBinariesDir:
 						runtime.state.config.tools.customRustBinariesDir,
-					describeForTextModels: runtime.state.config.tools.viewImageFallback,
+					describeForTextModels: describeImagesForTextModels,
 					promptSnippet: false,
 					customRendering: runtime.state.config.ui.toolRenaming,
 				}),
