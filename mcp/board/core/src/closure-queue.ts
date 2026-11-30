@@ -43,6 +43,11 @@ const SCHEMA = `CREATE TABLE IF NOT EXISTS board_closure_queue (
 	CHECK((state='failed') = (error IS NOT NULL)),
 	UNIQUE(board_id,thread_id)
 ); CREATE INDEX IF NOT EXISTS board_closure_queue_order ON board_closure_queue(board_id,seq);`;
+const RECEIPT_SCHEMA = `CREATE TABLE IF NOT EXISTS board_closure_receipts (
+	board_id TEXT NOT NULL, request_id TEXT NOT NULL,
+	thread_id TEXT NOT NULL, request_hash TEXT NOT NULL,
+	PRIMARY KEY(board_id,request_id)
+);`;
 
 /** Operations are synchronous; owners supply the transaction for multi-step changes. */
 export class ClosureQueue {
@@ -59,6 +64,37 @@ export class ClosureQueue {
 				)
 				.get(),
 		);
+	}
+
+	receipt(board: string, key: string) {
+		if (
+			!this.db
+				.prepare(
+					"SELECT 1 FROM sqlite_master WHERE type='table' AND name='board_closure_receipts'",
+				)
+				.get()
+		)
+			return undefined;
+		return this.db
+			.prepare(
+				"SELECT thread_id,request_hash FROM board_closure_receipts WHERE board_id=? AND request_id=?",
+			)
+			.get(board, key) as
+			| { thread_id: string; request_hash: string }
+			| undefined;
+	}
+
+	// Enqueue and cancellation receipts must outlive the job.
+	recordReceipt(
+		board: string,
+		key: string,
+		thread: string,
+		requestHash: string,
+	) {
+		this.db.exec(RECEIPT_SCHEMA);
+		this.db
+			.prepare("INSERT INTO board_closure_receipts VALUES(?,?,?,?)")
+			.run(board, key, thread, requestHash);
 	}
 
 	status(board: string, thread: string) {

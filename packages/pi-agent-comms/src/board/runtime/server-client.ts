@@ -41,6 +41,14 @@ function isDeliveryPage(value: unknown): value is ServerDeliveryPage {
 	);
 }
 
+function sessionKey(
+	server: BoardServerConfig,
+	boardId: string | undefined,
+	sessionId: string,
+) {
+	return JSON.stringify([server.url, boardId ?? "", sessionId]);
+}
+
 async function postJson<T>(
 	server: BoardServerConfig,
 	path: string,
@@ -95,17 +103,18 @@ export class PiServerBoardClient {
 
 	private async ensureSessionRef(
 		server: BoardServerConfig,
+		boardId: string,
 		sessionId: string,
 		signal?: AbortSignal,
 	): Promise<string> {
-		const key = JSON.stringify([server.url, server.boardId ?? "", sessionId]);
+		const key = sessionKey(server, boardId, sessionId);
 		const cached = this.sessions.get(key);
 		if (cached) return cached;
 		const page = await postJson<unknown>(
 			server,
 			"/api/session-delivery",
 			{
-				...(server.boardId ? { board_id: server.boardId } : {}),
+				board_id: boardId,
 				host: "pi",
 				session_id: sessionId,
 			},
@@ -145,7 +154,7 @@ export class PiServerBoardClient {
 			action === "list" && "of" in params && params.of === "boards";
 		const sessionRef =
 			!isBoardIndex && targetBoard
-				? await this.ensureSessionRef(server, sessionId, signal)
+				? await this.ensureSessionRef(server, targetBoard, sessionId, signal)
 				: undefined;
 		return postJson<Record<string, unknown>>(
 			server,
@@ -189,7 +198,7 @@ export class PiServerBoardClient {
 				throw new Error("Invalid Board server delivery response");
 			if (ctx.sessionManager.getSessionId() !== sessionId) return empty;
 			this.sessions.set(
-				JSON.stringify([server.url, server.boardId ?? "", sessionId]),
+				sessionKey(server, server.boardId, sessionId),
 				page.session_ref,
 			);
 			reportAvailability(ctx);

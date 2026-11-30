@@ -62,8 +62,12 @@ function optionalBoundedString(value: unknown): string | undefined {
 	return trimmed && Buffer.byteLength(trimmed) <= 512 ? trimmed : undefined;
 }
 
-function nonEmptyString(value: unknown, fallback: string): string {
-	return typeof value === "string" && value.trim() ? value.trim() : fallback;
+function nonEmptyString(value: unknown): string | undefined {
+	return typeof value === "string" ? value.trim() || undefined : undefined;
+}
+
+function booleanValue(value: unknown): boolean | undefined {
+	return typeof value === "boolean" ? value : undefined;
 }
 
 export function optionalPort(value: unknown): number | undefined {
@@ -111,14 +115,17 @@ export function normalizeOpenAIV3Voice(
 	return OPENAI_V3_VOICES.find((voice) => voice === value);
 }
 
+function parseOpenAIContextReasoning(
+	value: unknown,
+): OpenAIContextReasoning | undefined {
+	return OPENAI_CONTEXT_REASONING_LEVELS.find((level) => level === value);
+}
+
 export function normalizeOpenAIContextReasoning(
 	value: unknown,
 	fallback: OpenAIContextReasoning = DEFAULT_VOICE_CONTEXT_REASONING,
 ): OpenAIContextReasoning {
-	return typeof value === "string" &&
-		(OPENAI_CONTEXT_REASONING_LEVELS as readonly string[]).includes(value)
-		? (value as OpenAIContextReasoning)
-		: fallback;
+	return parseOpenAIContextReasoning(value) ?? fallback;
 }
 
 export function normalizeShortcut(value: string): string {
@@ -262,90 +269,76 @@ function normalizeVoiceLanSection(
 
 function normalizeOpenAIContextModel(
 	value: unknown,
-	fallback: OpenAIContextModelSetting,
-): OpenAIContextModelSetting {
+): OpenAIContextModelSetting | undefined {
 	if (value === null || value === "off") return null;
 	if (value === "current") return "current";
-	if (!isRecord(value)) return fallback;
+	if (!isRecord(value)) return undefined;
 	const provider = optionalBoundedString(value["provider"]);
 	const modelId = optionalBoundedString(value["modelId"]);
-	return provider && modelId ? { provider, modelId } : fallback;
+	return provider && modelId ? { provider, modelId } : undefined;
+}
+
+function clearableBoundedString(value: unknown): string | undefined {
+	if (typeof value === "string" && !value.trim()) return "";
+	return optionalBoundedString(value);
 }
 
 function normalizeOpenAIVoiceSection(
 	value: unknown,
-	base: OpenAIVoiceSection = DEFAULT_OPENAI_VOICE_SECTION,
+	strict: boolean,
 ): OpenAIVoiceSection {
-	if (!isRecord(value)) return structuredClone(base);
-	const inputDevice = Object.hasOwn(value, "inputDevice")
-		? optionalBoundedString(value["inputDevice"])
-		: base.inputDevice;
-	const outputDevice = Object.hasOwn(value, "outputDevice")
-		? optionalBoundedString(value["outputDevice"])
-		: base.outputDevice;
-	const customRustBinariesDir = Object.hasOwn(value, "customRustBinariesDir")
-		? optionalBoundedString(value["customRustBinariesDir"])
-		: base.customRustBinariesDir;
-	const hasExplicitContextModel =
-		Object.hasOwn(value, "contextModel") && value["contextModel"] !== undefined;
-	const contextModel: OpenAIContextModelSetting = hasExplicitContextModel
-		? normalizeOpenAIContextModel(value["contextModel"], base.contextModel)
-		: base.contextModel;
-	const rawRefresh =
-		typeof value["refreshRealtimeAfterCompaction"] === "boolean"
-			? value["refreshRealtimeAfterCompaction"]
-			: base.refreshRealtimeAfterCompaction;
-	const refreshRealtimeAfterCompaction =
-		contextModel !== null ? rawRefresh : false;
+	const base = DEFAULT_OPENAI_VOICE_SECTION;
+	if (value === undefined) return structuredClone(base);
+	if (!isRecord(value)) {
+		if (strict)
+			throw new Error("Invalid openai voice settings: expected an object");
+		return structuredClone(base);
+	}
+	const read = <K extends keyof OpenAIVoiceSection>(
+		key: K,
+		parse: (raw: unknown) => OpenAIVoiceSection[K] | undefined,
+		invalid = base[key],
+	): OpenAIVoiceSection[K] => {
+		const raw = value[key];
+		if (raw === undefined) return base[key];
+		const parsed = parse(raw);
+		if (parsed !== undefined) return parsed;
+		if (strict) throw new Error(`Invalid openai.${key}`);
+		return invalid;
+	};
+	const inputDevice = read("inputDevice", clearableBoundedString);
+	const outputDevice = read("outputDevice", clearableBoundedString);
+	const customRustBinariesDir = read(
+		"customRustBinariesDir",
+		clearableBoundedString,
+	);
+	const contextModel = read("contextModel", normalizeOpenAIContextModel);
+	const refreshRealtime = read("refreshRealtimeAfterCompaction", booleanValue);
 	return {
-		model: normalizeOpenAIVoiceModel(value["model"]) ?? base.model,
-		apiProvider:
-			value["apiProvider"] === undefined
-				? base.apiProvider
-				: (normalizeVoiceApiProvider(value["apiProvider"]) ?? ""),
-		realtimeVoice:
-			normalizeOpenAIRealtimeVoice(value["realtimeVoice"]) ??
-			base.realtimeVoice,
-		realtimeAlternateVoice:
-			normalizeOpenAIRealtimeVoice(value["realtimeAlternateVoice"]) ??
-			base.realtimeAlternateVoice,
-		webSearch:
-			typeof value["webSearch"] === "boolean"
-				? value["webSearch"]
-				: base.webSearch,
-		v3Voice: normalizeOpenAIV3Voice(value["v3Voice"]) ?? base.v3Voice,
-		v3AlternateVoice:
-			normalizeOpenAIV3Voice(value["v3AlternateVoice"]) ??
-			base.v3AlternateVoice,
-		autoResumeRealtime:
-			typeof value["autoResumeRealtime"] === "boolean"
-				? value["autoResumeRealtime"]
-				: base.autoResumeRealtime,
-		refreshRealtimeAfterCompaction,
-		audioSetupCompleted:
-			typeof value["audioSetupCompleted"] === "boolean"
-				? value["audioSetupCompleted"]
-				: base.audioSetupCompleted,
-		delegationAcknowledgements:
-			typeof value["delegationAcknowledgements"] === "boolean"
-				? value["delegationAcknowledgements"]
-				: base.delegationAcknowledgements,
-		forwardReasoningSummaries:
-			typeof value["forwardReasoningSummaries"] === "boolean"
-				? value["forwardReasoningSummaries"]
-				: base.forwardReasoningSummaries,
+		model: read("model", normalizeOpenAIVoiceModel),
+		apiProvider: read("apiProvider", normalizeVoiceApiProvider, ""),
+		realtimeVoice: read("realtimeVoice", normalizeOpenAIRealtimeVoice),
+		realtimeAlternateVoice: read(
+			"realtimeAlternateVoice",
+			normalizeOpenAIRealtimeVoice,
+		),
+		webSearch: read("webSearch", booleanValue),
+		v3Voice: read("v3Voice", normalizeOpenAIV3Voice),
+		v3AlternateVoice: read("v3AlternateVoice", normalizeOpenAIV3Voice),
+		autoResumeRealtime: read("autoResumeRealtime", booleanValue),
+		refreshRealtimeAfterCompaction: contextModel !== null && refreshRealtime,
+		audioSetupCompleted: read("audioSetupCompleted", booleanValue),
+		delegationAcknowledgements: read(
+			"delegationAcknowledgements",
+			booleanValue,
+		),
+		forwardReasoningSummaries: read("forwardReasoningSummaries", booleanValue),
 		contextModel,
-		contextReasoning: normalizeOpenAIContextReasoning(
-			value["contextReasoning"],
-			base.contextReasoning,
-		),
-		taskDelegationModel: nonEmptyString(
-			value["taskDelegationModel"],
-			base.taskDelegationModel,
-		),
-		taskDelegationReasoning: normalizeOpenAIContextReasoning(
-			value["taskDelegationReasoning"],
-			base.taskDelegationReasoning,
+		contextReasoning: read("contextReasoning", parseOpenAIContextReasoning),
+		taskDelegationModel: read("taskDelegationModel", nonEmptyString),
+		taskDelegationReasoning: read(
+			"taskDelegationReasoning",
+			parseOpenAIContextReasoning,
 		),
 		...(inputDevice ? { inputDevice } : {}),
 		...(outputDevice ? { outputDevice } : {}),
@@ -548,10 +541,7 @@ export function normalizeVoiceConfig(
 			legacyLan !== undefined
 				? normalizeVoiceLanSection(legacyLan, DEFAULT_VOICE_LAN_SECTION, strict)
 				: { ...DEFAULT_VOICE_LAN_SECTION },
-		openai:
-			rawOpenai !== undefined
-				? normalizeOpenAIVoiceSection(rawOpenai, DEFAULT_OPENAI_VOICE_SECTION)
-				: structuredClone(DEFAULT_OPENAI_VOICE_SECTION),
+		openai: normalizeOpenAIVoiceSection(value["openai"], strict),
 		grok:
 			rawGrok !== undefined
 				? normalizeGrokVoiceSection(rawGrok, DEFAULT_GROK_VOICE_SECTION, strict)

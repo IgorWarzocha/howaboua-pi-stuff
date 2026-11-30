@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
@@ -371,15 +371,72 @@ export class BoardStore {
 			return result;
 		});
 	}
+	executeArchiveStatus(
+		scope: ArchiveScope,
+		params: BoardParams,
+		requestId: string,
+		model: SummaryModelSelection | undefined,
+	) {
+		const { boardId } = scope;
+		const { status } = params;
+		if (params.action !== "status" || status === undefined)
+			throw new Error("A thread status is required");
+		const invocation = postInvocation(scope, params, requestId);
+		return this.transaction(true, () => {
+			this.requireBoard(boardId);
+			const accepted = this.queue.receipt(boardId, invocation.key);
+			if (accepted) {
+				if (accepted.request_hash !== closureRequestHash(invocation.request))
+					throw new Error(
+						"Invocation ID already used for a different Board action",
+					);
+				this.root(boardId, accepted.thread_id);
+				return closureReceiptResult(accepted.thread_id, status);
+			}
+			const posted = this.replayedPost(boardId, params, invocation);
+			if (posted) return posted.value;
+			const { thread_id } = this.resolveRoot(
+				boardId,
+				required(params.thread, "thread"),
+			);
+			const recordReceipt = () => {
+				this.queue.recordReceipt(
+					boardId,
+					invocation.key,
+					thread_id,
+					closureRequestHash(invocation.request),
+				);
+				return closureReceiptResult(thread_id, status);
+			};
+			if (status !== "open" && model) {
+				const closure = {
+					thread_id,
+					status,
+					comment: required(params.text, "text"),
+				};
+				this.enqueueClosure(scope, closure, model);
+				return recordReceipt();
+			}
+			if (
+				status === "open" &&
+				this.threadStatus(boardId, thread_id).status === "open" &&
+				this.queue.remove(boardId, thread_id)
+			)
+				return recordReceipt();
+			const { value } = this.publish(scope, params, requestId);
+			serializeBoardResult(value, true);
+			return value;
+		});
+	}
 	adminDeleteThread(scope: ArchiveScope, threadId: string, requestId: string) {
 		return this.transaction(true, () => {
 			this.requireBoard(scope.boardId);
-			return deleteThread(
-				this,
-				scope.boardId,
-				threadId,
-				invocationKey(scope, requestId),
-			);
+			const key = invocationKey(scope, requestId);
+			if (this.queue.receipt(scope.boardId, key))
+				throw new Error(
+					"Invocation ID already used for a different Board action",
+				);
+			return deleteThread(this, scope.boardId, threadId, key);
 		});
 	}
 	adminCancelQueue(boardId: string, threadId: string) {
@@ -405,17 +462,24 @@ export class BoardStore {
 		closure: ClosureInput,
 		model: SummaryModelSelection,
 	) {
-		archiveClosureParams(closure);
 		return this.transaction(true, () => {
 			this.requireBoard(scope.boardId);
-			return this.queue.enqueue(
-				scope.boardId,
-				closure,
-				scope.agentName,
-				model,
-				this.openClosureVersion(scope.boardId, closure.thread_id),
-			);
+			return this.enqueueClosure(scope, closure, model);
 		});
+	}
+	private enqueueClosure(
+		scope: ArchiveScope,
+		closure: ClosureInput,
+		model: SummaryModelSelection,
+	) {
+		archiveClosureParams(closure);
+		return this.queue.enqueue(
+			scope.boardId,
+			closure,
+			scope.agentName,
+			model,
+			this.openClosureVersion(scope.boardId, closure.thread_id),
+		);
 	}
 	prepareArchiveClosure(
 		scope: ArchiveScope,
@@ -660,6 +724,10 @@ export class BoardStore {
 		params: BoardParams,
 		{ key, request }: ReturnType<typeof postInvocation>,
 	) {
+		if (this.queue.receipt(board, key))
+			throw new Error(
+				"Invocation ID already used for a different Board action",
+			);
 		if (deletionReceipt(this, board, key))
 			throw new Error(
 				"Invocation ID belongs to a deleted post or thread deletion",
@@ -835,6 +903,16 @@ function postInvocation(
 		),
 	);
 	return { key, request };
+}
+
+function closureRequestHash(request: string) {
+	return createHash("sha256").update(request).digest("hex");
+}
+
+function closureReceiptResult(thread_id: string, status: ThreadStatus) {
+	return status === "open"
+		? { thread_id, status, queue_cancelled: true }
+		: { thread_id, status, queued: true };
 }
 
 /** Create or open a Board archive and ensure the named (or generated) board exists. */

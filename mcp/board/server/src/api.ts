@@ -12,7 +12,6 @@ import {
 	MUTATIONS,
 	parseBoardRequest,
 	readBoardSettings,
-	required,
 	resolveSummaryModel,
 	SESSION_REF,
 	type ThreadStatus,
@@ -266,68 +265,11 @@ export function createBoardClient(options: BoardClientOptions) {
 			typeof invocationId === "string" && invocationId
 				? invocationId
 				: randomUUID();
-		if (params.action === "status") {
-			const root = (() => {
-				const reader = new BoardStore(path, false);
-				try {
-					return reader.resolveRoot(boardId, required(params.thread, "thread"));
-				} finally {
-					reader.close();
-				}
-			})();
-			if (params.status === "open") {
-				const reader = new BoardStore(path, false);
-				const pendingOnly = (() => {
-					try {
-						return (
-							reader.threadStatus(boardId, root.thread_id).status === "open" &&
-							reader.queue.status(boardId, root.thread_id) !== null
-						);
-					} finally {
-						reader.close();
-					}
-				})();
-				if (pendingOnly) {
-					const writer = new BoardStore(path, true, [], boardId);
-					try {
-						writer.adminCancelQueue(boardId, root.thread_id);
-						return {
-							thread_id: root.thread_id,
-							status: "open",
-							queue_cancelled: true,
-						};
-					} finally {
-						writer.close();
-					}
-				}
-			} else if (selected !== undefined) {
-				const comment = params.text;
-				if (!comment?.trim())
-					throw new Error("Closing a thread requires nonblank text");
-				const store = new BoardStore(path, true, [], boardId);
-				try {
-					store.enqueueArchiveClosure(
-						scope,
-						{
-							thread_id: root.thread_id,
-							status: params.status as Exclude<ThreadStatus, "open">,
-							comment,
-						},
-						selected,
-					);
-					return {
-						thread_id: root.thread_id,
-						status: params.status,
-						queued: true,
-					};
-				} finally {
-					store.close();
-				}
-			}
-		}
 		const store = new BoardStore(path, true, [], boardId);
 		try {
-			return store.execute(scope, params, requestId).value;
+			return params.action === "status"
+				? store.executeArchiveStatus(scope, params, requestId, selected)
+				: store.execute(scope, params, requestId).value;
 		} finally {
 			store.close();
 		}
