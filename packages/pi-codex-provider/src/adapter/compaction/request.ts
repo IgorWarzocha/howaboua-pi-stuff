@@ -34,7 +34,6 @@ import { resolveCanonicalCompactionPromptInput } from "../../providers/openai-co
 import { prepareResponsesLiteConversationInput } from "../../providers/openai-codex/responses-lite.ts";
 import { codexReasoningUpdates } from "../reasoning-updates.ts";
 import { projectCodexDeveloperHistory } from "../developer-history.ts";
-import { orderProjectContextLast } from "../../prompt/project-context-order.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return !!value && typeof value === "object" && !Array.isArray(value);
@@ -143,6 +142,7 @@ export function buildCompactionTranscript(
 ): TranscriptContext {
 	const prepared = state.preparedPrompt;
 	const hidden = layout?.hiddenToolNames ?? [];
+	const orderSystem = layout?.orderSystemMessage;
 	if (
 		prepared?.sessionId === ctx.sessionManager.getSessionId() &&
 		prepared.provider === runtime.provider &&
@@ -152,27 +152,24 @@ export function buildCompactionTranscript(
 		prepared.executionMode === layout?.executionMode &&
 		prepared.responsesFormat === responsesFormat
 	) {
+		const system = omitHiddenToolDeclarations(
+			structuredClone(prepared.systemMessage),
+			hidden,
+		);
 		return normalizeContext({
-			messages: [
-				orderProjectContextLast(
-					omitHiddenToolDeclarations(
-						structuredClone(prepared.systemMessage),
-						hidden,
-					),
-				),
-			],
+			messages: [orderSystem ? orderSystem(system) : system],
 		});
 	}
 
 	const current = getCurrentSystemMessage(
 		projectCodexDeveloperHistory(branchEntries),
 	);
-	if (current)
+	if (current) {
+		const system = omitHiddenToolDeclarations(current, hidden);
 		return normalizeContext({
-			messages: [
-				orderProjectContextLast(omitHiddenToolDeclarations(current, hidden)),
-			],
+			messages: [orderSystem ? orderSystem(system) : system],
 		});
+	}
 	const tools = getCompactionTools(pi, layout);
 	return normalizeContext({
 		systemPrompt: ctx.getSystemPrompt(),

@@ -3,11 +3,11 @@ import type { Api, Model } from "@earendil-works/pi-ai";
 import {
 	buildCodexModelDiscoveryHeaders,
 	extractAccountId,
-	resolveCodexUserAgent,
+	osInfoReady,
 	resolveCodexUrl,
 } from "./headers.ts";
+import { resolveCodexUserAgent } from "./user-agent.ts";
 import { combineAbortSignals } from "./sse.ts";
-import { osInfoReady } from "@howaboua/pi-codex-wire/headers";
 import type { AccessPrograms, OpenAICodexStreamOptions } from "./types.ts";
 
 type Catalog = Map<string, string[]>;
@@ -127,7 +127,7 @@ export async function resolveDaybreakAccess(
 				: undefined;
 		if (!cyber)
 			throw new Error(
-				`Daybreak support for model ${modelId} could not be confirmed by the connected server. Turn Daybreak off in /codex OpenAI settings, or choose a compatible model and server.`,
+				`Daybreak support for model ${modelId} could not be confirmed by the connected server. Turn Daybreak off in /codex-provider OpenAI settings, or choose a compatible model and server.`,
 			);
 		return { cyber };
 	}

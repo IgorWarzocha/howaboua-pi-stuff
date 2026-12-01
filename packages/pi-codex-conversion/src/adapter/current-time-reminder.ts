@@ -1,17 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { formatUtcMinute } from "../time-format.ts";
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type {
 	ExtensionAPI,
 	ExtensionContext,
-	SessionEntry,
 } from "@earendil-works/pi-coding-agent";
 import {
 	isCodexDeveloperMessageDetails,
 	type CodexDeveloperMessageDetails,
 } from "../developer-messages.ts";
 
-export const CODEX_CURRENT_TIME_REMINDER_TYPE = "codex-current-time-reminder";
+const CODEX_CURRENT_TIME_REMINDER_TYPE = "codex-current-time-reminder";
 
 interface CurrentTimeReminder extends CodexDeveloperMessageDetails {
 	time: number;
@@ -27,23 +25,6 @@ function readReminder(value: unknown): CurrentTimeReminder {
 	)
 		throw new Error("Malformed persisted current time reminder");
 	return value as CurrentTimeReminder;
-}
-
-export function projectCurrentTimeReminder(entry: SessionEntry): SessionEntry {
-	if (
-		entry.type !== "custom" ||
-		entry.customType !== CODEX_CURRENT_TIME_REMINDER_TYPE
-	)
-		return entry;
-	const reminder = readReminder(entry.data);
-	const utc = formatUtcMinute(new Date(reminder.time));
-	return {
-		...entry,
-		type: "custom_message",
-		display: false,
-		details: reminder,
-		content: `<current_time_reminder>\n${utc}\n</current_time_reminder>`,
-	};
 }
 
 /** Called only at actual inference admission, never by prewarm or a timer. */

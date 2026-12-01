@@ -21,7 +21,7 @@ The [Codex catalogue at `89bc4351be`](https://github.com/openai/codex/blob/89bc4
 
 ## Pi 1.7 request identity
 
-Codex inference, WebSocket preparation and model discovery use Pi's formatter when the caller sets a User-Agent mode or version. Native compaction bypasses Pi's SDK wrapper and supplies the host version itself so it can continue the normal SDK sampling WebSocket. As in stock Pi, model headers can override the result and request headers can override or remove it. Without an explicit mode, version or header, the extension retains its existing User-Agent. It continues to send `originator: codex_cli_rs` rather than stock Pi's `originator: pi`. The standalone legacy image-description request keeps its existing headers.
+Codex inference, WebSocket preparation and model discovery use Pi's formatter when the caller sets a User-Agent mode or version. Native compaction bypasses Pi's SDK wrapper and supplies the host version itself so it can continue the normal SDK sampling WebSocket. As in stock Pi, model headers can override the result and request headers can override or remove it. Without an explicit mode, version or header, the extension retains its existing User-Agent. It continues to send `originator: codex_cli_rs` rather than stock Pi's `originator: pi`.
 
 ## November 27 response stream exclusions
 
@@ -289,7 +289,7 @@ Compaction uses V2 through the active model's ordinary streamed Responses provid
 - remove orphan tool outputs before transport and preserve the contiguous-tail trimming rule;
 - retain newest real user messages within the shared approximate 64k-token budget while excluding injected context;
 - clear cached continuation state after success and fall back from WebSocket to SSE;
-- recursively compact the shared opaque Responses checkpoint item; accept legacy V1 checkpoint strategy metadata only for existing-session replay.
+- recursively compact the shared opaque Responses checkpoint item (V2 only; V1 removed).
 
 The client uses the registered Codex stream or this package's raw-item-aware standard Responses stream. This preserves request shaping and authentication while ensuring the streamed checkpoint can be validated. Pi owns the checkpoint entry, provider-payload replay, and fallback to Pi summarization. Pi also decides when `session_before_compact` fires; do not disguise that lifecycle difference with model-window mutation. Frontier compaction is not part of this implementation.
 

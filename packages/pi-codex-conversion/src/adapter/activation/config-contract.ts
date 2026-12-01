@@ -27,7 +27,7 @@ export interface CodexConversionConfig {
 		autoReasoning: boolean;
 		customRustBinariesDir: string;
 		viewImageFallback: boolean;
-		/** Global only. Absent keeps the legacy route; null blocks an invalid selection. */
+		/** Global only. Absent requires selecting a vision model; null marks an invalid selection. */
 		imageDescriptionModel?: ImageDescriptionModel | null | undefined;
 	};
 	ui: {

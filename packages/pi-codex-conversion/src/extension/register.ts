@@ -2,7 +2,6 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { registerApplyPatchDisplayBroker } from "../tools/apply-patch/display-broker.ts";
 import { registerCodexCommand } from "../ui/settings/command.ts";
 import { registerCodexCodeMode } from "../adapter/code-mode.ts";
-import { registerCodexAgentRelationships } from "../agent-relationship.ts";
 import {
 	registerToolkitContextHost,
 	registerToolkitToolLayout,
@@ -19,7 +18,6 @@ import { registerNotesMigrationGuard } from "./notes-migration.ts";
 export async function registerCodexConversion(pi: ExtensionAPI): Promise<void> {
 	registerNotesMigrationGuard(pi);
 	registerApplyPatchDisplayBroker(pi);
-	registerCodexAgentRelationships(pi);
 	const runtime = createCodexExtensionRuntime(pi);
 	const codeMode = await registerCodexCodeMode(pi, runtime);
 	try {

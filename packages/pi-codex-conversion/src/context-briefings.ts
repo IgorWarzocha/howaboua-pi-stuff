@@ -2,7 +2,6 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type {
 	ExtensionAPI,
 	ExtensionContext,
-	SessionEntry,
 } from "@earendil-works/pi-coding-agent";
 
 export const CODEX_CONTEXT_BRIEFING_TYPE = "codex-context-briefing";
@@ -77,43 +76,4 @@ export async function recordCodexContextBriefings(
 	};
 	pi.events.emit(CHANNEL, request);
 	await Promise.all(request.pending);
-}
-
-export function readCodexContextBriefing(value: unknown): CodexContextBriefing {
-	if (
-		!value ||
-		typeof value !== "object" ||
-		!("protocol" in value) ||
-		value.protocol !== 1 ||
-		!("id" in value) ||
-		typeof value.id !== "string" ||
-		!value.id ||
-		!("owner" in value) ||
-		typeof value.owner !== "string" ||
-		!value.owner ||
-		!("key" in value) ||
-		typeof value.key !== "string" ||
-		!value.key ||
-		!("content" in value) ||
-		typeof value.content !== "string" ||
-		!value.content.trim()
-	)
-		throw new Error("Malformed persisted context briefing");
-	return value as CodexContextBriefing;
-}
-
-export function projectCodexContextBriefing(entry: SessionEntry): SessionEntry {
-	if (
-		entry.type !== "custom" ||
-		entry.customType !== CODEX_CONTEXT_BRIEFING_TYPE
-	)
-		return entry;
-	const briefing = readCodexContextBriefing(entry.data);
-	return {
-		...entry,
-		type: "custom_message",
-		content: briefing.content,
-		display: false,
-		details: briefing,
-	};
 }

@@ -42,6 +42,8 @@ import type {
 	CodexDiagnosticsSink,
 	CodexProviderStreamOptions,
 } from "./types.ts";
+import { supportsCodexReasoningUpdates } from "../../adapter/reasoning-updates.ts";
+import { resolveCodexRequestedReasoningEffort } from "./request-body.ts";
 import { createInitialAssistantMessage } from "./types.ts";
 import { finalizeUsage } from "./usage.ts";
 import {
@@ -95,9 +97,15 @@ export function createCodexTransportStream<TApi extends Api>(
 	const { preferredTransport, effectiveTransport, effectiveOptions } = request;
 	const stream = createAssistantMessageEventStream();
 
+	const providerThinkingLevel = supportsCodexReasoningUpdates(model)
+		? resolveCodexRequestedReasoningEffort(model, effectiveOptions)
+		: undefined;
+	const newOutput = () =>
+		createInitialAssistantMessage(model, providerThinkingLevel);
+
 	// The returned event stream owns completion and error delivery.
 	void (async () => {
-		let output = createInitialAssistantMessage(model);
+		let output = newOutput();
 		const sink = noThrowCodexDiagnosticsSink(deps.getDiagnostics?.());
 		const requestTiming = createCodexRequestTiming(
 			sink,
@@ -147,7 +155,7 @@ export function createCodexTransportStream<TApi extends Api>(
 			if (transport !== "sse") {
 				validateWebSocketTimeoutOptions(effectiveOptions);
 				for (let attempt = 0; attempt <= streamMaxRetries; attempt++) {
-					if (attempt > 0) output = createInitialAssistantMessage(model);
+					if (attempt > 0) output = newOutput();
 					if (recovery.recoveryDeadlineAt !== undefined)
 						websocketRecoveryRetries++;
 					const attemptSignal = recovery.signal();
@@ -355,7 +363,7 @@ export function createCodexTransportStream<TApi extends Api>(
 										? "unauthorized"
 										: "retry_budget_exhausted",
 						});
-						output = createInitialAssistantMessage(model);
+						output = newOutput();
 						break;
 					} finally {
 						attemptSignal?.cleanup();
@@ -373,7 +381,7 @@ export function createCodexTransportStream<TApi extends Api>(
 				"timeoutMs",
 			);
 			for (let attempt = 0; attempt <= streamMaxRetries; attempt++) {
-				if (attempt > 0) output = createInitialAssistantMessage(model);
+				if (attempt > 0) output = newOutput();
 				if (callerSignal?.aborted) throw new Error("Request was aborted");
 				if (recovery.expired()) throw recovery.deadlineError();
 				const sseSignal = recovery.signal();

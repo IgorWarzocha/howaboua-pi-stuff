@@ -3,6 +3,7 @@ import type {
 	AssistantMessage,
 	Model,
 	SimpleStreamOptions,
+	SystemMessage,
 	TranscriptContext,
 } from "@earendil-works/pi-ai";
 import type { ResponseCreateParamsStreaming } from "openai/resources/responses/responses.js";
@@ -270,6 +271,8 @@ export type OpenAICodexStreamOptions = CodexProviderStreamOptions & {
 	/** Host-only operation context. Never serialized into a provider request. */
 	remoteDeliveryContext?: ExtensionContext | undefined;
 	compactionDiagnostics?: CodexCompactionDiagnostic | undefined;
+	/** Optional toolkit system-prompt section ordering for folded transcripts. */
+	orderSystemMessage?: ((message: SystemMessage) => SystemMessage) | undefined;
 };
 
 export interface ResponsesBody {
@@ -372,16 +375,20 @@ export interface StreamEventShape {
 	[key: string]: unknown;
 }
 
-export function createInitialAssistantMessage(model: {
-	provider: string;
-	id: string;
-}): AssistantMessage {
+export function createInitialAssistantMessage(
+	model: {
+		provider: string;
+		id: string;
+	},
+	providerThinkingLevel?: string | undefined,
+): AssistantMessage {
 	return {
 		role: "assistant",
 		content: [],
 		api: "openai-codex-responses",
 		provider: model.provider,
 		model: model.id,
+		...(providerThinkingLevel === undefined ? {} : { providerThinkingLevel }),
 		usage: {
 			input: 0,
 			output: 0,

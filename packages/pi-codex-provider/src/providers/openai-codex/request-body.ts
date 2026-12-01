@@ -7,9 +7,9 @@ import {
 	resolveTranscriptTools,
 	type Api,
 	type Model,
+	type SystemMessage,
 	type TranscriptContext,
 } from "@earendil-works/pi-ai";
-import { orderProjectContextLast } from "../../prompt/project-context-order.ts";
 import { createGrammarToolInputProperties } from "../constrained-sampling.ts";
 import {
 	CODEX_TOOL_CALL_PROVIDERS,
@@ -49,6 +49,7 @@ function clampReasoningEffort(modelId: string, effort: string): string {
 export function resolveCodexTranscript<TApi extends Api>(
 	model: Model<TApi>,
 	context: TranscriptContext,
+	orderSystemMessage?: ((message: SystemMessage) => SystemMessage) | undefined,
 ): TranscriptContext {
 	const compat = model.compat as
 		| { supportsMidConvoSystemMessages?: boolean | undefined }
@@ -57,15 +58,34 @@ export function resolveCodexTranscript<TApi extends Api>(
 		context,
 		compat?.supportsMidConvoSystemMessages,
 	);
-	if (resolved === context) return context;
+	if (resolved === context || !orderSystemMessage) return resolved;
 	const head = getInitialSystemMessage(resolved.messages);
-	// A newly added section can land after workspace context when Pi folds updates.
-	// Only reorder the folded copy of a PCC prompt, never a plain or opaque prompt.
 	if (!head?.sections?.["runtime_guidelines"]) return resolved;
 	return {
 		...resolved,
-		messages: [orderProjectContextLast(head), ...resolved.messages.slice(1)],
+		messages: [orderSystemMessage(head), ...resolved.messages.slice(1)],
 	};
+}
+
+export function resolveCodexRequestedReasoningEffort<TApi extends Api>(
+	model: Model<TApi>,
+	options?: OpenAICodexStreamOptions,
+): string | undefined {
+	const clampedReasoning =
+		options?.reasoning && model.reasoning
+			? clampThinkingLevel(model, options.reasoning)
+			: undefined;
+	const reasoningEffort =
+		options?.reasoningEffort ??
+		(clampedReasoning === "off" ? "none" : clampedReasoning);
+	if (reasoningEffort === undefined) return undefined;
+	const thinkingLevelMap = model.thinkingLevelMap as
+		| Record<string, string | null | undefined>
+		| undefined;
+	const level = reasoningEffort === "none" ? "off" : reasoningEffort;
+	const mappedEffort = thinkingLevelMap?.[level];
+	if (mappedEffort === null) return undefined;
+	return clampReasoningEffort(model.id, mappedEffort ?? reasoningEffort);
 }
 
 export function buildRequestBody<TApi extends Api>(
@@ -101,7 +121,11 @@ export function buildRequestBody<TApi extends Api>(
 		emitsOpenAIGrammarTools && !CODEX_TOOL_CALL_PROVIDERS.has(model.provider)
 			? new Set([...CODEX_TOOL_CALL_PROVIDERS, model.provider])
 			: CODEX_TOOL_CALL_PROVIDERS;
-	const normalizedContext = resolveCodexTranscript(model, context);
+	const normalizedContext = resolveCodexTranscript(
+		model,
+		context,
+		options?.orderSystemMessage,
+	);
 	// Initial tools stay top-level; only additions after the last removal or
 	// redeclaration are emitted in place by our Responses serializer.
 	const transcriptTools = resolveTranscriptTools(
@@ -192,22 +216,13 @@ export function buildRequestBody<TApi extends Api>(
 		});
 	}
 
-	const clampedReasoning =
-		options?.reasoning && model.reasoning
-			? clampThinkingLevel(model, options.reasoning)
-			: undefined;
-	const reasoningEffort =
-		options?.reasoningEffort ??
-		(clampedReasoning === "off" ? "none" : clampedReasoning);
-	if (reasoningEffort !== undefined) {
-		const thinkingLevelMap = model.thinkingLevelMap as
-			| Record<string, string | null | undefined>
-			| undefined;
-		const level = reasoningEffort === "none" ? "off" : reasoningEffort;
-		const mappedEffort = thinkingLevelMap?.[level];
-		if (mappedEffort === null) return body;
+	const effectiveReasoningEffort = resolveCodexRequestedReasoningEffort(
+		model,
+		options,
+	);
+	if (effectiveReasoningEffort !== undefined) {
 		body.reasoning = {
-			effort: clampReasoningEffort(model.id, mappedEffort ?? reasoningEffort),
+			effort: effectiveReasoningEffort,
 			summary: ((
 				options as { reasoningSummary?: string | undefined } | undefined
 			)?.reasoningSummary ?? "auto") as string,

@@ -50,7 +50,8 @@ When switching to Agent Comms, update Shepherdr in controllers and workers toget
 | `@howaboua/pi-agent-comms/context-sharing` | Family identity, binding and routed notes/history | [`context-sharing.ts`](../packages/pi-agent-comms/src/notes/context-sharing.ts) |
 | `@howaboua/pi-agent-comms/saved-session` | Node-only saved-session reader | [`saved-session.mjs`](../packages/pi-agent-comms/src/notes/saved-session.mjs) |
 | `@howaboua/pi-agent-comms/saved-session-index` | Saved-session index helpers | [`saved-session-index.mjs`](../packages/pi-agent-comms/src/notes/saved-session-index.mjs) |
-| `@howaboua/pi-codex-conversion/agent-relationship` | Native parent linkage and cache affinity | [`agent-relationship.ts`](../packages/pi-codex-conversion/src/agent-relationship.ts) |
+| `@howaboua/pi-codex-wire/agent-relationship` | Typed Codex parent linkage and cache affinity discovery for subagent extensions | [`agent-relationship.ts`](../packages/pi-codex-wire/src/agent-relationship.ts) |
+| `@howaboua/pi-codex-conversion/agent-relationship` | Backwards-compatible re-export of `@howaboua/pi-codex-wire/agent-relationship` | [`agent-relationship.ts`](../packages/pi-codex-conversion/src/agent-relationship.ts) |
 | `@howaboua/pi-codex-conversion/compaction` | Context projection and ordered provider-compaction preparation | [`compaction.ts`](../packages/pi-codex-conversion/src/compaction.ts) |
 | `@howaboua/pi-codex-conversion/code-mode` | Custom nested-tool registration | [`code-mode.ts`](../packages/pi-codex-conversion/src/code-mode.ts) |
 | `@howaboua/pi-codex-conversion/code-mode-hooks` | Nested-call preflight and completion | [`code-mode-hooks.ts`](../packages/pi-codex-conversion/src/code-mode-hooks.ts) |
@@ -321,15 +322,15 @@ The optional attachment methods vary with the installed provider. Check their pr
 
 ### Parent and worker relationships
 
-PCC separately exports `connectCodexAgentRelationships(pi)` from `@howaboua/pi-codex-conversion/agent-relationship`. Its optional live service exposes `bind(ctx: ExtensionContext, relationship: unknown): CodexAgentRelationship` and `cacheAffinityId(ctx): string`. The exported `CodexAgentRelationship` type has optional `parentThreadId: string`, `subagentKind: string` and `cacheAffinityId: string` fields. At least one must be present. Values must be nonempty printable ASCII without spaces. Cache affinity is limited to 64 characters. A worker cannot name itself as its parent.
+`@howaboua/pi-codex-wire/agent-relationship` exports `connectCodexAgentRelationships(pi)` and `discoverCodexAgentRelationships(pi)` along with `CodexAgentRelationship` and `CodexAgentRelationshipService` so any subagent extension can integrate with typed imports without depending on PCC or Pi Codex Provider. (`@howaboua/pi-codex-conversion/agent-relationship` re-exports the same helpers for backwards compatibility.)
 
-Pi Codex Provider also hosts the same relationship service when the toolkit is not loaded. Shepherdr discovers either host through the `pi-codex:agent-relationship:request` and `pi-codex:agent-relationship:available` events without importing either package.
+The optional live service is hosted by Pi Codex Provider and exposes `bind(ctx: ExtensionContext, relationship: unknown): CodexAgentRelationship` and `cacheAffinityId(ctx): string`. `CodexAgentRelationship` has optional `parentThreadId: string`, `subagentKind: string` and `cacheAffinityId: string` fields. At least one must be present. Values must be nonempty printable ASCII without spaces. Cache affinity is limited to 64 characters. A worker cannot name itself as its parent.
 
 Check capability availability on the live child service before binding:
 
 ```ts
 import { connectCodexAgentRelationships, type CodexAgentRelationship } from
-  "@howaboua/pi-codex-conversion/agent-relationship";
+  "@howaboua/pi-codex-wire/agent-relationship";
 
 const relationship: CodexAgentRelationship = {
   parentThreadId: parentCtx.sessionManager.getSessionId(),

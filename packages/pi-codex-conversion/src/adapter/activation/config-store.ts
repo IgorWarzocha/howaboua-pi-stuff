@@ -80,11 +80,7 @@ export function getProjectCodexConversionConfigPath(cwd: string): string {
 
 function imageDescriptionRequiresGlobalConsent(document: unknown): boolean {
 	const tools = isRecord(document) ? document["tools"] : undefined;
-	return (
-		isRecord(tools) &&
-		tools["imageDescriptionModel"] !== undefined &&
-		tools["viewImageFallback"] !== true
-	);
+	return !(isRecord(tools) && tools["viewImageFallback"] === true);
 }
 
 export function isProjectImageDescriptionFallbackBlocked(
@@ -207,7 +203,7 @@ export function readEffectiveCodexConversionConfig(
 	const projectSettings = project && projectToolkitSettings(project);
 	const projectTools = projectSettings?.["tools"];
 	if (projectSettings && isRecord(projectTools)) {
-		// A project can keep its legacy enablement but cannot redirect uploads.
+		// A project cannot redirect uploads or enable fallback without global consent.
 		const { imageDescriptionModel: _uploadDestination, ...tools } =
 			projectTools;
 		projectSettings["tools"] = tools;

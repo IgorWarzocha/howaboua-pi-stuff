@@ -52,12 +52,17 @@ export function resolveAdapterRuntimePlan(
 	const base = { ownedToolNames: ALL_CODEX_ADAPTER_TOOL_NAMES };
 	if (!active)
 		return { ...base, kind: "inactive", toolNames: [], autoReasoning: false };
+	const supportsMidConvoEffort = Boolean(
+		(model.compat as { supportsMidConvoEffort?: boolean } | undefined)
+			?.supportsMidConvoEffort,
+	);
 	return {
 		...base,
 		kind,
 		toolNames: [...(kind === "ts" ? TS_NOTEBOOK_TOOL_NAMES : EXEC_TOOL_NAMES)],
 		nestedToolNames: NESTED_ADAPTER_TOOL_NAMES,
-		autoReasoning: config.tools.autoReasoning && model.reasoning,
+		autoReasoning:
+			config.tools.autoReasoning && model.reasoning && supportsMidConvoEffort,
 	};
 }
 

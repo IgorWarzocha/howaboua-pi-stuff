@@ -1,5 +1,5 @@
 import type { Api, Model } from "@earendil-works/pi-ai";
-import { isCodexTransportModel } from "@howaboua/pi-codex-wire/tool-route";
+import { isCodexTransportModel } from "./codex-tool-provider.ts";
 export { isCodexTransportModel };
 
 export function isCanonicalCodexBaseUrl(

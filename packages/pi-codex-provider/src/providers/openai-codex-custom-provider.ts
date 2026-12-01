@@ -4,19 +4,23 @@ import {
 	type Api,
 	type Model,
 	type Provider,
+	type SystemMessage,
 	type TranscriptContext,
 } from "@earendil-works/pi-ai";
 import {
 	addCodexCacheAffinity,
 	extractAccountId,
 	buildWebSocketHeaders,
-	resolveCodexUserAgent,
 	resolveCodexWebSocketUrl,
 } from "./openai-codex/headers.ts";
+import { resolveCodexUserAgent } from "./openai-codex/user-agent.ts";
 import { noThrowCodexDiagnosticsSink } from "./openai-codex/diagnostic-failure.ts";
 import { buildRequestBody } from "./openai-codex/request-body.ts";
 import { codexCacheSessionId } from "./openai-codex/cache-session.ts";
-import { normalizeCodexConfigurationUpdates } from "../adapter/reasoning-updates.ts";
+import {
+	normalizeCodexConfigurationUpdates,
+	supportsCodexReasoningUpdates,
+} from "../adapter/reasoning-updates.ts";
 import type { ResponsesFormat } from "../adapter/provider-policy.ts";
 import { openAICodexProviderModels } from "./openai-codex/model-catalog.ts";
 import { CODEX_RESERVE_MODEL } from "../codex-usage/reserve-policy.ts";
@@ -58,7 +62,7 @@ import {
 	withRemoteCompactionV2Feature,
 } from "./openai-responses/compaction-v2-feature.ts";
 import { normalizeResponsesToolHistory } from "./openai-responses/tool-history.ts";
-import { assertRemoteDeliveryPairs } from "../tools/code-mode/protected-delivery-protocol.ts";
+import { assertRemoteDeliveryPairs } from "../adapter/protected-delivery/protected-delivery-protocol.ts";
 import { createCodexTransportStream } from "./openai-codex/transport-recovery.ts";
 import {
 	getEffectiveCodexTransport,
@@ -108,7 +112,10 @@ async function prepareCodexRequestBody<TApi extends Api>(
 		const input = normalizeResponsesToolHistory(body.input ?? []);
 		if (input !== body.input) body = { ...body, input };
 	}
-	return normalizeCodexConfigurationUpdates(body);
+	return normalizeCodexConfigurationUpdates(
+		body,
+		supportsCodexReasoningUpdates(model),
+	);
 }
 
 export async function prewarmPreparedOpenAICodexWebSocket<TApi extends Api>(
@@ -213,6 +220,9 @@ export function registerOpenAICodexCustomProvider(
 	options: {
 		getConfig?: () => CodexProviderRuntimeConfig | undefined;
 		getCacheAffinityId?: (sessionId: string) => string | undefined;
+		getOrderSystemMessage?: (
+			sessionId: string,
+		) => ((message: SystemMessage) => SystemMessage) | undefined;
 		responsesFormat: (model: Model<Api>) => ResponsesFormat;
 		turnState?: CodexTurnState | undefined;
 		onPreparedPayload?: ((payload: ResponsesBody) => void) | undefined;
@@ -233,11 +243,17 @@ export function registerOpenAICodexCustomProvider(
 		const cacheAffinityId = cacheSessionId
 			? options.getCacheAffinityId?.(cacheSessionId)
 			: undefined;
+		const orderSystemMessage = streamOptions?.sessionId
+			? options.getOrderSystemMessage?.(streamOptions.sessionId)
+			: undefined;
 		let requestOptions = streamOptions;
-		if (cacheAffinityId && streamOptions) {
-			const headers = { ...streamOptions.headers };
+		if (cacheAffinityId && requestOptions) {
+			const headers = { ...requestOptions.headers };
 			addCodexCacheAffinity(headers, cacheAffinityId);
-			requestOptions = { ...streamOptions, headers };
+			requestOptions = { ...requestOptions, headers };
+		}
+		if (orderSystemMessage) {
+			requestOptions = { ...requestOptions, orderSystemMessage };
 		}
 		const stream = createCodexTransportStream(model, context, requestOptions, {
 			prepareRequestBody: prepareCodexRequestBody,

@@ -3,7 +3,7 @@ import {
 	assertRemoteDeliveryPairs,
 	isEncryptedFunctionOutput,
 	isOriginalExecCall,
-} from "../../tools/code-mode/protected-delivery-protocol.ts";
+} from "../../adapter/protected-delivery/protected-delivery-protocol.ts";
 
 type ToolFamily = "function" | "custom" | "search";
 

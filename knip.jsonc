@@ -101,12 +101,11 @@
 		},
 		"packages/pi-codex-wire": {
 			"entry": [
+				"src/agent-relationship.ts",
+				"src/compaction.ts",
 				"src/developer-carriers.ts",
 				"src/developer-delivery.ts",
-				"src/headers.ts",
-				"src/responses-lite.ts",
-				"src/sse.ts",
-				"src/tool-route.ts",
+				"src/developer-history.ts",
 			],
 			"project": ["src/**/*.ts"],
 		},

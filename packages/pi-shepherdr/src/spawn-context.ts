@@ -5,7 +5,7 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import type { ContextSharingService } from "@howaboua/pi-agent-comms/context-sharing";
 import { nativeAgentName } from "./agent-identity.js";
-import type { CodexAgentRelationshipService } from "./codex-relationship-discovery.js";
+import type { CodexAgentRelationshipService } from "@howaboua/pi-codex-wire/agent-relationship";
 import { sessionPath } from "./core/agents.js";
 import type { ConnectedMachine } from "./fleet/index.js";
 import { sessionContextPath } from "./remote/shepherdr-context.mjs";

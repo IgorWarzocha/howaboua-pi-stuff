@@ -1,8 +1,7 @@
 import type { Api, Model } from "@earendil-works/pi-ai";
-import {
-	resizeImage,
-	type ExtensionAPI,
-	type ExtensionContext,
+import type {
+	ExtensionAPI,
+	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import type {
 	CodexConversionConfig,
@@ -90,9 +89,10 @@ export function createImageDescription(
 			throw new Error(
 				"Image description model is invalid. Choose a vision model in toolkit settings.",
 			);
-		if (model) return describeWithSelectedModel(model, image, ctx, signal);
-		const { describeLegacyCodexImage } =
-			await import("./legacy-codex-description.ts");
-		return describeLegacyCodexImage(ctx, image, resizeImage, signal);
+		if (!model)
+			throw new Error(
+				"No image description model selected. Choose a vision model in toolkit settings.",
+			);
+		return describeWithSelectedModel(model, image, ctx, signal);
 	};
 }

@@ -4,71 +4,35 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import type { ProviderHeaders } from "@earendil-works/pi-ai";
+import {
+	CODEX_AGENT_RELATIONSHIP_AVAILABLE,
+	CODEX_AGENT_RELATIONSHIP_REQUEST,
+	parseCodexAgentRelationship,
+	type CodexAgentRelationship,
+	type CodexAgentRelationshipService,
+} from "@howaboua/pi-codex-wire/agent-relationship";
 import { addCodexCacheAffinity } from "./providers/openai-codex/headers.ts";
+
+export type { CodexAgentRelationship };
 
 const RELATIONSHIP_ENTRY = "codex-agent-relationship";
 const PARENT_HEADER = "x-codex-parent-thread-id";
 const SUBAGENT_HEADER = "x-openai-subagent";
 const TURN_METADATA = "x-codex-turn-metadata";
 
-const AVAILABLE = "pi-codex:agent-relationship:available";
-const REQUEST = "pi-codex:agent-relationship:request";
-const TOOLKIT_HOST = "pi-codex:agent-relationship:toolkit-host:v1";
-
 export function registerCodexAgentRelationships(pi: ExtensionAPI): () => void {
-	const service = {
+	const service: CodexAgentRelationshipService = {
 		protocol: 1,
-		bind: (ctx: ExtensionContext, input: unknown) =>
-			bindCodexAgentRelationship(pi, ctx, input),
-		cacheAffinityId: (ctx: ExtensionContext) =>
+		bind: (ctx, input) => bindCodexAgentRelationship(pi, ctx, input),
+		cacheAffinityId: (ctx) =>
 			codexAgentRelationship(ctx)?.cacheAffinityId ??
 			ctx.sessionManager.getSessionId(),
 	};
-	const offer = () => {
-		// Both factories can load first. Let the toolkit answer the legacy request when present.
-		const toolkit = { protocol: 1, available: false };
-		pi.events.emit(TOOLKIT_HOST, toolkit);
-		if (!toolkit.available) pi.events.emit(AVAILABLE, service);
-	};
-	const off = pi.events.on(REQUEST, offer);
+	const offer = () =>
+		pi.events.emit(CODEX_AGENT_RELATIONSHIP_AVAILABLE, service);
+	const off = pi.events.on(CODEX_AGENT_RELATIONSHIP_REQUEST, offer);
 	offer();
 	return off;
-}
-
-/** Parent linkage and classification are independent of context sharing. */
-export interface CodexAgentRelationship {
-	parentThreadId?: string;
-	subagentKind?: string;
-	/** Optional routing affinity, not a native thread or shared-history identity. */
-	cacheAffinityId?: string;
-}
-
-function parseRelationship(input: unknown): CodexAgentRelationship {
-	if (!input || typeof input !== "object")
-		throw new Error("Invalid Codex agent relationship");
-	const value = input as CodexAgentRelationship;
-	for (const field of [
-		value.parentThreadId,
-		value.subagentKind,
-		value.cacheAffinityId,
-	]) {
-		if (
-			field !== undefined &&
-			(typeof field !== "string" || !/^[\x21-\x7e]+$/.test(field))
-		)
-			throw new Error("Invalid Codex agent relationship");
-	}
-	if (value.cacheAffinityId && value.cacheAffinityId.length > 64)
-		throw new Error("Codex cache affinity must not exceed 64 characters");
-	if (!value.parentThreadId && !value.subagentKind && !value.cacheAffinityId)
-		throw new Error("Empty Codex agent relationship");
-	return {
-		...(value.parentThreadId ? { parentThreadId: value.parentThreadId } : {}),
-		...(value.subagentKind ? { subagentKind: value.subagentKind } : {}),
-		...(value.cacheAffinityId
-			? { cacheAffinityId: value.cacheAffinityId }
-			: {}),
-	};
 }
 
 export function codexAgentRelationship(
@@ -83,7 +47,7 @@ export function codexAgentRelationship(
 		if (value?.threadId !== ctx.sessionManager.getSessionId()) continue;
 		if (relationship)
 			throw new Error("Conflicting persisted Codex agent relationships");
-		relationship = parseRelationship(value);
+		relationship = parseCodexAgentRelationship(value);
 	}
 	return relationship;
 }
@@ -93,7 +57,7 @@ function bindCodexAgentRelationship(
 	ctx: ExtensionContext,
 	input: unknown,
 ): CodexAgentRelationship {
-	const relationship = parseRelationship(input);
+	const relationship = parseCodexAgentRelationship(input);
 	if (relationship.parentThreadId === ctx.sessionManager.getSessionId())
 		throw new Error("An agent cannot be its own parent");
 	const current = codexAgentRelationship(ctx);

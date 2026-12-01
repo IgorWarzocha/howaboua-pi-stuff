@@ -9,7 +9,6 @@ import {
 	type Api,
 	type Model,
 } from "@earendil-works/pi-ai";
-import { isGpt6ModelId } from "../providers/openai-codex/responses-lite-model.ts";
 
 export const CODEX_REASONING_UPDATE_TYPE = "codex-reasoning-update";
 type ThinkingLevel = ReturnType<ExtensionAPI["getThinkingLevel"]>;
@@ -52,7 +51,13 @@ export function flushCodexReasoningUpdates(
 export function supportsCodexReasoningUpdates(
 	model: Model<Api> | undefined,
 ): boolean {
-	return model?.api === "openai-codex-responses" && isGpt6ModelId(model.id);
+	return (
+		model?.api === "openai-codex-responses" &&
+		Boolean(
+			(model.compat as { supportsMidConvoEffort?: boolean } | undefined)
+				?.supportsMidConvoEffort,
+		)
+	);
 }
 
 export function codexReasoningLane(model: Model<Api>): string {
@@ -184,7 +189,7 @@ export function normalizeCodexConfigurationUpdates<
 		model?: string | undefined;
 		[key: string]: unknown;
 	},
->(body: T): T {
+>(body: T, supportsEffortUpdates = true): T {
 	const isUpdate = (item: unknown): boolean =>
 		Boolean(
 			item &&
@@ -193,8 +198,8 @@ export function normalizeCodexConfigurationUpdates<
 			item.type === "configuration_update",
 		);
 	if (!body.input.some(isUpdate)) return body;
-	// A model switch is a new lane; native configuration is not portable to older models.
-	if (body.model && !isGpt6ModelId(body.model))
+	// A model switch is a new lane; native configuration is not portable to models without mid-convo effort updates.
+	if (!supportsEffortUpdates)
 		return { ...body, input: body.input.filter((item) => !isUpdate(item)) };
 	if (
 		body["truncation"] === "auto" ||

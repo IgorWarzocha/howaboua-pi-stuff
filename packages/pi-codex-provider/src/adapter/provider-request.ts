@@ -11,7 +11,7 @@ import {
 	rewriteCodexCompactedProviderRequest,
 } from "./compaction/provider-replay.ts";
 import { getToolkitToolLayout } from "../extension/tool-layout.ts";
-import { assertRemoteDeliveryPairs } from "../tools/code-mode/protected-delivery-protocol.ts";
+import { assertRemoteDeliveryPairs } from "./protected-delivery/protected-delivery-protocol.ts";
 import {
 	applyResponsesLiteRequest,
 	RESPONSES_LITE_HEADER,

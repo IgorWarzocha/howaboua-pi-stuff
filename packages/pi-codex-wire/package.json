@@ -1,7 +1,7 @@
 {
   "name": "@howaboua/pi-codex-wire",
   "version": "0.0.0",
-  "description": "Codex Responses wire primitives for Pi extensions",
+  "description": "Shared Codex extension protocols and developer-message delivery for Pi",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -10,6 +10,14 @@
     "directory": "packages/pi-codex-wire"
   },
   "exports": {
+    "./agent-relationship": {
+      "types": "./dist/agent-relationship.d.ts",
+      "default": "./dist/agent-relationship.js"
+    },
+    "./compaction": {
+      "types": "./dist/compaction.d.ts",
+      "default": "./dist/compaction.js"
+    },
     "./developer-carriers": {
       "types": "./dist/developer-carriers.d.ts",
       "default": "./dist/developer-carriers.js"
@@ -18,21 +26,9 @@
       "types": "./dist/developer-delivery.d.ts",
       "default": "./dist/developer-delivery.js"
     },
-    "./headers": {
-      "types": "./dist/headers.d.ts",
-      "default": "./dist/headers.js"
-    },
-    "./lite": {
-      "types": "./dist/responses-lite.d.ts",
-      "default": "./dist/responses-lite.js"
-    },
-    "./sse": {
-      "types": "./dist/sse.d.ts",
-      "default": "./dist/sse.js"
-    },
-    "./tool-route": {
-      "types": "./dist/tool-route.d.ts",
-      "default": "./dist/tool-route.js"
+    "./developer-history": {
+      "types": "./dist/developer-history.d.ts",
+      "default": "./dist/developer-history.js"
     }
   },
   "files": [
@@ -47,10 +43,12 @@
     "prepack": "bun run build"
   },
   "peerDependencies": {
+    "@earendil-works/pi-agent-core": ">=1.7.0",
     "@earendil-works/pi-ai": ">=1.7.0",
     "@earendil-works/pi-coding-agent": ">=1.7.0"
   },
   "devDependencies": {
+    "@earendil-works/pi-agent-core": "1.7.0",
     "@earendil-works/pi-ai": "1.7.0",
     "@earendil-works/pi-coding-agent": "1.7.0",
     "@types/node": "26.6.6",

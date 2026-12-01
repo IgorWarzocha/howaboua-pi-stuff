@@ -99,9 +99,9 @@ Press **Ctrl+O** to expand tool output and see the available source, output and 
 ### Optional controls
 
 - **Heavy system prompt overwrite:** **Off** keeps Pi's default prompt and adds Codex guidance in plain prose. **On** replaces Pi's default instructions with shorter Codex guidance. Both preserve other extensions' contributions.
-- **Current time reminders:** adds developer messages in conversation order on Codex and OpenAI Responses routes. Choose 30 or 60 minutes under General. Off by default.
-- **Auto reasoning:** asks supported GPT-6 models to adjust effort during work, never below your selected level. Your selection returns when the run settles. Off by default. The model can ignore the instruction.
-- **Image descriptions fallback:** off by default. In Global → Tools, turn it on and choose an **Image description model** configured in Pi. For text-only models, `view_image` sends the image and a fixed prompt to that model's provider. Existing enabled settings without a model keep their Codex Luna route. No Codex Provider install is required.
+- **Current time reminders:** adds chronological UTC reminders across all providers without invalidating the static system prompt (using the developer role on compatible Responses routes). Choose 30 or 60 minutes under General. Off by default.
+- **Auto reasoning:** asks supported models (Claude 5+ and GPT-6+ on supported providers) to adjust effort during work without breaking prompt cache, never below your selected level. Your selection returns when the run settles. Off by default. The model can ignore the instruction.
+- **Image descriptions fallback:** off by default. In Global → Tools, turn it on and choose an **Image description model** configured in Pi. For text-only models, `view_image` sends the image and a fixed prompt to that model's provider via Pi's model registry. No Codex Provider install is required.
 
   Pi's **Block images** setting also blocks description requests. The text goes to the current model, and the image preview is saved in the local session history.
 

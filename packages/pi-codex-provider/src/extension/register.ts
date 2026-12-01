@@ -40,6 +40,7 @@ import { registerLegacyNotesGuard } from "./notes-migration.ts";
 import { createCodexProviderRuntime } from "./runtime.ts";
 import { createCodexProviderStatus } from "./status.ts";
 import { registerToolCapabilities } from "./tool-capabilities.ts";
+import { getToolkitToolLayout } from "./tool-layout.ts";
 
 export function registerCodexProvider(pi: ExtensionAPI): void {
 	registerLegacyNotesGuard(pi, () => hasToolkitTurnHost(pi));
@@ -56,6 +57,10 @@ export function registerCodexProvider(pi: ExtensionAPI): void {
 			getCacheAffinityId: (sessionId) =>
 				activeSession?.sessionManager.getSessionId() === sessionId
 					? codexAgentRelationship(activeSession)?.cacheAffinityId
+					: undefined,
+			getOrderSystemMessage: (sessionId) =>
+				activeSession?.sessionManager.getSessionId() === sessionId
+					? getToolkitToolLayout(pi, activeSession)?.orderSystemMessage
 					: undefined,
 			responsesFormat: (model) => policy(model).responsesFormat ?? "responses",
 			turnState: state.codexTurnState,

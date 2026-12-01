@@ -15,9 +15,10 @@ import {
 	buildWebSocketHeaders,
 	createCodexRequestId,
 	extractAccountId,
-	resolveCodexUserAgent,
+	osInfoReady,
 	resolveCodexWebSocketUrl,
 } from "../headers.ts";
+import { resolveCodexUserAgent } from "../user-agent.ts";
 import { codexDiagnosticsFailure } from "../diagnostic-failure.ts";
 import { codexCacheSessionId } from "../cache-session.ts";
 import { resolveCodexTranscript } from "../request-body.ts";
@@ -50,7 +51,6 @@ import {
 	validateCanonicalSessionRequest,
 } from "../session-continuity.ts";
 import { preconnectWebSocket } from "../websocket-session-cache.ts";
-import { osInfoReady } from "@howaboua/pi-codex-wire/headers";
 
 export type CodexProviderRuntimeConfig = Pick<ProviderConfig, "openai"> &
 	Partial<Pick<ProviderConfig, "compaction">>;

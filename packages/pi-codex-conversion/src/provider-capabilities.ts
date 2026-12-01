@@ -1,8 +1,9 @@
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import type { Tool } from "@earendil-works/pi-ai";
 import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ExecutionMode } from "./adapter/activation/execution-mode.ts";
 import {
 	hasActiveExecTools,
@@ -10,6 +11,10 @@ import {
 } from "./adapter/activation/tool-set.ts";
 import type { AdapterState } from "./adapter/activation/state.ts";
 import { resolveAdapterRuntimePlanForState } from "./adapter/activation/runtime-plan.ts";
+import { CODE_MODE_EXEC_CONSTRAINED_SAMPLING } from "./tools/code-mode/exec-contract.ts";
+import { getExperimentalToolSampling } from "./tools/tool-sampling.ts";
+import { orderProjectContextLast } from "./prompt/project-context-order.ts";
+import type { SystemMessage } from "@earendil-works/pi-ai";
 
 const DEVELOPER_MESSAGES = "pi-codex-provider:developer-messages:v1";
 const TOOL_LAYOUT = "pi-codex-conversion:tool-layout:v1";
@@ -65,7 +70,27 @@ interface ToolLayoutRequest {
 	layout?: {
 		executionMode: ExecutionMode;
 		hiddenToolNames: readonly string[];
+		constrainedSampling: Readonly<Record<string, Tool["constrainedSampling"]>>;
+		orderSystemMessage?:
+			| ((message: SystemMessage) => SystemMessage)
+			| undefined;
 	};
+}
+
+function activeConstrainedSampling(
+	active: readonly string[],
+	hidden: readonly string[],
+): Record<string, Tool["constrainedSampling"]> {
+	const sampling: Record<string, Tool["constrainedSampling"]> = {};
+	for (const name of active) {
+		if (hidden.includes(name)) continue;
+		const config =
+			name === "exec"
+				? CODE_MODE_EXEC_CONSTRAINED_SAMPLING
+				: getExperimentalToolSampling(name);
+		if (config) sampling[name] = config;
+	}
+	return sampling;
 }
 
 export function registerToolkitToolLayout(
@@ -83,9 +108,12 @@ export function registerToolkitToolLayout(
 			!hasActiveExecTools(plan.kind, active)
 		)
 			return;
+		const hiddenToolNames = hiddenCodeModeToolNames(state, active);
 		request.layout = {
 			executionMode: plan.kind,
-			hiddenToolNames: hiddenCodeModeToolNames(state, active),
+			hiddenToolNames,
+			constrainedSampling: activeConstrainedSampling(active, hiddenToolNames),
+			orderSystemMessage: orderProjectContextLast,
 		};
 	});
 }

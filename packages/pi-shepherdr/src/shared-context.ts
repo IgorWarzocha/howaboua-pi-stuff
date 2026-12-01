@@ -16,7 +16,7 @@ import {
 } from "./attachment-protocol.js";
 import type { AgentBoard } from "./board/host.js";
 import { children, isBoardEnvelope } from "./board/records.js";
-import type { CodexAgentRelationshipService } from "./codex-relationship-discovery.js";
+import type { CodexAgentRelationshipService } from "@howaboua/pi-codex-wire/agent-relationship";
 import {
 	contextRouteMatches,
 	countContextTargets,

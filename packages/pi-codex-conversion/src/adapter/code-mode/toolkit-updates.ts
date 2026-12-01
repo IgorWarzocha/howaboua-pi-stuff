@@ -3,7 +3,6 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type {
 	ExtensionAPI,
 	ExtensionContext,
-	SessionEntry,
 } from "@earendil-works/pi-coding-agent";
 import {
 	isCodexDeveloperMessageDetails,
@@ -67,19 +66,6 @@ export function readToolkitUpdate(value: unknown): ToolkitUpdate {
 	)
 		throw new Error("Malformed persisted toolkit update");
 	return value as ToolkitUpdate;
-}
-
-export function projectToolkitUpdate(entry: SessionEntry): SessionEntry {
-	if (entry.type !== "custom" || entry.customType !== CODEX_TOOLKIT_UPDATE_TYPE)
-		return entry;
-	const update = readToolkitUpdate(entry.data);
-	return {
-		...entry,
-		type: "custom_message",
-		content: update.content,
-		display: false,
-		details: update,
-	};
 }
 
 /** Record only at inference admission, after tool preparation. No queued turn or history rewrite. */

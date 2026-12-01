@@ -27,8 +27,7 @@ function isNativeCheckpoint(
 		typeof details === "object" &&
 		details !== null &&
 		"strategy" in details &&
-		(details.strategy === "openai-responses-compaction-v2" ||
-			details.strategy === "openai-native-compact-v1")
+		details.strategy === "openai-responses-compaction-v2"
 	);
 }
 

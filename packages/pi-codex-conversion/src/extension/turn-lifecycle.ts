@@ -40,10 +40,7 @@ import {
 	filterUnsupportedCodexDeveloperMessages,
 	getChronologicalDeveloperNotice,
 } from "../adapter/developer-history.ts";
-import {
-	toolkitDeveloperMessagesActive,
-	usesResponsesDeveloperMessages,
-} from "./developer-delivery.ts";
+import { toolkitDeveloperMessagesActive } from "./developer-delivery.ts";
 import type {
 	ExtensionHandler,
 	InputEvent,
@@ -147,7 +144,6 @@ export function createCodexTurnLifecycle(
 					messages = runtime.projectContextMessages(ctx, event.messages);
 				if (
 					isAdapterRuntime(plan) &&
-					usesResponsesDeveloperMessages(ctx.model) &&
 					recordCurrentTimeReminder(
 						pi,
 						ctx,

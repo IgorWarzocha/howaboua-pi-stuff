@@ -36,7 +36,7 @@ import type {
 	ResponsesBody,
 } from "../../providers/openai-codex/types.ts";
 import type { createLazyCodexDiagnostics } from "../../diagnostics/lazy.ts";
-import { validateRemoteOutputReplay } from "../../tools/code-mode/protected-output.ts";
+import { validateRemoteOutputReplay } from "../../adapter/protected-delivery/protected-output.ts";
 import {
 	hasPendingCodexReasoningUpdate,
 	supportsCodexReasoningUpdates,

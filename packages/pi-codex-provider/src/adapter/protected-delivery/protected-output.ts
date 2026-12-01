@@ -7,7 +7,7 @@ import {
 	codexToolProviderHeaders,
 	resolveCodexToolProvider,
 	resolveCodexApiProviderBaseUrl,
-} from "../../adapter/codex-tool-provider.ts";
+} from "../codex-tool-provider.ts";
 
 const DELIVERY_AVAILABLE =
 	"@howaboua/pi-codex-conversion/protected-output-available/v1";

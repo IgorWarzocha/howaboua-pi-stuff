@@ -9,7 +9,6 @@ import {
 	type CodexCompactionDiagnostic,
 } from "./diagnostics.ts";
 
-const LEGACY_NATIVE_COMPACTION_STRATEGY = "openai-native-compact-v1";
 export const NATIVE_COMPACTION_STRATEGY = "openai-responses-compaction-v2";
 export const NATIVE_COMPACTION_SHIM_SUMMARY =
 	"[OpenAI native compaction checkpoint]";
@@ -37,9 +36,6 @@ export type NativeCompactionDisplayEntry = {
 };
 
 export type NativeCompactionStrategy = typeof NATIVE_COMPACTION_STRATEGY;
-type PersistedNativeCompactionStrategy =
-	| NativeCompactionStrategy
-	| typeof LEGACY_NATIVE_COMPACTION_STRATEGY;
 export type NativeCompactionRequestMeta = {
 	tokensBefore?: number | undefined;
 	previousSummaryPresent?: boolean | undefined;
@@ -62,7 +58,7 @@ export type NativeCompactionIdentity = {
 };
 
 export type NativeCompactionDetails = NativeCompactionIdentity & {
-	strategy: PersistedNativeCompactionStrategy;
+	strategy: NativeCompactionStrategy;
 	compactedWindow: unknown[];
 	compactResponseId?: string | undefined;
 	createdAt: string;
@@ -211,8 +207,7 @@ export function isNativeCompactionDetails(
 	const candidate = value as Record<string, unknown>;
 
 	return (
-		(candidate["strategy"] === NATIVE_COMPACTION_STRATEGY ||
-			candidate["strategy"] === LEGACY_NATIVE_COMPACTION_STRATEGY) &&
+		candidate["strategy"] === NATIVE_COMPACTION_STRATEGY &&
 		isNonEmptyString(candidate["provider"]!) &&
 		isNonEmptyString(candidate["api"]!) &&
 		isNonEmptyString(candidate["model"]!) &&

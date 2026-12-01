@@ -80,6 +80,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@earendil-works/pi-schema": "1.7.0"
+    "@earendil-works/pi-schema": "1.7.0",
+    "@howaboua/pi-codex-wire": "0.0.0"
   }
 }

@@ -12,7 +12,7 @@ import type { ProviderState } from "../adapter/state.ts";
 import {
 	registerProtectedOutputHost,
 	resolveActiveCodexProvider,
-} from "../tools/code-mode/protected-output.ts";
+} from "../adapter/protected-delivery/protected-output.ts";
 import { getToolkitToolLayout } from "./tool-layout.ts";
 
 export function registerToolCapabilities(

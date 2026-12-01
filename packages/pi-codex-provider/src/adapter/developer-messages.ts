@@ -18,12 +18,7 @@ import {
 	supportsCodexReasoningUpdates,
 	type CodexReasoningUpdate,
 } from "./reasoning-updates.ts";
-import {
-	CODEX_CURRENT_TIME_REMINDER_TYPE,
-	CODEX_TOOLKIT_UPDATE_TYPE,
-	isBindingStatusType,
-	CODEX_CONTEXT_BRIEFING_TYPE,
-} from "./persisted-developer-entries.ts";
+import { isChronologicalDeveloperEntryType } from "@howaboua/pi-codex-wire/developer-history";
 import {
 	REMOTE_DELIVERY_MESSAGE,
 	REMOTE_DELIVERY_RECEIVER,
@@ -32,12 +27,12 @@ import {
 	remoteDeliverySource,
 	validateRemoteDelivery,
 	type RemoteDelivery,
-} from "../tools/code-mode/protected-delivery.ts";
+} from "./protected-delivery/protected-delivery.ts";
 import {
 	assertRemoteDeliveryPairs,
 	isEncryptedFunctionOutput,
 	isOriginalExecCall,
-} from "../tools/code-mode/protected-delivery-protocol.ts";
+} from "./protected-delivery/protected-delivery-protocol.ts";
 import { normalizeResponsesId } from "../providers/openai-responses/shared.ts";
 import { prepareResponsesLiteConversationInput } from "../providers/openai-codex/responses-lite.ts";
 
@@ -76,10 +71,7 @@ export class CodexDeveloperMessageBridge {
 			if (
 				message.role !== "custom" ||
 				(message.customType !== CODEX_DEVELOPER_MESSAGE_TYPE &&
-					message.customType !== CODEX_CURRENT_TIME_REMINDER_TYPE &&
-					message.customType !== CODEX_TOOLKIT_UPDATE_TYPE &&
-					!isBindingStatusType(message.customType) &&
-					message.customType !== CODEX_CONTEXT_BRIEFING_TYPE &&
+					!isChronologicalDeveloperEntryType(message.customType) &&
 					message.customType !== REMOTE_DELIVERY_MESSAGE &&
 					message.customType !== CODEX_REASONING_UPDATE_TYPE &&
 					customMetadata === undefined)
@@ -174,14 +166,17 @@ export class CodexDeveloperMessageBridge {
 			!Array.isArray(rewritten["input"])
 		)
 			return rewritten;
-		return normalizeCodexConfigurationUpdates({
-			...rewritten,
-			input: rewritten["input"],
-			reasoning: {
-				...(isRecord(rewritten["reasoning"]) ? rewritten["reasoning"] : {}),
-				effort: initialEffort,
+		return normalizeCodexConfigurationUpdates(
+			{
+				...rewritten,
+				input: rewritten["input"],
+				reasoning: {
+					...(isRecord(rewritten["reasoning"]) ? rewritten["reasoning"] : {}),
+					effort: initialEffort,
+				},
 			},
-		});
+			supportsCodexReasoningUpdates(model),
+		);
 	}
 
 	clear(): void {
