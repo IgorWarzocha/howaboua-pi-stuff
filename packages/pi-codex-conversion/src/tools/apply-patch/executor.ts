@@ -16,7 +16,7 @@ interface RustApplyPatchJson {
 function parseRustApplyPatchJson(stdout: string): RustApplyPatchJson {
 	const parsed = parseSingleJsonLine<RustApplyPatchJson>(stdout, "apply_patch");
 	if (!parsed || typeof parsed !== "object" || !parsed.result) {
-		throw new Error("apply_patch returned invalid structured JSON output");
+		throw new Error("apply_patch failed due to an internal tool error");
 	}
 	return parsed;
 }
@@ -180,7 +180,7 @@ export async function executePatchWithRust({
 	const binary = getBundledApplyPatchBinaryPath(customRustBinariesDir);
 	if (!binary) {
 		throw new Error(
-			`apply_patch binary is not bundled for ${process.platform}-${process.arch}`,
+			`apply_patch is unavailable on ${process.platform}-${process.arch}. Ask the user to repair the installation.`,
 		);
 	}
 	assertUniqueResolvedSourcePaths(cwd, patchText);

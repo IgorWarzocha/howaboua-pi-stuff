@@ -241,10 +241,10 @@ export function recordCodeModeToolkit(
 		);
 	const content = [
 		previous
-			? "Toolkit update — current contracts in ALL_TOOLS; supersedes earlier contracts"
+			? "Available tools updated: current contracts in ALL_TOOLS supersede earlier contracts"
 			: standingPromoted.size || discoverable.some((tool) => !tool.deferLoading)
-				? "Tool contracts in ALL_TOOLS; updates supersede standing usage"
-				: "Deferred tools — contracts and arguments in ALL_TOOLS",
+				? "Tool contracts in ALL_TOOLS supersede earlier usage"
+				: "Deferred tools: contracts and arguments in ALL_TOOLS",
 		...instructions,
 		...(!previous
 			? toolLines(tools.filter((tool) => current.get(tool.name)!.deferLoading))

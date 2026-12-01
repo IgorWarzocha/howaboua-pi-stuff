@@ -253,5 +253,5 @@ function formatCodexSettings(config: CodexConversionConfig): string {
 	const promptOverwrite = config.prompt.heavySystemPromptOverwrite
 		? "on"
 		: "off";
-	return `Codex settings: execution ${EXECUTION_MODE_LABELS[config.executionMode]}, model scope ${MODEL_SCOPE_LABELS[config.scope.mode]}, Rust binaries ${config.tools.customRustBinariesDir || "bundled"}, heavy prompt overwrite ${promptOverwrite}`;
+	return `Codex settings: execution ${EXECUTION_MODE_LABELS[config.executionMode]}, model scope ${MODEL_SCOPE_LABELS[config.scope.mode]}, Rust binaries ${config.tools.customRustBinariesDir || "bundled"}, compact system prompt ${promptOverwrite}`;
 }

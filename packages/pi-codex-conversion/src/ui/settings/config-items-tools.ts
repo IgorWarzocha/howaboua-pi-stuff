@@ -32,7 +32,7 @@ function imageDescriptionModelSetting(
 				: UNSET_IMAGE_MODEL,
 		description: registry
 			? "Image descriptions send the selected file's image to this model's provider."
-			: "Choose the image upload destination in Global settings.",
+			: "Choose the description model in Global settings.",
 	};
 	if (!registry) return setting(item);
 	const choices = registry
@@ -92,13 +92,13 @@ export function buildToolsSettings(
 		imageDescriptionFallbackBlocked
 			? setting({
 					id: "viewImageFallback",
-					label: "Image descriptions fallback",
+					label: "Image description fallback",
 					currentValue: "off",
-					description: `Enable Image descriptions fallback in Global settings (${getCodexConversionConfigPath()}) before enabling it per project. Project overrides are kept.`,
+					description: `Enable Image description fallback in Global settings (${getCodexConversionConfigPath()}) before enabling it per project. Project overrides are kept.`,
 				})
 			: toggle(
 					"viewImageFallback",
-					"Image descriptions fallback",
+					"Image description fallback",
 					config.tools.viewImageFallback,
 					(enabled, current) => ({
 						...current,

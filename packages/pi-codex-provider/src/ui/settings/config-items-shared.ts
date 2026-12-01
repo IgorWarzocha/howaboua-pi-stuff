@@ -102,7 +102,7 @@ export function projectCacheKeepalive(
 			currentValue: current ? `${interval} mins` : "off",
 			values: ["off", "25 mins", "55 mins"],
 			description:
-				"Request interval for Astra, Sol and Terra across versions in this project. Uses quota. Cache retention is not guaranteed.",
+				"Idle ping interval for Astra, Sol, and Terra in this project to help keep prompts cached. Uses quota. Cache retention is not guaranteed.",
 		},
 		action: "project-cache-keepalive",
 	};

@@ -28,15 +28,15 @@ pi install npm:@howaboua/pi-codex-conversion
 
 Requires the latest Pi release and Node.js 22.19 or newer. Native helpers for macOS, Linux and Windows are bundled for x64 and arm64. TS Notebook has [narrower platform support](#code-mode-and-custom-tools).
 
-Open `/codex` after installation. Scoped models use **VM Code** by default. Saved **Structured** settings switch to **VM Code** automatically.
+Open `/codex` after installation. Scoped models use **VM Code** by default.
 
-**My recommended setup:** select **TS Notebook** under **General** and enable **Heavy system prompt overwrite**. With [Pi Codex Provider](../pi-codex-provider) installed, I also choose **Codex V2** compaction.
+**My recommended setup:** select **TS Notebook** under **General** and enable **Compact system prompt**. With [Pi Codex Provider](../pi-codex-provider) installed, I also choose **Codex V2** compaction.
 
 ## Upgrading
 
 Provider features that previously lived in this package now require [Pi Codex Provider](../pi-codex-provider). Install it before resuming sessions that depend on an encrypted Codex V2 checkpoint. Open `/codex-provider` for those settings. The tools and prompts stay here.
 
-If your old settings enable Notes, install [Agent Comms](../pi-agent-comms/docs/NOTES.md) or explicitly set `compaction.continuity` to `"compaction"` in the legacy settings file.
+Saved **Structured** settings switch to **VM Code** automatically. If your old settings enable Notes, install [Agent Comms](../pi-agent-comms/docs/NOTES.md) or explicitly set `compaction.continuity` to `"compaction"` in the legacy settings file.
 
 ## Reference
 
@@ -56,9 +56,9 @@ Choose an execution mode under `/codex` → **General**:
 
 Code starts fresh for each cell. VM Code keeps `let`, `const`, `function` and `class` bindings for the conversation, without notebook controls or a saved heap. TS Notebook retains state between cells and provides notebook management controls. See [execution modes](#code-mode-and-custom-tools) below.
 
-Under **Model scope**, choose **Automatic**, **All providers** or **Selected models**. Automatic covers recognised Codex and GPT routes. Use **Current model** to turn the adapter **On** or **Off** for the model selected in Pi. **Default** follows the scope. With **Selected models**, only models with an **On** rule use the adapter. Other models keep Pi's tool behaviour.
+Under **Model scope**, choose **Automatic (Codex and GPT)**, **All providers**, or **Selected models**. Use **Current model** to turn Codex tools **On** or **Off** for the model selected in Pi. **Default** follows the scope. With **Selected models**, only models with an **On** rule use Codex tools. Other models keep Pi's default tool behaviour.
 
-Pi tool allowlists and exclusions still apply. VM Code and Code require `exec` and `wait`. TS Notebook also requires `notebook`. If a required tool is unavailable, the adapter does not activate.
+Pi tool allowlists and exclusions still apply. VM Code and Code require `exec` and `wait`. TS Notebook also requires `notebook`. If a required tool is unavailable, Codex tools stay inactive.
 
 The Codex toolset reads files through the shell and edits with `apply_patch`. If a replacement is unavailable, the corresponding selected Pi tools remain available inside `exec`.
 
@@ -75,9 +75,9 @@ Background shells survive context compaction and Notes rollover. The agent recei
 
 | Tab | Covers |
 | --- | --- |
-| General | Settings scope, execution mode, model scope, prompt overwrite, time reminders |
-| Tools | Auto reasoning, image descriptions, Code and Notebook shell output |
-| Display | Statusline, tool naming and details, background shells |
+| General | Settings scope, execution mode, model scope, compact system prompt, time reminders |
+| Tools | Auto reasoning, image description fallback and model |
+| Display | Status line, custom tool labels, tool details, background shells |
 | About | GitHub, changelog, Discord, issues |
 
 Open a tab directly with commands such as `/codex tools` or `/codex display`.
@@ -98,10 +98,10 @@ Press **Ctrl+O** to expand tool output and see the available source, output and 
 
 ### Optional controls
 
-- **Heavy system prompt overwrite:** **Off** keeps Pi's default prompt and adds Codex guidance in plain prose. **On** replaces Pi's default instructions with shorter Codex guidance. Both preserve other extensions' contributions.
+- **Compact system prompt:** **Off** keeps Pi's default prompt and adds Codex guidance in plain prose. **On** replaces Pi's default instructions with shorter Codex guidance. Both preserve other extensions' contributions.
 - **Current time reminders:** adds chronological UTC reminders across all providers without invalidating the static system prompt (using the developer role on compatible Responses routes). Choose 30 or 60 minutes under General. Off by default.
 - **Auto reasoning:** asks supported models (Claude 5+ and GPT-6+ on supported providers) to adjust effort during work without breaking prompt cache, never below your selected level. Your selection returns when the run settles. Off by default. The model can ignore the instruction.
-- **Image descriptions fallback:** off by default. In Global → Tools, turn it on and choose an **Image description model** configured in Pi. For text-only models, `view_image` sends the image and a fixed prompt to that model's provider via Pi's model registry. No Codex Provider install is required.
+- **Image description fallback:** off by default. In Global → Tools, turn it on and choose an **Image description model** configured in Pi. For text-only models, `view_image` sends the image and a fixed prompt to that model's provider via Pi's model registry. No Codex Provider install is required.
 
   Pi's **Block images** setting also blocks description requests. The text goes to the current model, and the image preview is saved in the local session history.
 

@@ -225,7 +225,7 @@ export class TsSessionCompilation {
 	}
 	private compilerFailure(cause: unknown): Error {
 		return new Error(
-			"TS compiler unavailable. Check platform support and npm optional dependencies, then use notebook restart. Code remains available.",
+			"TypeScript compiler is unavailable in this environment. Ask the user to check the installation or retry after notebook restart.",
 			{ cause },
 		);
 	}

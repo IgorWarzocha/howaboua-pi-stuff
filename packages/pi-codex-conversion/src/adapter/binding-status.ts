@@ -118,11 +118,11 @@ async function sampleBindingStatus(
 		return kind === "vm"
 			? {
 					title: `${EXECUTION_MODE_LABELS.vm} bindings unavailable`,
-					content: `VM binding inventory unavailable: ${reason}`,
+					content: `exec bindings could not be inspected: ${reason}`,
 				}
 			: {
 					title: "TS status unavailable",
-					content: `TS startup status unavailable: ${reason}\nUse notebook diagnostics to inspect the failure before relying on retained state`,
+					content: `Notebook status could not be inspected: ${reason}\nUse notebook diagnostics to inspect the failure before relying on retained state`,
 				};
 	}
 }

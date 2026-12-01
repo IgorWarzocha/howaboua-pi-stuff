@@ -89,7 +89,7 @@ function withConfigScopeDetails(
 
 function formatToolsDetails(theme: Theme, configPath: string): string[] {
 	return [
-		theme.fg("dim", "  Custom native helper overrides:"),
+		theme.fg("dim", "  Advanced settings file:"),
 		theme.fg("dim", "  " + configPath),
 	];
 }

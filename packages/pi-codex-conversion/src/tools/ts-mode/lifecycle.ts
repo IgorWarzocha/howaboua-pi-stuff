@@ -209,7 +209,7 @@ export class TsStateLifecycle {
 				for (const node of Object.values(next.nodes))
 					if (node.kind === "recipe" && removed.has(node.name))
 						throw new Error(
-							`Cannot release ${node.name}: a retained alias needs its function recipe. Release the alias too.`,
+							`Cannot release ${node.name}: a retained alias needs its function definition. Release the alias too.`,
 						);
 				for (const node of Object.values(next.nodes))
 					if (
@@ -231,10 +231,10 @@ export class TsStateLifecycle {
 		);
 		const releaseNotice =
 			request.action === "release" || request.action === "prune"
-				? `\nKernel rebuilt so released names are reusable${capture.skipped.length ? `; live-only bindings discarded: ${capture.skipped.map(({ name }) => name).join(", ")}` : ""}`
+				? `\nNotebook session rebuilt so released names are reusable${capture.skipped.length ? `; live-only bindings discarded: ${capture.skipped.map(({ name }) => name).join(", ")}` : ""}`
 				: "";
 		const adoptNotice = adopting
-			? "\nCandidate replaced the live kernel. Previous live-only values and unsaved changes lost."
+			? "\nCandidate replaced the live notebook session. Previous live-only values and unsaved changes lost."
 			: "";
 		return {
 			message: `TS ${request.action} complete${skippedNotice}${releaseNotice}${adoptNotice}${notice ? `\n${notice}` : ""}`,
@@ -277,9 +277,6 @@ export class TsStateLifecycle {
 				pinnedBindings: state.pins.length,
 				activeCells: this.host.activeCells(),
 				imports,
-				...(request.action === "diagnostics"
-					? { storage: this.host.storage().directory }
-					: {}),
 			},
 		};
 	}

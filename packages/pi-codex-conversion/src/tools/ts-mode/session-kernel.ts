@@ -51,7 +51,9 @@ export class TsSessionKernel {
 		delegate: CodeModeDelegateRuntime,
 	): Promise<TsWorkerOutcome> {
 		if (!execution.isolated && this.kernelUnavailable)
-			throw new Error("The live kernel is unavailable; use notebook restart");
+			throw new Error(
+				"The live notebook session is unavailable; use notebook restart",
+			);
 		// Reserve half for the persistent heap and split the other half across bounded isolated runs.
 		execution.worker = execution.isolated
 			? new TsExecutionWorker({
@@ -98,7 +100,7 @@ export class TsSessionKernel {
 				execution.cell.emit([
 					{
 						type: "input_text",
-						text: "TS kernel terminated. Live-only values and changes since the last durable checkpoint lost. Restore it with notebook restart. Tool and file effects were not rolled back.",
+						text: "Notebook session terminated. Live-only values and changes since the last durable checkpoint lost. Restore it with notebook restart. Tool and file effects were not rolled back.",
 					},
 				]);
 			}
@@ -115,7 +117,7 @@ export class TsSessionKernel {
 	): Promise<PortableCapture> {
 		if (this.kernelUnavailable)
 			throw new Error(
-				"The TS live kernel stopped; use notebook restart to restore the last durable checkpoint",
+				"The live notebook session stopped; use notebook restart to restore the last durable checkpoint",
 			);
 		this.kernel ??= new TsExecutionWorker({
 			cwd,
@@ -136,7 +138,7 @@ export class TsSessionKernel {
 			},
 		);
 		if (result.kind !== "live-done")
-			throw new Error("The TS live kernel did not return a capture");
+			throw new Error("The live notebook session did not return a checkpoint");
 		if (result.restoreFailed) this.restoreFailed = result.restoreFailed;
 		if (result.error) throw new Error(result.error);
 		if (result.captureError)

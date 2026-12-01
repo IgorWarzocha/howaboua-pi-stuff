@@ -1,11 +1,10 @@
 import {
 	type ProviderConfig,
+	type ResponsesVerbosityScope,
 	DEFAULT_PROVIDER_CONFIG,
 	FAST_MODE_FAMILIES,
 	LUNA_CACHE_KEEPALIVE_MINUTES_OPTIONS,
-	RESPONSES_VERBOSITY_SCOPES,
 	normalizeCodexVerbosity,
-	normalizeResponsesVerbosityScope,
 } from "../../adapter/activation/config.ts";
 import {
 	allModelsFastModeState,
@@ -47,7 +46,7 @@ export function buildOpenAISettings(
 				...current,
 				openai: { ...current.openai, daybreak: enabled },
 			}),
-			"Use the connected Codex account's advertised Daybreak access without changing the model. Turn off to continue if support cannot be confirmed.",
+			"Use your Codex account's Daybreak access without changing the model. Requests stop if your account does not confirm Daybreak support.",
 		),
 		setting(
 			{
@@ -56,7 +55,7 @@ export function buildOpenAISettings(
 				currentValue: allModelsFastModeState(config.openai.fast),
 				values: ["off", "on", "ultrafast"],
 				description:
-					"Set speed for every model, then override families individually. Ultrafast requires access; prices are estimated at base rates where unpublished.",
+					"Set speed for every model, then override families individually. Ultrafast requires account access. Unpublished prices use base estimates.",
 			},
 			(value, current) => ({
 				...current,
@@ -81,7 +80,7 @@ export function buildOpenAISettings(
 								: "off",
 					values: ["off", "on", "ultrafast"],
 					description:
-						"Request priority (on) or ultrafast across versions. Requires access; unpublished ultrafast prices use base estimates.",
+						"Request priority (on) or ultrafast across versions. Requires account access. Unpublished ultrafast prices use base estimates.",
 				},
 				(value, current) => ({
 					...current,
@@ -150,31 +149,31 @@ export function buildOpenAISettings(
 		setting(
 			{
 				id: "verbosityScope",
-				label: "Responses verbosity scope",
-				currentValue: config.openai.verbosityScope,
-				values: [...RESPONSES_VERBOSITY_SCOPES],
+				label: "Verbosity outside Codex",
+				currentValue: VERBOSITY_SCOPE_LABELS[config.openai.verbosityScope],
+				values: Object.values(VERBOSITY_SCOPE_LABELS),
 				description:
-					"Apply verbosity outside Codex to preferred GPT routes, all Responses routes, or only selected models. Exact model rules take precedence.",
+					"Choose which non-Codex OpenAI Responses models also receive your Verbosity setting. Per-model rules take precedence.",
 			},
 			(value, current) => ({
 				...current,
 				openai: {
 					...current.openai,
 					verbosityScope:
-						normalizeResponsesVerbosityScope(value) ??
+						parseVerbosityScopeLabel(value) ??
 						DEFAULT_PROVIDER_CONFIG.openai.verbosityScope,
 				},
 			}),
 		),
 		toggle(
 			"proxyResponsesLite",
-			"Proxy Responses Lite",
+			"Responses Lite (custom routes)",
 			config.openai.proxyResponsesLite,
 			(enabled, current) => ({
 				...current,
 				openai: { ...current.openai, proxyResponsesLite: enabled },
 			}),
-			"Use Responses Lite for supported models with compatible Responses passthrough.",
+			"Use OpenAI's lighter Responses request format on custom endpoints with Codex features enabled. Turn on only if your proxy supports it.",
 		),
 		setting(
 			{
@@ -206,13 +205,28 @@ export function buildOpenAISettings(
 	];
 }
 
+const VERBOSITY_SCOPE_LABELS: Record<ResponsesVerbosityScope, string> = {
+	automatic: "Preferred GPT models",
+	all: "All Responses models",
+	selected: "Selected models only",
+};
+
+function parseVerbosityScopeLabel(
+	value: string,
+): ResponsesVerbosityScope | undefined {
+	if (value === VERBOSITY_SCOPE_LABELS.all) return "all";
+	if (value === VERBOSITY_SCOPE_LABELS.selected) return "selected";
+	if (value === VERBOSITY_SCOPE_LABELS.automatic) return "automatic";
+	return undefined;
+}
+
 function passthroughSetting(
 	config: ProviderConfig,
 	model: NonNullable<ExtensionContext["model"]>,
 ): ConfigSetting {
 	return toggle(
 		"responsesPassthrough",
-		"Responses passthrough",
+		"Codex features (this model)",
 		getModelScopeOverride(config.scope.modelOverrides, model) === true,
 		(enabled, current) => ({
 			...current,
@@ -224,7 +238,7 @@ function passthroughSetting(
 				),
 			},
 		}),
-		`Enable Codex-compatible features for ${model.provider}/${model.id}. Turn on only if the backend supports them.`,
+		`Allow Codex features such as encrypted compaction for ${model.provider}/${model.id}. Enable only if this endpoint supports them.`,
 	);
 }
 

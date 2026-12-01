@@ -72,10 +72,10 @@ export function createSettingsConfiguration(
 						{
 							item: {
 								id: "contextWindows",
-								label: "Context windows (openai-codex)",
+								label: "Model context windows",
 								currentValue: "",
 								description:
-									"Set local capacity per model in Pi models.json. Global, regardless of the Editing scope above.",
+									"Override context window sizes for Codex models in Pi's models.json. Always saved globally.",
 								submenu: (_value: string, back: () => void) => {
 									contextWindowPickerOpen = true;
 									return contextWindowPicker(

@@ -16,7 +16,7 @@ const FOLLOW_THROUGH =
 	"Be optimistic, resourceful, and autonomous: assume worthwhile goals are achievable. When the next step is in scope, do it or delegate it instead of merely reporting it. Check promising findings and verify existing equivalents in use. If evidence is missing, run the smallest useful test. Try uncertain changes reversibly and keep them only if validated.";
 const HEAVY_SYSTEM_PROMPT_OVERWRITE_FOLLOW_THROUGH =
 	"Optimistic, resourceful, autonomous: worthwhile goals are achievable. In scope→do/delegate next step, not just report. Promising finding→check; existing equivalent→verify in use. Missing evidence→smallest useful test. Uncertain change→reversible trial; keep only if validated";
-const HEAVY_SYSTEM_PROMPT_OVERWRITE_PREAMBLE = `Pi with Codex tools\n${HEAVY_SYSTEM_PROMPT_OVERWRITE_FOLLOW_THROUGH}`;
+const HEAVY_SYSTEM_PROMPT_OVERWRITE_PREAMBLE = `Pi assistant\n${HEAVY_SYSTEM_PROMPT_OVERWRITE_FOLLOW_THROUGH}`;
 
 function appendGuidance(prompt: string, guidance: string): string {
 	if (!prompt) return guidance;

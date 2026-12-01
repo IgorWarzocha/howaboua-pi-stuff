@@ -49,7 +49,7 @@ export function contextWindowPicker(
 	const panel = new PickerPanel();
 	panel.addChild(
 		new Text(
-			theme.bold(theme.fg("accent", "Context windows (openai-codex)")),
+			theme.bold(theme.fg("accent", "Model context windows (openai-codex)")),
 			2,
 			0,
 		),
@@ -57,7 +57,7 @@ export function contextWindowPicker(
 	panel.addChild(new Spacer(1));
 	panel.addChild(
 		new Text(
-			theme.fg("dim", "For proxy or renamed providers, edit Pi’s models.json."),
+			theme.fg("dim", "For proxy or renamed providers, edit Pi's models.json."),
 			2,
 			0,
 		),

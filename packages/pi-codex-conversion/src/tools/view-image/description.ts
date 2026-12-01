@@ -33,7 +33,7 @@ async function describeWithSelectedModel(
 	const model = ctx.modelRegistry.find(selection.provider, selection.model);
 	if (!isImageDescriptionModel(model))
 		throw new Error(
-			`Image description model ${destination} is unavailable or cannot take images. Choose a vision model in toolkit settings.`,
+			`Image description model ${destination} is unavailable or cannot take images. Ask the user to configure a vision model.`,
 		);
 	const response = await ctx.modelRegistry
 		.streamSimple(
@@ -82,16 +82,16 @@ export function createImageDescription(
 	if (!config.viewImageFallback) return undefined;
 	return async (image, ctx, signal) => {
 		if (pi.getSettings().images?.blockImages)
-			throw new Error("Image reading is disabled in Pi settings");
+			throw new Error("Image reading is disabled by user settings.");
 		signal?.throwIfAborted();
 		const model = config.imageDescriptionModel;
 		if (model === null)
 			throw new Error(
-				"Image description model is invalid. Choose a vision model in toolkit settings.",
+				"Image description model is invalid. Ask the user to configure a vision model.",
 			);
 		if (!model)
 			throw new Error(
-				"No image description model selected. Choose a vision model in toolkit settings.",
+				"No image description model is configured. Ask the user to select a vision model.",
 			);
 		return describeWithSelectedModel(model, image, ctx, signal);
 	};

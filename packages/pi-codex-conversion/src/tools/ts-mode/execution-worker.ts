@@ -106,7 +106,7 @@ export class TsExecutionWorker {
 		this.worker.once("exit", (code, signal) =>
 			fail(
 				new Error(
-					`TS worker stopped (${signal ?? code}); reduce retained data or increase the heap budget if it exhausted memory`,
+					`Notebook execution stopped unexpectedly (${signal ?? code}). Reduce retained data and restore with notebook restart.`,
 				),
 			),
 		);

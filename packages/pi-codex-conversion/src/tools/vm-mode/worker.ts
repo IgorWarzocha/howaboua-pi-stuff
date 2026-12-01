@@ -160,7 +160,7 @@ function emit(kind: "text" | "image", value: string): void {
 		send({
 			run: active,
 			kind: "output",
-			items: [{ type: "input_text", text: "[VM Code output truncated]" }],
+			items: [{ type: "input_text", text: "[Output truncated]" }],
 		});
 		return;
 	}

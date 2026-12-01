@@ -141,7 +141,7 @@ export function boundedCodeModeContent(items: RuntimeContentItem[]) {
 	if (omittedImages > 0)
 		output.push({
 			type: "text",
-			text: `[${omittedImages} code-mode image${omittedImages === 1 ? "" : "s"} omitted]`,
+			text: `[${omittedImages} image${omittedImages === 1 ? "" : "s"} omitted]`,
 		});
 	return output;
 }

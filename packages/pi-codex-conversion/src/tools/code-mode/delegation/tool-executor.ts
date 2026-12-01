@@ -73,9 +73,13 @@ export class DelegateToolExecutor {
 				missingMcpToolMessage(
 					toolName,
 					mcpToolNamespaces(this.cells.tools(cellId)?.values() ?? []),
-				) ?? `Unknown custom tool: ${toolName}`,
+				) ??
+					`Unknown tool: ${toolName}. Check ALL_TOOLS for available tool names.`,
 			);
-		if (!context) throw new Error("Code-mode cell context is unavailable");
+		if (!context)
+			throw new Error(
+				"Tool execution is unavailable in this cell. Retry in a new exec cell.",
+			);
 		input = this.prepareToolInput(tool, input);
 		const opaqueResult =
 			!isCustomToolDefinition(tool) && tool.opaqueResult === true;

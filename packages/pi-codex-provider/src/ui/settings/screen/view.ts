@@ -79,7 +79,7 @@ function withContextPortabilityWarning(
 		),
 		...[
 			"Use Pi summary or Both for readable checkpoints when switching providers.",
-			"V2 checkpoints are encrypted for OpenAI; other providers cannot use them.",
+			"V2 checkpoints are encrypted for OpenAI. Other providers cannot use them.",
 			"Convert existing V2-only history first: select Pi summary and run /compact on the original provider.",
 		].flatMap(wrap),
 		"",

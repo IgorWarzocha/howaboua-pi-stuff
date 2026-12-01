@@ -140,7 +140,7 @@ export class TsStateStorage {
 			const bytes = await readFile(path);
 			if (bytes.length > this.maxBytes)
 				throw new Error(
-					"TS state exceeds the session storage budget; reset it or increase the heap budget",
+					"Saved notebook state exceeds the storage limit; use notebook reset or ask the user to increase the memory limit",
 				);
 			const value: unknown = deserialize(bytes);
 			assertPortableState(value);

@@ -29,7 +29,7 @@ export function buildContextSettings(
 				label: "Compaction method",
 				description: supportsV2
 					? "Pi summary is readable. Codex V2 is encrypted. Both adds a readable Pi summary for provider switching, at extra cost."
-					: "This route uses Pi summary. Codex V2 and Both require Codex or compatible Responses passthrough. The saved choice is retained.",
+					: "This route uses Pi summary. Codex V2 and Both require Codex or a custom model with Codex features enabled. Your saved choice is kept.",
 				currentValue: COMPACTION_METHOD_LABELS[method],
 				values: supportsV2
 					? Object.values(COMPACTION_METHOD_LABELS)
@@ -49,9 +49,9 @@ export function buildContextSettings(
 					setting(
 						{
 							id: "v2UserMessageRetention",
-							label: "Preserved user messages (V2 only)",
+							label: "Kept user messages",
 							description:
-								"Token budget for recent user messages kept verbatim alongside the encrypted checkpoint, including when using Both.",
+								"Token budget for recent user messages kept verbatim alongside the encrypted checkpoint (applies to Codex V2 and Both).",
 							currentValue: v2UserMessageRetention + "k",
 							values: V2_USER_MESSAGE_RETENTION_OPTIONS.map(
 								(value) => value + "k",

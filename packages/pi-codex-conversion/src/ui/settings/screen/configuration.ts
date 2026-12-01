@@ -69,7 +69,7 @@ export function createSettingsConfiguration(
 							item: {
 								id: "executionMode",
 								description:
-									"VM Code: JavaScript bindings kept for this conversation. Code: fresh JavaScript cells. TS Notebook: persistent TypeScript with checkpoints and concurrent cells.",
+									"How the model runs tools in code. VM Code keeps JS state for the conversation. Code runs fresh JS each call. TS Notebook adds persistent TypeScript with checkpoints.",
 								label: "Execution mode",
 								currentValue: EXECUTION_MODE_LABELS[draft.executionMode],
 								values: Object.values(EXECUTION_MODE_LABELS),
