@@ -68,18 +68,18 @@
     "@earendil-works/pi-ai": "1.7.0",
     "@earendil-works/pi-coding-agent": "1.7.0",
     "@earendil-works/pi-tui": "1.7.0",
-    "@types/node": "26.6.6",
+    "@types/node": "26.6.11",
     "@types/ws": "8.18.2",
-    "tsrs": "7.1.0-beta.tsrs5",
+    "tsrs": "7.1.0-beta.tsrs7",
     "typescript": "7.0.2"
   },
   "dependencies": {
     "@earendil-works/pi-schema": "1.7.0",
     "@howaboua/pi-codex-wire": "0.0.0",
     "https-proxy-agent": "9.1.0",
-    "openai": "7.62.0",
+    "openai": "7.66.0",
     "proxy-from-env": "2.1.0",
-    "ws": "8.23.0"
+    "ws": "8.23.1"
   },
   "engines": {
     "node": ">=22.19.0"

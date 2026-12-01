@@ -118,8 +118,8 @@
     "@earendil-works/pi-ai": "1.7.0",
     "@earendil-works/pi-coding-agent": "1.7.0",
     "@earendil-works/pi-tui": "1.7.0",
-    "@types/node": "26.6.6",
-    "tsrs": "7.1.0-beta.tsrs5",
+    "@types/node": "26.6.11",
+    "tsrs": "7.1.0-beta.tsrs7",
     "tsx": "4.23.15",
     "typescript": "7.0.2"
   },
@@ -129,7 +129,7 @@
     "acorn": "8.19.0",
     "proxy-from-env": "2.1.0",
     "smol-toml": "1.9.1",
-    "undici": "8.13.1",
+    "undici": "8.14.0",
     "web-tree-sitter": "0.27.2"
   },
   "engines": {
