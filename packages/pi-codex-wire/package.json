@@ -43,14 +43,14 @@
     "prepack": "bun run build"
   },
   "peerDependencies": {
-    "@earendil-works/pi-agent-core": ">=1.7.0",
-    "@earendil-works/pi-ai": ">=1.7.0",
-    "@earendil-works/pi-coding-agent": ">=1.7.0"
+    "@earendil-works/pi-agent-core": ">=1.8.0",
+    "@earendil-works/pi-ai": ">=1.8.0",
+    "@earendil-works/pi-coding-agent": ">=1.8.0"
   },
   "devDependencies": {
-    "@earendil-works/pi-agent-core": "1.7.0",
-    "@earendil-works/pi-ai": "1.7.0",
-    "@earendil-works/pi-coding-agent": "1.7.0",
+    "@earendil-works/pi-agent-core": "1.8.0",
+    "@earendil-works/pi-ai": "1.8.0",
+    "@earendil-works/pi-coding-agent": "1.8.0",
     "@types/node": "26.6.11",
     "tsrs": "7.1.0-beta.tsrs7",
     "typescript": "7.0.2"

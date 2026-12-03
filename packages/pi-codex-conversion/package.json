@@ -109,22 +109,22 @@
     "access": "public"
   },
   "peerDependencies": {
-    "@earendil-works/pi-ai": ">=1.7.0",
-    "@earendil-works/pi-coding-agent": ">=1.7.0",
-    "@earendil-works/pi-tui": ">=1.7.0"
+    "@earendil-works/pi-ai": ">=1.8.0",
+    "@earendil-works/pi-coding-agent": ">=1.8.0",
+    "@earendil-works/pi-tui": ">=1.8.0"
   },
   "devDependencies": {
-    "@earendil-works/pi-agent-core": "1.7.0",
-    "@earendil-works/pi-ai": "1.7.0",
-    "@earendil-works/pi-coding-agent": "1.7.0",
-    "@earendil-works/pi-tui": "1.7.0",
+    "@earendil-works/pi-agent-core": "1.8.0",
+    "@earendil-works/pi-ai": "1.8.0",
+    "@earendil-works/pi-coding-agent": "1.8.0",
+    "@earendil-works/pi-tui": "1.8.0",
     "@types/node": "26.6.11",
     "tsrs": "7.1.0-beta.tsrs7",
     "tsx": "4.23.15",
     "typescript": "7.0.2"
   },
   "dependencies": {
-    "@earendil-works/pi-schema": "1.7.0",
+    "@earendil-works/pi-schema": "1.8.0",
     "@howaboua/pi-codex-wire": "0.0.0",
     "acorn": "8.19.0",
     "proxy-from-env": "2.1.0",

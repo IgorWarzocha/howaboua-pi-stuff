@@ -50,7 +50,7 @@
     "access": "public"
   },
   "dependencies": {
-    "@earendil-works/pi-schema": "1.7.0",
+    "@earendil-works/pi-schema": "1.8.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "yaml": "2.9.1"
   }

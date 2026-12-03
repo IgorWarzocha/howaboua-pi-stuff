@@ -4,14 +4,18 @@ This is the maintainer checklist for syncing the bundled provider with Pi and Op
 
 ## Reference baseline
 
-- Pi SDK baseline: published `1.7.0`
-- Stock provider comparison: published Pi `1.7.0` (2026-11-27)
+- Pi SDK baseline: published `1.8.0`
+- Stock provider comparison: published Pi `1.8.0` (2026-12-03)
 - Codex checkout reviewed through: `1b1835f751ebdc0cfc50b3fe55d4571dbb294563` (2026-09-28)
 - WebSocket/session review: `ecc78e4cf5607ecf5f080d682eae0ecb650868ae` (2026-10-01)
 - Toolkit apply-patch source revision: [`UPSTREAM.apply-patch`](../pi-codex-conversion/src/tools/rust/UPSTREAM.apply-patch)
 - Toolkit image utility source revision: [`UPSTREAM`](../pi-codex-conversion/src/tools/rust/crates/codex-utils-image/UPSTREAM)
 - Standalone web search: [`../pi-codex-web-run/UPSTREAM_SYNC.md`](../pi-codex-web-run/UPSTREAM_SYNC.md)
 - Standalone image generation: [`../pi-codex-imagegen/UPSTREAM_SYNC.md`](../pi-codex-imagegen/UPSTREAM_SYNC.md)
+
+## Pi 1.8 WebSocket continuation
+
+Stock Pi keeps a WebSocket continuation when only `max_output_tokens` changes as the context grows. PCC's Codex request builder omits that field because the ChatGPT endpoint rejected it. There is no shrinking output cap to ignore on that route.
 
 ## Pi 1.7 reasoning Off
 

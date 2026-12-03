@@ -135,7 +135,7 @@
     "pack:dry": "npm pack --dry-run"
   },
   "dependencies": {
-    "@earendil-works/pi-schema": "1.7.0",
+    "@earendil-works/pi-schema": "1.8.0",
     "unicode-case-folding": "1.1.2"
   },
   "publishConfig": {

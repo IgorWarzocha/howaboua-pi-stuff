@@ -212,6 +212,7 @@ function startLocalOAuthServer(state: string): Promise<{
 	);
 	server = createServer((req, res) => {
 		try {
+			res.setHeader("Connection", "close");
 			const url = new URL(req.url || "", "http://localhost");
 			if (url.pathname !== "/auth/callback") {
 				res.statusCode = 404;
@@ -226,24 +227,27 @@ function startLocalOAuthServer(state: string): Promise<{
 			const { code, error } = parseCallbackParameters(url.searchParams);
 			if (error || !code) {
 				res.statusCode = 400;
+				// Let the page flush (or the browser disconnect) before login shuts down the server.
+				res.once("close", () =>
+					settleWait?.({
+						error: error ?? new Error("Missing authorization code"),
+					}),
+				);
 				res.end(
 					oauthErrorHtml(
 						"OpenAI authentication failed. Return to Pi for details.",
 					),
 				);
-				settleWait?.({
-					error: error ?? new Error("Missing authorization code"),
-				});
 				return;
 			}
 			res.statusCode = 200;
 			res.setHeader("Content-Type", "text/html; charset=utf-8");
+			res.once("close", () => settleWait?.({ code }));
 			res.end(
 				oauthSuccessHtml(
 					"OpenAI authentication completed. You can close this window.",
 				),
 			);
-			settleWait?.({ code });
 		} catch {
 			res.statusCode = 500;
 			res.end(
@@ -255,7 +259,11 @@ function startLocalOAuthServer(state: string): Promise<{
 		server
 			.listen(1455, getCallbackHost(), () =>
 				resolve({
-					close: () => server.close(),
+					close: () => {
+						server.close();
+						// A spare browser connection may still be attached to this login's server.
+						server.closeAllConnections();
+					},
 					cancelWait: () => settleWait?.(null),
 					waitForCode: () => waitForCodePromise,
 				}),
