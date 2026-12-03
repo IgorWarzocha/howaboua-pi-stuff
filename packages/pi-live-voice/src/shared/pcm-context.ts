@@ -4,6 +4,7 @@ import {
 	type ExtensionContext,
 	type SessionEntry,
 } from "@earendil-works/pi-coding-agent";
+import { parseModelReference } from "../config/model-reference.ts";
 import {
 	completeContextSummary,
 	extractTextContent,
@@ -61,17 +62,14 @@ function resolveContextModel(
 	ctx: ExtensionContext,
 	config: ContextSummaryConfig,
 ) {
-	const separator = config.contextModel.indexOf("/");
+	const selected = parseModelReference(config.contextModel);
 	const model =
 		config.contextModel === "current"
 			? ctx.model
-			: ctx.modelRegistry.find(
-					config.contextModel.slice(0, separator),
-					config.contextModel.slice(separator + 1),
-				);
-	if (!model)
+			: selected && ctx.modelRegistry.find(selected.provider, selected.modelId);
+	if (!model?.input.includes("text"))
 		throw new Error(
-			"Voice context model is unavailable; choose an available Context model in /live-voice",
+			`Voice context model is unavailable: ${config.contextModel}. Choose a text model in /live-voice or turn context off.`,
 		);
 	return model;
 }

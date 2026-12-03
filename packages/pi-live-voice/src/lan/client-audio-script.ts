@@ -334,6 +334,11 @@ export const LAN_REMOTE_AUDIO_SCRIPT = String.raw`  const audioWorkletSource = $
           finishStop(false, 'connect-timeout'); publish('error', 'Connection timed out.');
         }, 10000);
         processor.port.onmessage = (event) => {
+          if (event.data?.type === 'playback_overflow' && socket === current) {
+            finishStop(true, 'playback-overflow');
+            publish('error', 'Browser playback fell too far behind. Start voice again.');
+            return;
+          }
           if (event.data?.type === 'rendered') {
             void realtimeAudio?.rendered(event.data).then((id) => {
               if (id && socket === current && current.readyState === WebSocket.OPEN)

@@ -101,6 +101,9 @@ export function createGrokLanBridge(options: {
 				},
 				setInputTooQuiet(_quiet) {},
 				setInputActive(_active) {},
+				onDiagnostics(diagnostics) {
+					voice.lanPlaybackDiagnostics(audio, diagnostics);
+				},
 				onMuteChange(listener) {
 					muteListeners.add(listener);
 					return () => {

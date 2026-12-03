@@ -97,13 +97,13 @@ function readProjectOverrideDocument(
 	cwd: string,
 	projectTrusted: boolean,
 	projectDirName = ".pi",
-): Record<string, unknown> | undefined {
+): { document: Record<string, unknown>; legacy: boolean } | undefined {
 	if (!projectTrusted) return undefined;
 	const projectPath = getProjectVoiceConfigPath(cwd, projectDirName);
 	if (existsSync(projectPath)) {
 		try {
 			const parsed: unknown = JSON.parse(readFileSync(projectPath, "utf8"));
-			return isRecord(parsed) ? parsed : undefined;
+			return isRecord(parsed) ? { document: parsed, legacy: false } : undefined;
 		} catch (error) {
 			console.warn(
 				`[pi-live-voice] Failed to read project config ${projectPath}: ${error instanceof Error ? error.message : String(error)}`,
@@ -111,7 +111,8 @@ function readProjectOverrideDocument(
 			return undefined;
 		}
 	}
-	return readLegacyProjectVoiceOverride(cwd, projectDirName);
+	const document = readLegacyProjectVoiceOverride(cwd, projectDirName);
+	return document ? { document, legacy: true } : undefined;
 }
 
 export function readEffectiveVoiceConfig(options: {
@@ -120,14 +121,33 @@ export function readEffectiveVoiceConfig(options: {
 	projectTrusted?: boolean | undefined;
 	projectDirName?: string | undefined;
 }): VoiceConfig {
-	const globalConfig = readVoiceConfig(options.globalConfigPath, false);
-	if (!options.cwd || !options.projectTrusted) return globalConfig;
-	const projectDoc = readProjectOverrideDocument(
+	if (!options.cwd || !options.projectTrusted)
+		return readVoiceConfig(options.globalConfigPath);
+	const legacyGlobal = !existsSync(options.globalConfigPath);
+	const globalConfig = legacyGlobal
+		? seedLegacyGlobalVoiceConfig(dirname(options.globalConfigPath), true)
+		: readVoiceConfig(options.globalConfigPath);
+	const project = readProjectOverrideDocument(
 		options.cwd,
 		true,
 		options.projectDirName,
 	);
-	return resolveEffectiveVoiceConfig(globalConfig, projectDoc);
+	const config = resolveEffectiveVoiceConfig(globalConfig, project?.document);
+	if (config.openai.model === "api-live-1.1") {
+		// API Live never used the separate extensions' task model. Only a new
+		// settings file can opt into a different rewrite model for this mode.
+		const openai = project?.document["openai"];
+		const explicit =
+			!project?.legacy &&
+			isRecord(openai) &&
+			Object.hasOwn(openai, "taskDelegationModel");
+		if (legacyGlobal && !explicit)
+			config.openai.taskDelegationModel = "default";
+		else if (project?.legacy)
+			config.openai.taskDelegationModel =
+				globalConfig.openai.taskDelegationModel;
+	}
+	return config;
 }
 
 export function hasProjectVoiceOverride(options: {

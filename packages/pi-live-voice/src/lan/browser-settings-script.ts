@@ -29,6 +29,22 @@ export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
     }));
     select.value = current;
   };
+  const fillModelList = (id, choices) => {
+    document.getElementById(id).replaceChildren(...choices.map((choice) => {
+      const option = document.createElement('option');
+      option.value = choice.value;
+      if (choice.label) option.label = choice.label;
+      return option;
+    }));
+  };
+  const modelId = (model) => model.provider + '/' + model.modelId;
+  const openaiContextValue = (value) => {
+    const id = value.trim();
+    if (id === 'off') return null;
+    if (id === 'current') return id;
+    const slash = id.indexOf('/');
+    return slash > 0 ? {provider: id.slice(0, slash), modelId: id.slice(slash + 1)} : id;
+  };
   const updateProviderVisibility = () => {
     const provider = form.elements.namedItem('provider').value;
     for (const element of form.querySelectorAll('[data-provider-section]')) {
@@ -45,6 +61,7 @@ export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
     for (const element of form.querySelectorAll('[data-codex-voice]')) element.hidden = apiModel;
     for (const element of form.querySelectorAll('[data-api-live-voice]')) element.hidden = !apiModel;
     for (const element of form.querySelectorAll('[data-realtime-voice]')) element.hidden = kind !== 'realtime';
+    for (const element of form.querySelectorAll('[data-task-delegation]')) element.hidden = kind === 'realtime';
     document.querySelector('#setting-model-requirement').textContent = apiModel
       ? 'Uses the named Pi provider\'s API key and endpoint. API usage is billed separately; a ChatGPT login is not an API key.'
       : 'Uses your OpenAI Codex login in Pi.';
@@ -54,6 +71,12 @@ export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
 
   const display = (data) => {
     fillSelect('provider', data.providers.map((p) => ({ value:p, label:providerLabels[p] })), data.provider);
+    const textModels = data.contextModels.map((model) => ({ value: modelId(model) }));
+    const off = { value: 'off', label: 'Off' };
+    const current = { value: 'current', label: 'Current Pi model' };
+    fillModelList('openai-context-models', [{ value: 'current', label: 'Default' }, off, ...textModels]);
+    fillModelList('context-models', [current, off, ...textModels]);
+    fillModelList('task-models', [{ value: 'default', label: 'Default' }, current, ...textModels]);
 
     // OpenAI settings
     const openai = data.openai;
@@ -67,17 +90,11 @@ export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
       : 'Requires the Web Run extension and its account setup.';
     fillSelect('v3Voice', openai.voices.map((voice) => ({ value:voice, label:voice })), openai.config.v3Voice);
     fillSelect('v3AlternateVoice', openai.voices.map((voice) => ({ value:voice, label:voice })), openai.config.v3AlternateVoice);
-    const modelValue = (model) => JSON.stringify(model);
-    const openaiModels = data.contextModels.slice();
     const currentOpenAIContext = openai.config.contextModel;
-    if (currentOpenAIContext && currentOpenAIContext !== 'current' && !openaiModels.some((model) => modelValue(model) === modelValue(currentOpenAIContext))) {
-      openaiModels.push(currentOpenAIContext);
-    }
-    fillSelect('contextModel', [{ value:'"current"', label:'Default' }, { value:'null', label:'Off' }, ...openaiModels.map((model) => ({
-      value:modelValue(model), label:model.provider + '/' + model.modelId,
-    }))], modelValue(currentOpenAIContext));
+    form.elements.namedItem('contextModel').value = currentOpenAIContext === null
+      ? 'off' : currentOpenAIContext === 'current' ? 'current' : modelId(currentOpenAIContext);
     fillSelect('contextReasoning', openai.contextReasoningLevels.map((level) => ({ value:level, label:level })), openai.config.contextReasoning);
-    document.querySelector('#setting-task-delegation-model').textContent = openai.config.taskDelegationModel;
+    form.elements.namedItem('taskDelegationModel').value = openai.config.taskDelegationModel;
     fillSelect('taskDelegationReasoning', openai.contextReasoningLevels.map((level) => ({ value:level, label:level })), openai.config.taskDelegationReasoning);
     form.elements.namedItem('delegationAcknowledgements').checked = openai.config.delegationAcknowledgements;
     for (const key of openaiSwitches) form.elements.namedItem(key).checked = openai.config[key];
@@ -98,15 +115,11 @@ export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
     fillSelect('grokReasoning', [{ value:'high', label:'high' }, { value:'none', label:'none' }], grok.config.reasoning);
     form.elements.namedItem('grokWebSearch').checked = grok.config.webSearch;
     form.elements.namedItem('grokAutoResume').checked = grok.config.autoResume;
-    const grokContextChoices = ['current', 'off', ...data.contextModels.map((m) => m.provider + '/' + m.modelId)];
-    if (!grokContextChoices.includes(grok.config.contextModel)) grokContextChoices.push(grok.config.contextModel);
-    fillSelect('grokContextModel', grokContextChoices.map((value) => ({
-      value, label:value === 'current' ? 'Default' : value === 'off' ? 'Off' : value,
-    })), grok.config.contextModel);
+    form.elements.namedItem('grokContextModel').value = grok.config.contextModel;
     fillSelect('grokContextReasoning', grok.contextReasoningLevels.map((l) => ({ value:l, label:l })), grok.config.contextReasoning);
     const gemini = data.gemini;
     form.elements.namedItem('geminiVoice').value = gemini.config.voice;
-    fillSelect('geminiContextModel', [{ value:'current', label:'Current Pi model' }, { value:'off', label:'Off' }], gemini.config.contextModel);
+    form.elements.namedItem('geminiContextModel').value = gemini.config.contextModel;
 
     updateProviderVisibility();
     document.querySelector('#settings-scope').textContent = 'Save location: ' + data.scope;
@@ -139,13 +152,16 @@ export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
     if (provider === 'openai') {
       const openaiPatch = {
         model: form.elements.namedItem('model').value,
-        contextModel: JSON.parse(form.elements.namedItem('contextModel').value),
+        contextModel: openaiContextValue(form.elements.namedItem('contextModel').value),
         contextReasoning: form.elements.namedItem('contextReasoning').value,
       };
       const kind = voiceModels[openaiPatch.model].kind;
+      if (kind !== 'realtime') {
+        openaiPatch.taskDelegationModel = form.elements.namedItem('taskDelegationModel').value;
+        openaiPatch.taskDelegationReasoning = form.elements.namedItem('taskDelegationReasoning').value;
+      }
       if (kind === 'codex') {
         openaiPatch.delegationAcknowledgements = form.elements.namedItem('delegationAcknowledgements').checked;
-        openaiPatch.taskDelegationReasoning = form.elements.namedItem('taskDelegationReasoning').value;
         openaiPatch.v3Voice = form.elements.namedItem('v3Voice').value;
         openaiPatch.v3AlternateVoice = form.elements.namedItem('v3AlternateVoice').value;
       } else {

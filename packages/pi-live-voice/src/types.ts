@@ -200,7 +200,7 @@ export const GEMINI_TRANSCRIBE_MODEL = "gemini-3.5-transcribe-live";
 export interface GeminiVoiceSection {
 	/** Preset speaker ID. Empty leaves voice selection to Google. */
 	voice: string;
-	contextModel: "current" | "off";
+	contextModel: string;
 }
 
 export interface VoiceConfig {

@@ -10,6 +10,7 @@ import {
 } from "./config/store.ts";
 import { handleGrokHostSettings } from "./providers/grok/host-settings.ts";
 import { handleOpenAIHostSettings } from "./providers/openai/host-settings.ts";
+import { modelReference } from "./config/model-reference.ts";
 import { GEMINI_LIVE_MODEL, GEMINI_TRANSCRIBE_MODEL } from "./types.ts";
 import type {
 	HostSettingsIdentity,
@@ -88,6 +89,11 @@ export async function hostSettings(
 			identity,
 			activeProvider: full.provider,
 			models: [GEMINI_LIVE_MODEL],
+			contextModels: [
+				"current",
+				"off",
+				...options.models.map(modelReference).sort(),
+			],
 			dictationModel: GEMINI_TRANSCRIBE_MODEL,
 		};
 	}

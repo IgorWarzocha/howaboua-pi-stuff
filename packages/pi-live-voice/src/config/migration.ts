@@ -136,7 +136,10 @@ function mapLegacyOpenAIVoice(
  * Read-only first-run seeding when `<agentDir>/pi-live-voice.json` does not yet exist.
  * Never creates or modifies legacy files on disk.
  */
-export function seedLegacyGlobalVoiceConfig(agentDir: string): VoiceConfig {
+export function seedLegacyGlobalVoiceConfig(
+	agentDir: string,
+	preserveLegacyTaskModel = false,
+): VoiceConfig {
 	const gippity = readJsonRecord(join(agentDir, LEGACY_GIPPITY_BASENAME));
 	const grok = readJsonRecord(join(agentDir, LEGACY_GROK_BASENAME));
 	const pcc = readJsonRecord(join(agentDir, LEGACY_PCC_BASENAME));
@@ -212,7 +215,7 @@ export function seedLegacyGlobalVoiceConfig(agentDir: string): VoiceConfig {
 		delete grokSection["port"];
 	}
 
-	return normalizeVoiceConfig(
+	const config = normalizeVoiceConfig(
 		{
 			provider,
 			shortcuts,
@@ -222,6 +225,9 @@ export function seedLegacyGlobalVoiceConfig(agentDir: string): VoiceConfig {
 		},
 		false,
 	);
+	if (!preserveLegacyTaskModel && config.openai.model === "api-live-1.1")
+		config.openai.taskDelegationModel = "default";
+	return config;
 }
 
 /**

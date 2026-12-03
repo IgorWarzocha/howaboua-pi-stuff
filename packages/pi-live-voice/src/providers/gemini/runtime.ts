@@ -71,7 +71,7 @@ export function createGeminiVoiceRuntime(
 		},
 		async handleSetup(ctx) {
 			ctx.ui.notify(
-				"Gemini uses the default microphone and speaker. Set GEMINI_API_KEY on the Pi host before starting a call or dictation.",
+				"Gemini uses the default microphone and speaker. Save a Google AI Studio API key with /login google or set GEMINI_API_KEY on the Pi host.",
 				"info",
 			);
 		},

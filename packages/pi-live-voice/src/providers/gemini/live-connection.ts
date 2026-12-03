@@ -7,17 +7,6 @@ const CONNECT_TIMEOUT_MS = 15_000;
 // Six seconds of queued base64 PCM is a stalled connection, not live audio.
 const MAX_PENDING_BYTES = 256 * 1024;
 
-export function readGeminiApiKey(): string {
-	const key =
-		process.env["GOOGLE_API_KEY"]?.trim() ||
-		process.env["GEMINI_API_KEY"]?.trim();
-	if (!key)
-		throw new Error(
-			"Gemini voice needs a Google AI Studio API key. Set GEMINI_API_KEY in the Pi host environment and restart Pi.",
-		);
-	return key;
-}
-
 export class GeminiLiveConnection {
 	private readonly socket: WebSocket;
 	private readonly stopped = Promise.withResolvers<void>();

@@ -13,6 +13,7 @@ const OPENAI_KEYS: &[&str] = &[
     "v3AlternateVoice",
     "contextModel",
     "contextReasoning",
+    "taskDelegationModel",
     "taskDelegationReasoning",
     "webSearch",
     "autoResumeRealtime",
@@ -153,18 +154,13 @@ fn normalize(loaded: &Loaded, snapshot: Value) -> Result<Value> {
         .copied()
         .filter(|key| source.contains_key(*key))
         .collect();
-    let mut config: Map<String, Value> = keys
+    let config: Map<String, Value> = keys
         .iter()
         .map(|key| ((*key).to_owned(), source[*key].clone()))
         .collect();
-    if provider == Provider::Openai
-        && let Some(model) = source.get("taskDelegationModel")
-    {
-        config.insert("taskDelegationModel".into(), model.clone());
-    }
     let names: &[&str] = match provider {
         Provider::Grok => &["voices", "models", "contextModels", "speeds"],
-        Provider::Gemini => &[],
+        Provider::Gemini => &["contextModels"],
         Provider::Openai => &[
             "voices",
             "voiceModels",

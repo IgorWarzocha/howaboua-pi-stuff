@@ -39,7 +39,7 @@ export function createCallSession(
 		audioDone: (responseId) => {
 			// Mark the final render boundary for playback completion.
 			const generation = call.playbackGeneration;
-			return audio.drain().then(() =>
+			return call.drainPlayback().then(() =>
 				diagnostic({
 					response_id: responseId,
 					type:

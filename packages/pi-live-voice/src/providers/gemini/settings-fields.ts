@@ -1,6 +1,11 @@
 import { Input, Text } from "@earendil-works/pi-tui";
 import { normalizeGeminiVoiceSection } from "../../config/schema.ts";
 import {
+	CONTEXT_OFF,
+	CURRENT_PI_MODEL,
+	textModelPicker,
+} from "../../settings/text-model-picker.ts";
+import {
 	GEMINI_LIVE_MODEL,
 	GEMINI_TRANSCRIBE_MODEL,
 	type ProviderSettingsDescriptor,
@@ -68,21 +73,26 @@ export function createGeminiSettingsDescriptor(): ProviderSettingsDescriptor {
 					tab: "Context",
 					label: "Context summary model",
 					currentValue: config.gemini.contextModel,
-					values: ["current", "off"],
+					submenu: textModelPicker(context, "Context summary model", [
+						CURRENT_PI_MODEL,
+						CONTEXT_OFF,
+					]),
 					apply(value, current) {
-						if (value === "current" || value === "off")
-							return {
-								...current,
-								gemini: { ...current.gemini, contextModel: value },
-							};
-						return undefined;
+						return {
+							...current,
+							gemini: normalizeGeminiVoiceSection(
+								{ contextModel: value },
+								current.gemini,
+								true,
+							),
+						};
 					},
 				},
 			];
 		},
 		buildHelpLines() {
 			return [
-				"Set GEMINI_API_KEY on the Pi host before calling or dictating.",
+				"Save a Google AI Studio key with /login google or set GEMINI_API_KEY on the Pi host.",
 				"Conversation: " + GEMINI_LIVE_MODEL,
 				"Dictation: " + GEMINI_TRANSCRIBE_MODEL,
 				"Local calls use the default microphone and speaker.",

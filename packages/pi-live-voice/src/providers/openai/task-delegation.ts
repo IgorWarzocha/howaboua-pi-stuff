@@ -1,10 +1,8 @@
-import {
-	normalizeContext,
-	uuidv7,
-	validateToolArguments,
-} from "@earendil-works/pi-ai";
+import { uuidv7, validateToolArguments } from "@earendil-works/pi-ai";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { obj, str } from "@earendil-works/pi-schema";
+import { parseModelReference } from "../../config/model-reference.ts";
+import type { OpenAIVoiceSection } from "../../types.ts";
 import {
 	recordVoiceCompletion,
 	type VoiceUsageSink,
@@ -31,54 +29,41 @@ const SYSTEM_PROMPT =
 /** Call-local task preparation; end_call controls the call, never Pi tools or history. */
 export async function rewriteTaskDelegation(
 	ctx: ExtensionContext,
-	voice: {
-		taskDelegationModel: string;
-		taskDelegationReasoning:
-			| "off"
-			| "minimal"
-			| "low"
-			| "medium"
-			| "high"
-			| "xhigh"
-			| "max";
-	},
+	voice: Pick<
+		OpenAIVoiceSection,
+		"model" | "taskDelegationModel" | "taskDelegationReasoning"
+	>,
 	turn: RealtimeVoiceTurn,
 	signal: AbortSignal,
 	record: VoiceUsageSink,
 ): Promise<PreparedVoiceTask> {
+	const configured = voice.taskDelegationModel;
+	const selected =
+		configured === "default"
+			? voice.model === "api-live-1.1"
+				? "current"
+				: "openai-codex/gpt-6-luna"
+			: configured;
+	const reference = parseModelReference(selected);
+	const model =
+		selected === "current"
+			? ctx.model
+			: reference &&
+				ctx.modelRegistry.find(reference.provider, reference.modelId);
+	if (!model?.input.includes("text"))
+		throw new Error(
+			`Task delegation model is unavailable: ${selected}. Nothing was sent to Pi.`,
+		);
 	let failure: unknown;
 	for (let attempt = 0; attempt < 4; attempt++) {
 		signal.throwIfAborted();
 		try {
-			const separator = voice.taskDelegationModel.indexOf("/");
-			const model =
-				separator > 0
-					? ctx.modelRegistry.find(
-							voice.taskDelegationModel.slice(0, separator),
-							voice.taskDelegationModel.slice(separator + 1),
-						)
-					: undefined;
-			if (!model)
-				throw new Error(
-					`Task delegation model is unavailable: ${voice.taskDelegationModel}`,
-				);
-			const provider = ctx.modelRegistry.getProvider(model.provider);
-			if (!provider)
-				throw new Error(
-					`Task delegation provider is unavailable: ${model.provider}`,
-				);
-			const auth = await ctx.modelRegistry.getApiKeyAndHeaders(model);
-			if (!auth.ok) throw new Error(auth.error);
-			signal.throwIfAborted();
-			const requestModel = auth.baseUrl
-				? { ...model, baseUrl: auth.baseUrl }
-				: model;
 			let result = "";
 			let completed = false;
 			let ending: PreparedVoiceTask | undefined;
-			for await (const event of provider.streamSimple(
-				requestModel,
-				normalizeContext({
+			for await (const event of ctx.modelRegistry.streamSimple(
+				model,
+				{
 					systemPrompt: SYSTEM_PROMPT,
 					tools: [END_CALL_TASK_TOOL],
 					messages: [
@@ -93,16 +78,13 @@ export async function rewriteTaskDelegation(
 							timestamp: Date.now(),
 						},
 					],
-				}),
+				},
 				{
-					...(auth.apiKey ? { apiKey: auth.apiKey } : {}),
-					...(auth.headers ? { headers: auth.headers } : {}),
-					...(auth.env ? { env: auth.env } : {}),
 					signal,
-					maxTokens: requestModel.maxTokens,
+					maxTokens: model.maxTokens,
 					cacheRetention: "none",
 					sessionId: uuidv7(),
-					...(requestModel.reasoning && voice.taskDelegationReasoning !== "off"
+					...(model.reasoning && voice.taskDelegationReasoning !== "off"
 						? { reasoning: voice.taskDelegationReasoning }
 						: {}),
 				},

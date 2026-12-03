@@ -164,7 +164,7 @@ async function createVoiceContextSummary(
 	const conversation = serializeVoiceConversation(messages);
 	if (!conversation && !priorVoiceHistory) return undefined;
 	const model = ctx.modelRegistry.find(selected.provider, selected.modelId);
-	if (!model) {
+	if (!model?.input.includes("text")) {
 		throw new Error(
 			`Voice context model is unavailable: ${selected.provider}/${selected.modelId}. Choose another context model or turn voice context off in settings.`,
 		);

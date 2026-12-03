@@ -28,6 +28,11 @@ import {
 	DEFAULT_VOICE_LAN_SECTION,
 	DEFAULT_VOICE_SHORTCUTS,
 } from "./defaults.ts";
+import {
+	normalizeTaskDelegationModel,
+	normalizeTextContextModel,
+	parseModelReference,
+} from "./model-reference.ts";
 
 const SHORTCUT_MODIFIERS = ["ctrl", "shift", "alt", "super"] as const;
 const SHORTCUT_SPECIAL_KEYS = [
@@ -59,10 +64,6 @@ function optionalBoundedString(value: unknown): string | undefined {
 	if (typeof value !== "string") return undefined;
 	const trimmed = value.trim();
 	return trimmed && Buffer.byteLength(trimmed) <= 512 ? trimmed : undefined;
-}
-
-function nonEmptyString(value: unknown): string | undefined {
-	return typeof value === "string" ? value.trim() || undefined : undefined;
 }
 
 function booleanValue(value: unknown): boolean | undefined {
@@ -266,7 +267,7 @@ function normalizeVoiceLanSection(
 	};
 }
 
-function normalizeOpenAIContextModel(
+export function normalizeOpenAIContextModel(
 	value: unknown,
 ): OpenAIContextModelSetting | undefined {
 	if (value === null || value === "off") return null;
@@ -274,7 +275,9 @@ function normalizeOpenAIContextModel(
 	if (!isRecord(value)) return undefined;
 	const provider = optionalBoundedString(value["provider"]);
 	const modelId = optionalBoundedString(value["modelId"]);
-	return provider && modelId ? { provider, modelId } : undefined;
+	return provider && modelId && !provider.includes("/")
+		? parseModelReference(`${provider}/${modelId}`)
+		: undefined;
 }
 
 function clearableBoundedString(value: unknown): string | undefined {
@@ -334,7 +337,10 @@ function normalizeOpenAIVoiceSection(
 		forwardReasoningSummaries: read("forwardReasoningSummaries", booleanValue),
 		contextModel,
 		contextReasoning: read("contextReasoning", parseOpenAIContextReasoning),
-		taskDelegationModel: read("taskDelegationModel", nonEmptyString),
+		taskDelegationModel: read(
+			"taskDelegationModel",
+			normalizeTaskDelegationModel,
+		),
 		taskDelegationReasoning: read(
 			"taskDelegationReasoning",
 			parseOpenAIContextReasoning,
@@ -373,31 +379,12 @@ export function normalizeGrokVoiceSection(
 				}
 				break;
 			case "contextModel": {
-				if (typeof supplied !== "string") {
-					if (strict) {
-						throw new Error(
-							"Context model must be current, off, or provider/modelId",
-						);
-					}
-					break;
-				}
-				const model = supplied.trim();
-				const slash = model.indexOf("/");
-				if (
-					model !== "current" &&
-					model !== "off" &&
-					(slash <= 0 ||
-						!model.slice(0, slash).trim() ||
-						!model.slice(slash + 1).trim())
-				) {
-					if (strict) {
-						throw new Error(
-							"Context model must be current, off, or provider/modelId",
-						);
-					}
-					break;
-				}
-				result.contextModel = model;
+				const model = normalizeTextContextModel(supplied);
+				if (model) result.contextModel = model;
+				else if (strict)
+					throw new Error(
+						"Context model must be current, off, or provider/modelId",
+					);
 				break;
 			}
 			case "contextReasoning":
@@ -494,10 +481,12 @@ export function normalizeGeminiVoiceSection(
 			else if (strict)
 				throw new Error("Enter a Gemini preset voice name or leave it blank");
 		} else if (key === "contextModel") {
-			if (supplied === "current" || supplied === "off")
-				result.contextModel = supplied;
+			const model = normalizeTextContextModel(supplied);
+			if (model) result.contextModel = model;
 			else if (strict)
-				throw new Error("Gemini context model must be current or off");
+				throw new Error(
+					"Context model must be current, off, or provider/modelId",
+				);
 		} else if (strict) {
 			throw new Error(`Unknown Gemini voice setting: ${key}`);
 		}

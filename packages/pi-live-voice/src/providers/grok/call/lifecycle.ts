@@ -43,6 +43,8 @@ export class GrokCall {
 	private readonly pi: ExtensionAPI;
 	private readonly effects: GrokCallEffects;
 	private readonly toolCollection: ReturnType<typeof collectGrokTools>;
+	private lastReportedContext = "";
+	private playbackDrain: Promise<void> = Promise.resolve();
 	constructor(
 		pi: ExtensionAPI,
 		ctx: ExtensionContext,
@@ -97,8 +99,6 @@ export class GrokCall {
 		const context =
 			arrival?.prepared.context ??
 			(await prepareContext(this.pi, ctx, config, abort.signal));
-		if (context)
-			this.pi.appendEntry("grok-realtime-context", { text: context });
 		this.effects.status("connecting");
 		const connection =
 			arrival?.prepared.connection ??
@@ -144,6 +144,8 @@ export class GrokCall {
 			instructions,
 			Boolean(arrival),
 		);
+		abort.signal.throwIfAborted();
+		this.reportContext(context);
 		arrival?.signal.removeEventListener("abort", cancelArrival);
 		if (arrival)
 			session.context(
@@ -185,8 +187,6 @@ export class GrokCall {
 				this.config,
 				this.abort.signal,
 			);
-			if (context)
-				this.pi.appendEntry("grok-realtime-context", { text: context });
 			const connection = await resolveConnection(
 				this.ctx,
 				this.config.model,
@@ -203,6 +203,8 @@ export class GrokCall {
 				this.instructions,
 				true,
 			);
+			this.abort.signal.throwIfAborted();
+			this.reportContext(context);
 			this.diagnostic({ type: "call.resumed" });
 		} catch (resumeError) {
 			if (this.effects.isCurrent() && !this.abort.signal.aborted) {
@@ -217,12 +219,29 @@ export class GrokCall {
 		}
 	}
 
+	reportContext(text: string): void {
+		if (!text || text === this.lastReportedContext) return;
+		this.lastReportedContext = text;
+		this.pi.appendEntry("grok-realtime-context", { text });
+	}
+
+	drainPlayback(): Promise<void> {
+		const generation = this.playbackGeneration;
+		// Output completion and hangup can arrive together. LAN accepts one marker at a time.
+		const pending = this.playbackDrain.then(() => {
+			if (generation === this.playbackGeneration && !this.abort.signal.aborted)
+				return this.audio.drain();
+		});
+		this.playbackDrain = pending.catch(() => {});
+		return pending;
+	}
+
 	async finish(): Promise<void> {
 		if (!this.effects.isCurrent()) return;
 		const generation = ++this.endGeneration;
 		this.effects.status("ending");
 		try {
-			await this.audio.drain();
+			await this.drainPlayback();
 		} catch (error) {
 			if (this.effects.isCurrent() && generation === this.endGeneration)
 				this.ctx.ui.notify(asError(error).message, "warning");

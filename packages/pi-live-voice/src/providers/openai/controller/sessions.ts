@@ -80,19 +80,14 @@ export async function startControllerConversation(options: {
 			onUserTranscript: options.lifecycle.onUserTranscript,
 			onTranscriptTail: options.lifecycle.onTranscriptTail,
 			onAudioDiagnostics: options.lifecycle.onAudioDiagnostics,
-			rewriteDelegation: (turn, signal) => {
-				const model = options.ctx.model;
-				if (options.config.voice.model === "api-live-1.1" && !model)
-					throw new Error("Select a Pi model before delegating voice work.");
-				const voice =
-					options.config.voice.model === "api-live-1.1" && model
-						? {
-								...options.config.voice,
-								taskDelegationModel: `${model.provider}/${model.id}`,
-							}
-						: options.config.voice;
-				return rewriteTaskDelegation(options.ctx, voice, turn, signal, record);
-			},
+			rewriteDelegation: (turn, signal) =>
+				rewriteTaskDelegation(
+					options.ctx,
+					options.config.voice,
+					turn,
+					signal,
+					record,
+				),
 			onDelegationError: (error) =>
 				options.ctx.ui.notify(error.message, "error"),
 			onEvent: options.lifecycle.onEvent,

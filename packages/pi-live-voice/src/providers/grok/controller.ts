@@ -116,6 +116,15 @@ export class GrokRealtimeController {
 		return this.stop();
 	}
 
+	lanPlaybackDiagnostics(
+		audio: RealtimeAudio,
+		diagnostics: Record<string, unknown>,
+	): void {
+		const call = this.call;
+		if (call?.audio === audio)
+			call.diagnostic({ type: "playback.lan", ...diagnostics });
+	}
+
 	start(
 		ctx: ExtensionContext,
 		config: GrokRealtimeConfig,
@@ -240,7 +249,7 @@ export class GrokRealtimeController {
 	}
 	async compacted(ctx: ExtensionContext): Promise<void> {
 		const call = this.call;
-		if (!call) return;
+		if (!call?.announced) return;
 		try {
 			const summary = await prepareContext(
 				this.pi,
@@ -249,7 +258,7 @@ export class GrokRealtimeController {
 				call.abort.signal,
 			);
 			if (this.call !== call || call.abort.signal.aborted || !summary) return;
-			this.pi.appendEntry("grok-realtime-context", { text: summary });
+			call.reportContext(summary);
 			call.session.context(
 				`Updated Pi continuity summary after compaction, background only:\n${summary}`,
 				false,

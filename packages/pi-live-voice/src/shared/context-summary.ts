@@ -2,7 +2,6 @@ import {
 	type Api,
 	type Context,
 	type Model,
-	normalizeContext,
 	type SimpleStreamOptions,
 	uuidv7,
 } from "@earendil-works/pi-ai";
@@ -132,41 +131,20 @@ export async function completeContextSummary(args: {
 	const { ctx, model, context, reasoning, signal } = args;
 	const record = voiceUsageSink(args.pi, ctx);
 	return runAbortableSummary(signal, async () => {
-		const provider = ctx.modelRegistry.getProvider(model.provider);
-		if (!provider)
-			throw new Error(
-				`Voice context provider is unavailable: ${model.provider}`,
-			);
-		const auth = await ctx.modelRegistry.getApiKeyAndHeaders(model);
-		signal?.throwIfAborted();
-		if (!auth.ok)
-			throw new Error(
-				`Voice context could not use ${model.provider}/${model.id}: ${auth.error}. Choose another context model or turn voice context off in settings.`,
-			);
-		const requestModel = auth.baseUrl
-			? { ...model, baseUrl: auth.baseUrl }
-			: model;
 		let output = "";
-		for await (const event of provider.streamSimple(
-			requestModel,
-			normalizeContext(context),
-			{
-				...(auth.apiKey ? { apiKey: auth.apiKey } : {}),
-				...(auth.headers ? { headers: auth.headers } : {}),
-				...(auth.env ? { env: auth.env } : {}),
-				...(signal ? { signal } : {}),
-				maxTokens: requestModel.maxTokens,
-				cacheRetention: "none",
-				sessionId: uuidv7(),
-				...(requestModel.reasoning && reasoning && reasoning !== "off"
-					? { reasoning }
-					: {}),
-			},
-		)) {
+		for await (const event of ctx.modelRegistry.streamSimple(model, context, {
+			...(signal ? { signal } : {}),
+			maxTokens: model.maxTokens,
+			cacheRetention: "none",
+			sessionId: uuidv7(),
+			...(model.reasoning && reasoning && reasoning !== "off"
+				? { reasoning }
+				: {}),
+		})) {
 			if (event.type === "error") {
 				recordVoiceCompletion(record, "voice_context_summary", event.error);
 				throw new Error(
-					event.error.errorMessage || "Voice context summary failed",
+					`Voice context could not use ${model.provider}/${model.id}: ${event.error.errorMessage || "summary failed"}. Choose another context model or turn voice context off in settings.`,
 				);
 			}
 			if (event.type === "done") {

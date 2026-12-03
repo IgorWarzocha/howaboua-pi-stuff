@@ -2,10 +2,15 @@ import {
 	normalizeGeminiVoiceSection,
 	normalizeGrokVoiceSection,
 	normalizeOpenAIContextReasoning,
+	normalizeOpenAIContextModel,
 	normalizeOpenAIV3Voice,
 	normalizeVoiceApiProvider,
 	normalizeVoiceProvider,
 } from "../config/schema.ts";
+import {
+	modelReference,
+	normalizeTaskDelegationModel,
+} from "../config/model-reference.ts";
 import {
 	GROK_CONTEXT_REASONING_LEVELS,
 	GROK_MODELS,
@@ -50,7 +55,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function applyOpenAIPatch(
 	current: OpenAIVoiceSection,
 	body: Record<string, unknown>,
-	availableModels: { provider: string; modelId: string }[],
 ): OpenAIVoiceSection {
 	const patch: Partial<OpenAIVoiceSection> = {};
 	for (const [key, value] of Object.entries(body)) {
@@ -87,35 +91,25 @@ function applyOpenAIPatch(
 				throw new LanVoiceSettingsError("Choose a listed reasoning level");
 			patch[key] = normalizeOpenAIContextReasoning(value);
 		} else if (key === "contextModel") {
-			if (value === null || value === "off") {
-				patch.contextModel = null;
-				patch.refreshRealtimeAfterCompaction = false;
-			} else if (value === "current") {
-				patch.contextModel = "current";
-			} else {
-				if (!isRecord(value))
-					throw new LanVoiceSettingsError(
-						"Choose a listed context model, Default, or Off",
-					);
-				if (
+			const selected = normalizeOpenAIContextModel(value);
+			if (
+				selected === undefined ||
+				(isRecord(value) &&
 					Object.keys(value).some(
 						(field) => field !== "provider" && field !== "modelId",
-					)
-				)
-					throw new LanVoiceSettingsError("Invalid context model");
-				const saved = current.contextModel;
-				const selected = [
-					...availableModels,
-					...(saved && saved !== "current" ? [saved] : []),
-				].find(
-					(entry) =>
-						entry.provider === value["provider"] &&
-						entry.modelId === value["modelId"],
+					))
+			)
+				throw new LanVoiceSettingsError(
+					"Choose Default, Off, or a provider/modelId",
 				);
-				if (!selected)
-					throw new LanVoiceSettingsError("Choose an available context model");
-				patch.contextModel = selected;
-			}
+			patch.contextModel = selected;
+		} else if (key === "taskDelegationModel") {
+			const selected = normalizeTaskDelegationModel(value);
+			if (!selected)
+				throw new LanVoiceSettingsError(
+					"Choose Default, Current Pi model, or a provider/modelId",
+				);
+			patch.taskDelegationModel = selected;
 		} else {
 			const booleanKey = OPENAI_BOOLEAN_SETTINGS.find((field) => field === key);
 			if (!booleanKey) throw new LanVoiceSettingsError("Unknown voice setting");
@@ -135,7 +129,6 @@ function applyOpenAIPatch(
 function applyGrokPatch(
 	current: GrokVoiceSection,
 	body: Record<string, unknown>,
-	availableModels: { provider: string; modelId: string }[],
 	validateGrokAccess?: (access: GrokVoiceSection["access"]) => void,
 ): GrokVoiceSection {
 	const cleaned: Record<string, unknown> = {};
@@ -150,17 +143,6 @@ function applyGrokPatch(
 		throw new LanVoiceSettingsError(
 			error instanceof Error ? error.message : String(error),
 		);
-	}
-	if ("contextModel" in cleaned && next.contextModel !== current.contextModel) {
-		const validModel =
-			next.contextModel === "current" ||
-			next.contextModel === "off" ||
-			availableModels.some(
-				(entry) => `${entry.provider}/${entry.modelId}` === next.contextModel,
-			);
-		if (!validModel) {
-			throw new LanVoiceSettingsError("Choose an available context model");
-		}
 	}
 	if ("access" in cleaned && validateGrokAccess) {
 		try {
@@ -190,7 +172,9 @@ export function createUnifiedLanSettings(
 		const full = readConfig();
 		const openai = full.openai;
 		const grok = full.grok;
-		const availableModels = models();
+		const availableModels = models().toSorted((left, right) =>
+			modelReference(left).localeCompare(modelReference(right)),
+		);
 		return {
 			provider: full.provider,
 			providers: VOICE_PROVIDERS,
@@ -246,7 +230,6 @@ export function createUnifiedLanSettings(
 		settings: snapshot,
 		configureSettings(body: Record<string, unknown>) {
 			const current = readConfig();
-			const availableModels = models();
 			const hasStructuredKeys =
 				"provider" in body ||
 				VOICE_PROVIDERS.some((provider) => provider in body);
@@ -276,11 +259,7 @@ export function createUnifiedLanSettings(
 				if ("openai" in body) {
 					if (!isRecord(body["openai"]))
 						throw new LanVoiceSettingsError("Invalid OpenAI voice settings");
-					nextOpenAI = applyOpenAIPatch(
-						current.openai,
-						body["openai"],
-						availableModels,
-					);
+					nextOpenAI = applyOpenAIPatch(current.openai, body["openai"]);
 				}
 				if ("grok" in body) {
 					if (!isRecord(body["grok"]))
@@ -288,7 +267,6 @@ export function createUnifiedLanSettings(
 					nextGrok = applyGrokPatch(
 						current.grok,
 						body["grok"],
-						availableModels,
 						validateGrokAccess,
 					);
 				}
@@ -307,7 +285,7 @@ export function createUnifiedLanSettings(
 				}
 			} else {
 				// Back-compat: flat OpenAI settings patch from custom web apps.
-				nextOpenAI = applyOpenAIPatch(current.openai, body, availableModels);
+				nextOpenAI = applyOpenAIPatch(current.openai, body);
 			}
 
 			writeConfig({

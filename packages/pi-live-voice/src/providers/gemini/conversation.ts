@@ -93,7 +93,6 @@ export class GeminiConversation {
 			prepared ??
 			(await prepareGeminiConversation(this.pi, this.ctx, this.config, signal));
 		signal.throwIfAborted();
-		if (summary) this.pi.appendEntry("voice-pcm-context", { text: summary });
 		this.functions = new GeminiFunctions({
 			execute: async (name, args, id, toolSignal) => {
 				if (name !== "send_task")
@@ -178,6 +177,7 @@ export class GeminiConversation {
 		this.session = session;
 		await session.start();
 		signal.throwIfAborted();
+		if (summary) this.pi.appendEntry("voice-pcm-context", { text: summary });
 		this.ready = true;
 	}
 

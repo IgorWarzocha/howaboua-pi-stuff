@@ -2,10 +2,21 @@ import { isAbsolute } from "node:path";
 import { CONFIG_DIR_NAME } from "@earendil-works/pi-coding-agent";
 import { DEFAULT_VOICE_LAN_PORT } from "../../config/defaults.ts";
 import {
+	modelReference,
+	normalizeTaskDelegationModel,
+	parseModelReference,
+} from "../../config/model-reference.ts";
+import {
 	normalizeOpenAIContextReasoning,
 	normalizeOpenAIV3Voice,
 } from "../../config/schema.ts";
 import { createAudioDevicePicker } from "../../shared/device-picker.ts";
+import {
+	CONTEXT_OFF,
+	CURRENT_PI_MODEL,
+	DEFAULT_MODEL,
+	textModelPicker,
+} from "../../settings/text-model-picker.ts";
 import { collectVoiceTools } from "../../tools.ts";
 import {
 	OPENAI_CONTEXT_REASONING_LEVELS,
@@ -17,7 +28,6 @@ import {
 	type ProviderSettingsContext,
 	type ProviderSettingsDescriptor,
 	type VoiceConfig,
-	type VoiceContextModel,
 } from "../../types.ts";
 import { ApiProviderPicker } from "./api-provider-picker.ts";
 import { listNativeAudioDevices } from "./devices.ts";
@@ -30,10 +40,6 @@ import {
 
 function formatVoiceName(voice: string): string {
 	return `${voice.slice(0, 1).toUpperCase()}${voice.slice(1)}`;
-}
-
-function formatContextModel(model: VoiceContextModel): string {
-	return `${model.provider}/${model.modelId}`;
 }
 
 export function createOpenAISettingsDescriptor(): ProviderSettingsDescriptor {
@@ -49,16 +55,6 @@ export function createOpenAISettingsDescriptor(): ProviderSettingsDescriptor {
 			const { kind } = OPENAI_VOICE_MODEL_OPTIONS[openai.model];
 			const apiModel = kind !== "codex";
 			const webSearchAvailable = hasRealtimeWebSearch(context.pi);
-
-			const contextModels = new Map<string, VoiceContextModel>();
-			for (const model of context.ctx.modelRegistry.getAvailable()) {
-				if (!model.input.includes("text")) continue;
-				const value = `${model.provider}/${model.id}`;
-				contextModels.set(value, {
-					provider: model.provider,
-					modelId: model.id,
-				});
-			}
 
 			const fields: ProviderSettingField[] = [
 				{
@@ -256,19 +252,12 @@ export function createOpenAISettingsDescriptor(): ProviderSettingsDescriptor {
 						openai.contextModel === "current"
 							? "Default"
 							: openai.contextModel !== null
-								? formatContextModel(openai.contextModel)
-								: "off",
-					values: [
-						"Default",
-						"off",
-						...new Set([
-							...(openai.contextModel !== null &&
-							openai.contextModel !== "current"
-								? [formatContextModel(openai.contextModel)]
-								: []),
-							...[...contextModels.keys()].sort(),
-						]),
-					],
+								? modelReference(openai.contextModel)
+								: "Off",
+					submenu: textModelPicker(context, "Context summary model", [
+						{ ...DEFAULT_MODEL, value: "current" },
+						CONTEXT_OFF,
+					]),
 					rebuildOnChange: true,
 					apply: (value, current) => {
 						if (value === "off") {
@@ -281,18 +270,19 @@ export function createOpenAISettingsDescriptor(): ProviderSettingsDescriptor {
 								},
 							};
 						}
-						if (value === "Default") {
+						if (value === "current") {
 							return {
 								...current,
 								openai: { ...current.openai, contextModel: "current" },
 							};
 						}
-						const selected = contextModels.get(value);
+						const selected = parseModelReference(value);
+						if (!selected) return undefined;
 						return {
 							...current,
 							openai: {
 								...current.openai,
-								contextModel: selected ?? current.openai.contextModel,
+								contextModel: selected,
 							},
 						};
 					},
@@ -328,15 +318,28 @@ export function createOpenAISettingsDescriptor(): ProviderSettingsDescriptor {
 						},
 					}),
 				},
-				...(kind === "codex"
+				...(kind !== "realtime"
 					? [
 							{
 								tab: "Context" as const,
 								id: "openai-task-delegation-model",
 								label: "Task delegation model",
-								description:
-									"Edit openai.taskDelegationModel in pi-live-voice.json to change.",
 								currentValue: openai.taskDelegationModel,
+								submenu: textModelPicker(context, "Task delegation model", [
+									DEFAULT_MODEL,
+									CURRENT_PI_MODEL,
+								]),
+								apply: (value: string, current: VoiceConfig) => {
+									const selected = normalizeTaskDelegationModel(value);
+									if (!selected) return undefined;
+									return {
+										...current,
+										openai: {
+											...current.openai,
+											taskDelegationModel: selected,
+										},
+									};
+								},
 							},
 							{
 								tab: "Context" as const,

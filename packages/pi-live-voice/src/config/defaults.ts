@@ -46,7 +46,7 @@ export const DEFAULT_OPENAI_VOICE_SECTION: OpenAIVoiceSection = {
 	forwardReasoningSummaries: true,
 	contextModel: "current",
 	contextReasoning: DEFAULT_VOICE_CONTEXT_REASONING,
-	taskDelegationModel: "openai-codex/gpt-6-luna",
+	taskDelegationModel: "default",
 	taskDelegationReasoning: "low",
 };
 

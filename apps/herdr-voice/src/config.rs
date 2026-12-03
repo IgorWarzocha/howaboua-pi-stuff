@@ -121,6 +121,7 @@ pub fn install(config: &Config, home: Option<PathBuf>, indicator_mods: &[String]
         ("sidebar.js", include_str!("../mod/sidebar.js")),
         ("settings.js", include_str!("../mod/settings.js")),
         ("host-settings.js", include_str!("../mod/host-settings.js")),
+        ("model-choice.js", include_str!("../mod/model-choice.js")),
         ("select.js", include_str!("../mod/select.js")),
         ("state.js", include_str!("../mod/state.js")),
         ("ui.js", include_str!("../mod/ui.js")),

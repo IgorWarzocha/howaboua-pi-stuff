@@ -7,6 +7,7 @@ import { appendDictationToEditor } from "../../shared/dictation-draft.ts";
 import type { PcmHandoffController } from "../../shared/pcm-handoff/controller.ts";
 import type { GeminiVoiceSection } from "../../types.ts";
 import type { RealtimeAudio } from "../../shared/pcm-audio.ts";
+import { resolveGeminiApiKey } from "./auth.ts";
 import {
 	GeminiConversation,
 	prepareGeminiConversation,
@@ -17,7 +18,6 @@ import {
 	GeminiHandoffSelection,
 	type TransferableCall,
 } from "./handoff-selection.ts";
-import { readGeminiApiKey } from "./live-connection.ts";
 import { GeminiModeQueue } from "./mode-queue.ts";
 
 interface RunBase {
@@ -156,6 +156,7 @@ export class GeminiController implements HandoffController {
 				}
 			: options.config;
 		return this.activate(
+			ctx,
 			async (key) => {
 				const run: CallRun = {
 					ctx,
@@ -228,7 +229,7 @@ export class GeminiController implements HandoffController {
 		onPartial?(text: string): void;
 		onError?(error: Error): void;
 	}): Promise<DictationRun> {
-		return this.activate(async (key) => {
+		return this.activate(options.ctx, async (key) => {
 			const { ctx } = options;
 			const run: DictationRun = {
 				...options,
@@ -339,7 +340,9 @@ export class GeminiController implements HandoffController {
 		config: GeminiVoiceSection,
 		signal: AbortSignal,
 	): Promise<PreparedGeminiHandoff> {
-		const key = readGeminiApiKey();
+		signal.throwIfAborted();
+		const key = await resolveGeminiApiKey(ctx.modelRegistry);
+		signal.throwIfAborted();
 		const prepared = await prepareGeminiConversation(
 			this.pi,
 			ctx,
@@ -390,18 +393,21 @@ export class GeminiController implements HandoffController {
 	}
 
 	private activate<T extends Run>(
+		ctx: ExtensionContext,
 		activate: (key: string) => Promise<T>,
 		signal?: AbortSignal,
 		prepared?: PreparedGeminiHandoff,
 	): Promise<T> {
 		return this.guard.start(async () => {
 			signal?.throwIfAborted();
-			const key = prepared?.key ?? readGeminiApiKey();
 			if (!prepared) this.handoff.cancelReservation();
+			let key: string;
 			return this.modes.start(
 				async () => {
 					const transferred = this.handoff.takeSelected();
 					if (!prepared) await transferred?.stop();
+					// The mode queue rechecks cancellation after resolving Pi auth.
+					key = prepared?.key ?? (await resolveGeminiApiKey(ctx.modelRegistry));
 				},
 				() => activate(key),
 				signal,

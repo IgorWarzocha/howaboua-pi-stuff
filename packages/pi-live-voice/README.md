@@ -82,7 +82,7 @@ All providers share one session-owned HTTPS/WSS server (`lan.port`, default `431
 
 ### Gemini (`provider: "gemini"`)
 
-Set `GEMINI_API_KEY` in the environment that launches Pi, restart Pi, then run `/live-voice provider gemini`. `GOOGLE_API_KEY` takes precedence if both are set. Use a [Google AI Studio API key](https://aistudio.google.com/app/apikey). Google OAuth and Vertex AI credentials do not work here. Browser clients use the Pi host's connection and never receive the key.
+Save a [Google AI Studio API key](https://aistudio.google.com/app/apikey) in Pi with `/login google`, then run `/live-voice provider gemini`. On the Pi host, `GOOGLE_API_KEY` takes precedence over `GEMINI_API_KEY`, and either overrides the saved key. Google OAuth and Vertex AI credentials are not supported. Browser clients use the Pi host's connection and never receive the key.
 
 - **Conversation**: `gemini-4-live`, with Pi task delegation, custom voice tools, and interruption by speech. The Context tab lets you use the current Pi model for a startup summary or turn it off.
 - **Voice**: Leave **Preset voice** blank to let Google choose. To pick one, browse the [Google AI Studio voice library](https://aistudio.google.com/live?model=gemini-4-live) and enter the preset name or ID. Existing saved voices stay selected. Changes apply to the next call.
