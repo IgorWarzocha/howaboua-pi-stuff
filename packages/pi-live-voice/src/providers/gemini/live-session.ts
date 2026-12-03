@@ -16,6 +16,7 @@ export interface RecoveryLoss {
 }
 interface SessionOptions {
 	key: string;
+	manualActivity: boolean;
 	setup(handle?: string, recovering?: boolean): Record<string, unknown>;
 	onMessage(message: Record<string, unknown>): void;
 	canResume(): boolean;
@@ -60,9 +61,14 @@ export class GeminiLiveSession {
 	private bufferedAudio = 0;
 	private bufferedUpdates = 0;
 	private droppedAudio = false;
+	private manualActivityStarted = false;
 
 	constructor(options: SessionOptions) {
 		this.options = options;
+	}
+
+	get recordingManualTurn(): boolean {
+		return this.manualActivityStarted;
 	}
 
 	async start(): Promise<void> {
@@ -88,6 +94,10 @@ export class GeminiLiveSession {
 	audio(pcm: Buffer): void {
 		if (!pcm.length) return;
 		if (this.phase === "open") {
+			if (this.options.manualActivity && !this.manualActivityStarted) {
+				this.connection?.send({ realtimeInput: { activityStart: {} } });
+				this.manualActivityStarted = true;
+			}
 			this.connection?.audio(pcm);
 			this.currentWindow.audio ||= hasMicSignal(pcm);
 		} else if (this.phase === "rotating") {
@@ -112,9 +122,19 @@ export class GeminiLiveSession {
 	}
 
 	pauseAudio(): void {
+		if (this.options.manualActivity) {
+			if (this.manualActivityStarted) {
+				this.manualActivityStarted = false;
+				this.send({ realtimeInput: { activityEnd: {} } }, false);
+			}
+			this.droppedAudio ||= this.buffered.some(
+				(entry) => entry.kind === "audio" && entry.signal,
+			);
+		}
 		this.buffered = this.buffered.filter((entry) => entry.kind !== "audio");
 		this.bufferedAudio = 0;
-		this.send({ realtimeInput: { audioStreamEnd: true } }, false);
+		if (!this.options.manualActivity)
+			this.send({ realtimeInput: { audioStreamEnd: true } }, false);
 	}
 
 	reply(value: object): void {
@@ -196,11 +216,7 @@ export class GeminiLiveSession {
 				() => this.replace(),
 				goAwayWait(message["goAway"]),
 			);
-		if (
-			this.goAwayTimer !== undefined &&
-			this.checkpoint &&
-			this.options.canResume()
-		)
+		if (this.goAwayTimer !== undefined && this.checkpoint && this.canResume())
 			this.replace();
 	}
 
@@ -219,7 +235,8 @@ export class GeminiLiveSession {
 			);
 			return;
 		}
-		const handle = this.options.canResume() ? this.checkpoint : undefined;
+		const handle = this.canResume() ? this.checkpoint : undefined;
+		this.manualActivityStarted = false;
 		this.checkpoint = undefined;
 		this.latestHandle = undefined;
 		const loss = {
@@ -262,6 +279,10 @@ export class GeminiLiveSession {
 			else this.send(entry.value, entry.meaningful);
 		}
 		this.options.onResumed(loss);
+	}
+
+	private canResume(): boolean {
+		return !this.manualActivityStarted && this.options.canResume();
 	}
 
 	private takeBuffer(): Input[] {

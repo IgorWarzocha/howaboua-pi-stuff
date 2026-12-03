@@ -7,6 +7,10 @@ export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
   const fields = document.querySelector('#settings-fields');
   const status = document.querySelector('#settings-status');
   const reload = document.querySelector('#reload-settings');
+  const geminiFields = [...form.querySelectorAll('[data-gemini-key]')];
+  const geminiActivity = document.querySelector('#setting-gemini-activity');
+  const geminiAutomatic = document.querySelector('#setting-gemini-automatic');
+  const geminiAutomaticFields = geminiAutomatic.querySelectorAll('[data-gemini-key]');
   const openaiSwitches = ['autoResumeRealtime', 'refreshRealtimeAfterCompaction', 'forwardReasoningSummaries'];
   const voiceModels = ${JSON.stringify(OPENAI_VOICE_MODEL_OPTIONS)};
   const providerLabels = ${JSON.stringify(VOICE_PROVIDER_LABELS)};
@@ -51,6 +55,7 @@ export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
       element.hidden = element.dataset.providerSection !== provider;
     }
     updateOpenAIModelVisibility();
+    updateGeminiActivityVisibility();
   };
   const updateOpenAIModelVisibility = () => {
     const provider = form.elements.namedItem('provider').value;
@@ -66,8 +71,14 @@ export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
       ? 'Uses the named Pi provider\'s API key and endpoint. API usage is billed separately; a ChatGPT login is not an API key.'
       : 'Uses your OpenAI Codex login in Pi.';
   };
+  const updateGeminiActivityVisibility = () => {
+    geminiAutomatic.hidden = geminiActivity.value === 'manual';
+    const geminiSelected = form.elements.namedItem('provider').value === 'gemini';
+    for (const field of geminiAutomaticFields) field.disabled = !geminiSelected || geminiAutomatic.hidden;
+  };
   form.elements.namedItem('provider').addEventListener('change', updateProviderVisibility);
   form.elements.namedItem('model').addEventListener('change', updateOpenAIModelVisibility);
+  geminiActivity.addEventListener('change', updateGeminiActivityVisibility);
 
   const display = (data) => {
     fillSelect('provider', data.providers.map((p) => ({ value:p, label:providerLabels[p] })), data.provider);
@@ -117,9 +128,7 @@ export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
     form.elements.namedItem('grokAutoResume').checked = grok.config.autoResume;
     form.elements.namedItem('grokContextModel').value = grok.config.contextModel;
     fillSelect('grokContextReasoning', grok.contextReasoningLevels.map((l) => ({ value:l, label:l })), grok.config.contextReasoning);
-    const gemini = data.gemini;
-    form.elements.namedItem('geminiVoice').value = gemini.config.voice;
-    form.elements.namedItem('geminiContextModel').value = gemini.config.contextModel;
+    for (const field of geminiFields) field.value = data.gemini.config[field.dataset.geminiKey] ?? '';
 
     updateProviderVisibility();
     document.querySelector('#settings-scope').textContent = 'Save location: ' + data.scope;
@@ -190,10 +199,12 @@ export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
         contextReasoning: form.elements.namedItem('grokContextReasoning').value,
       };
     } else {
-      payload.gemini = {
-        voice: form.elements.namedItem('geminiVoice').value,
-        contextModel: form.elements.namedItem('geminiContextModel').value,
-      };
+      payload.gemini = Object.fromEntries(
+        geminiFields.filter((field) => !field.disabled).map((field) => [
+          field.dataset.geminiKey,
+          field.type === 'number' ? (field.value === '' ? null : field.valueAsNumber) : field.value,
+        ]),
+      );
     }
     setBusy(true);
     status.textContent = 'Saving settings…';

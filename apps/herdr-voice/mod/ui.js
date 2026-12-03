@@ -34,7 +34,14 @@ export function inputField(state, label, disabled) {
 }
 
 export function icon(name, size = 15) {
-	const voice = ["zap", "plug", "mic", "mic-off", "disconnect"].includes(name);
+	const voice = [
+		"zap",
+		"plug",
+		"mic",
+		"mic-off",
+		"disconnect",
+		"external-link",
+	].includes(name);
 	return svg(`mods/${voice ? "voice/icons" : "workspace-chrome"}/${name}.svg`)
 		.size(size)
 		.flex_none();

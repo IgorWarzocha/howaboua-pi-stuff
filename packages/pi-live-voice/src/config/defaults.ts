@@ -70,6 +70,15 @@ export const DEFAULT_GROK_VOICE_SECTION: GrokVoiceSection = {
 export const DEFAULT_GEMINI_VOICE_SECTION: GeminiVoiceSection = {
 	voice: "",
 	contextModel: "current",
+	languageCode: "",
+	thinkingLevel: "",
+	activityDetection: "automatic",
+	startOfSpeechSensitivity: "",
+	endOfSpeechSensitivity: "",
+	prefixPaddingMs: null,
+	silenceDurationMs: null,
+	activityHandling: "",
+	turnCoverage: "",
 };
 
 const DEFAULT_VOICE_CONFIG: VoiceConfig = {

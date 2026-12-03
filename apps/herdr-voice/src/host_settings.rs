@@ -34,7 +34,19 @@ const GROK_KEYS: &[&str] = &[
     "language",
     "silenceSeconds",
 ];
-const GEMINI_KEYS: &[&str] = &["voice", "contextModel"];
+const GEMINI_KEYS: &[&str] = &[
+    "voice",
+    "contextModel",
+    "languageCode",
+    "thinkingLevel",
+    "activityDetection",
+    "startOfSpeechSensitivity",
+    "endOfSpeechSensitivity",
+    "prefixPaddingMs",
+    "silenceDurationMs",
+    "activityHandling",
+    "turnCoverage",
+];
 
 #[derive(Clone, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -197,7 +209,11 @@ fn normalize(loaded: &Loaded, snapshot: Value) -> Result<Value> {
         "semantics": {
             "persistence": "Saved globally on the selected host; project overrides remain unchanged",
             "runtime": "Saving does not restart a running call. Start a new call to use the saved settings. Project overrides still take precedence.",
-            "unsupported": if provider == Provider::Grok { json!(["instructions", "vad"]) } else { json!(["speed", "instructions", "vad"]) },
+            "unsupported": match provider {
+                Provider::Grok => json!(["instructions", "vad"]),
+                Provider::Gemini => json!(["speed", "instructions"]),
+                Provider::Openai => json!(["speed", "instructions", "vad"]),
+            },
         },
     }))
 }

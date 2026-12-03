@@ -11,3 +11,5 @@ Added unified realtime voice, dictation, custom voice tools, and LAN remote cont
 - Choose any Pi text model for voice context across OpenAI, Grok, and Gemini, and for task rewriting in Codex Live and GPT Live. Enter an exact `provider/modelId` to select a model that is not in the displayed list. Pi still runs delegated work on its active model.
 - Gemini voice and dictation use the Google AI Studio key saved with `/login google` when no environment key is set.
 - Browser playback preserves audio bursts instead of clipping them to a quarter second. Grok waits for the farewell to finish. Failed Grok and Gemini starts no longer add context summaries to the conversation.
+- Gemini settings link to voice auditions and support a language or accent code, thinking level, interruption, turn coverage, and automatic or manual turn detection. In manual mode, unmute to speak and mute to submit your turn.
+- Pi progress and results wait for Gemini's current turn to finish before asking Gemini to speak again.

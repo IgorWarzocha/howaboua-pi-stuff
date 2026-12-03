@@ -197,10 +197,49 @@ export interface GrokVoiceSection {
 export const GEMINI_LIVE_MODEL = "gemini-4-live";
 export const GEMINI_TRANSCRIBE_MODEL = "gemini-3.5-transcribe-live";
 
+export const GEMINI_THINKING_LEVELS = [
+	"",
+	"MINIMAL",
+	"LOW",
+	"MEDIUM",
+	"HIGH",
+] as const;
+export const GEMINI_ACTIVITY_DETECTION = ["automatic", "manual"] as const;
+export const GEMINI_SPEECH_START_SENSITIVITIES = [
+	"",
+	"START_SENSITIVITY_HIGH",
+	"START_SENSITIVITY_LOW",
+] as const;
+export const GEMINI_SPEECH_END_SENSITIVITIES = [
+	"",
+	"END_SENSITIVITY_HIGH",
+	"END_SENSITIVITY_LOW",
+] as const;
+export const GEMINI_ACTIVITY_HANDLING = [
+	"",
+	"START_OF_ACTIVITY_INTERRUPTS",
+	"NO_INTERRUPTION",
+] as const;
+export const GEMINI_TURN_COVERAGE = [
+	"",
+	"TURN_INCLUDES_ONLY_ACTIVITY",
+	"TURN_INCLUDES_ALL_INPUT",
+	"TURN_INCLUDES_AUDIO_ACTIVITY_AND_ALL_VIDEO",
+] as const;
+
 export interface GeminiVoiceSection {
 	/** Preset speaker ID. Empty leaves voice selection to Google. */
 	voice: string;
 	contextModel: string;
+	languageCode: string;
+	thinkingLevel: (typeof GEMINI_THINKING_LEVELS)[number];
+	activityDetection: (typeof GEMINI_ACTIVITY_DETECTION)[number];
+	startOfSpeechSensitivity: (typeof GEMINI_SPEECH_START_SENSITIVITIES)[number];
+	endOfSpeechSensitivity: (typeof GEMINI_SPEECH_END_SENSITIVITIES)[number];
+	prefixPaddingMs: number | null;
+	silenceDurationMs: number | null;
+	activityHandling: (typeof GEMINI_ACTIVITY_HANDLING)[number];
+	turnCoverage: (typeof GEMINI_TURN_COVERAGE)[number];
 }
 
 export interface VoiceConfig {

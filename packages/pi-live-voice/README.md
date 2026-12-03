@@ -84,8 +84,9 @@ All providers share one session-owned HTTPS/WSS server (`lan.port`, default `431
 
 Save a [Google AI Studio API key](https://aistudio.google.com/app/apikey) in Pi with `/login google`, then run `/live-voice provider gemini`. On the Pi host, `GOOGLE_API_KEY` takes precedence over `GEMINI_API_KEY`, and either overrides the saved key. Google OAuth and Vertex AI credentials are not supported. Browser clients use the Pi host's connection and never receive the key.
 
-- **Conversation**: `gemini-4-live`, with Pi task delegation, custom voice tools, and interruption by speech. The Context tab lets you use the current Pi model for a startup summary or turn it off.
-- **Voice**: Leave **Preset voice** blank to let Google choose. To pick one, browse the [Google AI Studio voice library](https://aistudio.google.com/live?model=gemini-4-live) and enter the preset name or ID. Existing saved voices stay selected. Changes apply to the next call.
+- **Conversation**: `gemini-4-live`, with Pi task delegation and custom voice tools. The Context tab lets you choose any Pi text model for the startup summary or turn it off.
+- **Voice**: Listen to presets in [Google AI Studio](https://aistudio.google.com/live?model=gemini-4-live), then paste the preset's [voice ID](https://aistudio.google.com/api-reference/voices) into **Preset voice ID**. Leave it blank for Google's default. For a language or accent, paste a [BCP-47 code](https://aistudio.google.com/docs/live-api/capabilities#supported-languages) such as `pt-BR`, or leave it blank for automatic selection.
+- **Turn taking**: Set thinking level, interruption, turn coverage, and automatic detection sensitivity and timing for the next call. In manual mode, unmute to speak and mute to submit the turn.
 - **Dictation**: `gemini-3.5-transcribe-live`. Preview appears as you speak. Finish inserts finalized text into the draft without sending it.
 - **Audio**: Local calls and dictation use the default system devices. The LAN browser uses its own devices.
 - **Handoff**: Grok and Gemini share the `pcm24` transport. The microphone and speaker stay on the source device. A PCM handoff uses Gemini in the destination Pi session if Gemini is selected there, otherwise Grok.

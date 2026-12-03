@@ -170,7 +170,7 @@ export class GeminiController implements HandoffController {
 					kind: "conversation",
 					abort: new AbortController(),
 					status: "connecting",
-					muted: options.inputMuted ?? false,
+					muted: options.inputMuted ?? config.activityDetection === "manual",
 					alternateVoice,
 					started: false,
 					conversation: new GeminiConversation(this.pi, ctx, config, audio, {

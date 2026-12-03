@@ -41,6 +41,7 @@ export class GeminiFunctions {
 	private socket = 0;
 	private closed = false;
 	private readonly effects: {
+		scheduleResponses: boolean;
 		execute(
 			name: string,
 			args: Record<string, unknown>,
@@ -171,7 +172,9 @@ export class GeminiFunctions {
 						id,
 						name: call.name,
 						response: call.response,
-						scheduling: "WHEN_IDLE",
+						...(this.effects.scheduleResponses
+							? { scheduling: "WHEN_IDLE" }
+							: {}),
 					},
 				],
 			},

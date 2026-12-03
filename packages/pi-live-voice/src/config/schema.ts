@@ -1,4 +1,10 @@
 import {
+	GEMINI_ACTIVITY_DETECTION,
+	GEMINI_ACTIVITY_HANDLING,
+	GEMINI_SPEECH_END_SENSITIVITIES,
+	GEMINI_SPEECH_START_SENSITIVITIES,
+	GEMINI_THINKING_LEVELS,
+	GEMINI_TURN_COVERAGE,
 	type GeminiVoiceSection,
 	GROK_CONTEXT_REASONING_LEVELS,
 	type GrokContextReasoning,
@@ -463,6 +469,48 @@ export function normalizeGrokVoiceSection(
 	return result;
 }
 
+type GeminiEnumKey =
+	| "activityDetection"
+	| "activityHandling"
+	| "startOfSpeechSensitivity"
+	| "endOfSpeechSensitivity"
+	| "thinkingLevel"
+	| "turnCoverage";
+
+const GEMINI_ENUMS: { [K in GeminiEnumKey]: readonly GeminiVoiceSection[K][] } =
+	{
+		activityDetection: GEMINI_ACTIVITY_DETECTION,
+		activityHandling: GEMINI_ACTIVITY_HANDLING,
+		startOfSpeechSensitivity: GEMINI_SPEECH_START_SENSITIVITIES,
+		endOfSpeechSensitivity: GEMINI_SPEECH_END_SENSITIVITIES,
+		thinkingLevel: GEMINI_THINKING_LEVELS,
+		turnCoverage: GEMINI_TURN_COVERAGE,
+	};
+
+function readGeminiEnum<K extends GeminiEnumKey>(
+	result: GeminiVoiceSection,
+	key: K,
+	value: unknown,
+	strict: boolean,
+): void {
+	const values: readonly GeminiVoiceSection[K][] = GEMINI_ENUMS[key];
+	const choice = values.find((entry) => entry === value);
+	if (choice !== undefined) result[key] = choice;
+	else if (strict)
+		throw new Error(`Choose a supported Gemini value for ${key}`);
+}
+
+function geminiLanguageCode(value: unknown): string | undefined {
+	if (typeof value !== "string") return undefined;
+	const trimmed = value.trim();
+	if (!trimmed) return "";
+	try {
+		return Intl.getCanonicalLocales(trimmed)[0];
+	} catch {
+		return undefined;
+	}
+}
+
 export function normalizeGeminiVoiceSection(
 	value: unknown,
 	base: GeminiVoiceSection = DEFAULT_GEMINI_VOICE_SECTION,
@@ -487,6 +535,35 @@ export function normalizeGeminiVoiceSection(
 				throw new Error(
 					"Context model must be current, off, or provider/modelId",
 				);
+		} else if (key === "languageCode") {
+			const code = geminiLanguageCode(supplied);
+			if (code !== undefined) result.languageCode = code;
+			else if (strict)
+				throw new Error(
+					"Enter one language code such as en-GB, or leave it blank",
+				);
+		} else if (key === "prefixPaddingMs" || key === "silenceDurationMs") {
+			if (
+				supplied === null ||
+				(typeof supplied === "number" &&
+					Number.isInteger(supplied) &&
+					supplied >= 0 &&
+					supplied <= 2_147_483_647)
+			)
+				result[key] = supplied;
+			else if (strict)
+				throw new Error(
+					`${key} must be a nonnegative integer in milliseconds or blank`,
+				);
+		} else if (
+			key === "activityDetection" ||
+			key === "activityHandling" ||
+			key === "startOfSpeechSensitivity" ||
+			key === "endOfSpeechSensitivity" ||
+			key === "thinkingLevel" ||
+			key === "turnCoverage"
+		) {
+			readGeminiEnum(result, key, supplied, strict);
 		} else if (strict) {
 			throw new Error(`Unknown Gemini voice setting: ${key}`);
 		}

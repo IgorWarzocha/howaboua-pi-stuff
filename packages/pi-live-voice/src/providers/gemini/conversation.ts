@@ -9,7 +9,9 @@ import { collectVoiceTools } from "../../tools.ts";
 import { GEMINI_LIVE_MODEL, type GeminiVoiceSection } from "../../types.ts";
 import type { RealtimeAudio } from "../../shared/pcm-audio.ts";
 import { functionDeclarations, GeminiFunctions } from "./functions.ts";
+import { GeminiHostUpdates } from "./host-updates.ts";
 import { GeminiLiveSession, type RecoveryLoss } from "./live-session.ts";
+import { geminiConversationConfig } from "./setup-config.ts";
 
 const INSTRUCTIONS = [
 	"You are the user's conversational interface to Pi. Speak naturally and concisely.",
@@ -61,6 +63,11 @@ export class GeminiConversation {
 	private interrupted = false;
 	private ready = false;
 	private generating = false;
+	private rotating = false;
+	private readonly hostUpdates = new GeminiHostUpdates(
+		() => this.ready && !this.rotating && !this.session?.recordingManualTurn,
+		(text, speak, meaningful) => this.sendText(text, speak, meaningful),
+	);
 	private readonly recent: string[] = [];
 	private readonly submitted: string[] = [];
 	private recoveringWithoutHandle = false;
@@ -94,6 +101,8 @@ export class GeminiConversation {
 			(await prepareGeminiConversation(this.pi, this.ctx, this.config, signal));
 		signal.throwIfAborted();
 		this.functions = new GeminiFunctions({
+			scheduleResponses:
+				!this.config.thinkingLevel || this.config.thinkingLevel === "MINIMAL",
 			execute: async (name, args, id, toolSignal) => {
 				if (name !== "send_task")
 					return tools.execute(name, args, {
@@ -125,20 +134,10 @@ export class GeminiConversation {
 		});
 		const session = new GeminiLiveSession({
 			key,
+			manualActivity: this.config.activityDetection === "manual",
 			setup: (handle, recovering) => ({
 				model: "models/" + GEMINI_LIVE_MODEL,
-				generationConfig: {
-					responseModalities: ["AUDIO"],
-					...(this.config.voice
-						? {
-								speechConfig: {
-									voiceConfig: {
-										prebuiltVoiceConfig: { voiceName: this.config.voice },
-									},
-								},
-							}
-						: {}),
-				},
+				...geminiConversationConfig(this.config),
 				systemInstruction: {
 					parts: [
 						{
@@ -154,15 +153,14 @@ export class GeminiConversation {
 				},
 				inputAudioTranscription: {},
 				outputAudioTranscription: {},
-				realtimeInputConfig: {
-					activityHandling: "START_OF_ACTIVITY_INTERRUPTS",
-				},
 				contextWindowCompression: { slidingWindow: {} },
 				tools: [{ functionDeclarations: functionDeclarations(tools) }],
 			}),
 			onMessage: (message) => this.receive(message),
-			canResume: () => !this.generating && !this.functions?.busy,
+			canResume: () =>
+				!this.generating && !this.hostUpdates.busy && !this.functions?.busy,
 			onReconnect: (fresh) => {
+				this.rotating = true;
 				this.recoveringWithoutHandle = fresh;
 				this.functions?.rotate();
 				if (this.generating) this.audio.clear();
@@ -187,33 +185,32 @@ export class GeminiConversation {
 
 	pauseAudio(): void {
 		if (!this.ready) return;
+		if (this.session?.recordingManualTurn) this.hostUpdates.started();
 		this.input = new Pcm24To16();
 		this.session?.pauseAudio();
 	}
 
 	context(text: string, speak = true): void {
 		if (!this.ready || !text.trim()) return;
-		this.remember("Pi update", text);
-		this.sendText(text, speak, true);
+		this.hostUpdates.append(text, speak, true);
 	}
 
 	greet(text: string): void {
-		this.sendText(text, true, false);
+		this.hostUpdates.append(text, true, false);
 	}
 
 	private sendText(text: string, speak: boolean, meaningful: boolean): void {
 		try {
 			this.session?.send(
-				speak
-					? { realtimeInput: { text } }
-					: {
-							clientContent: {
-								turns: [{ role: "user", parts: [{ text }] }],
-								turnComplete: false,
-							},
-						},
+				{
+					clientContent: {
+						turns: [{ role: "user", parts: [{ text }] }],
+						turnComplete: speak,
+					},
+				},
 				meaningful,
 			);
+			if (meaningful) this.remember("Pi update", text);
 		} catch (error) {
 			this.effects.fail(error);
 		}
@@ -221,23 +218,26 @@ export class GeminiConversation {
 
 	private resumed(loss: RecoveryLoss): void {
 		this.effects.status("listening");
-		if (!loss.audio && !loss.update) return;
-		const notice = [
-			"Gemini reconnected.",
-			loss.audio ? "If you just spoke, please repeat the last part." : "",
-			loss.update
-				? "A recent Pi update may not have played. Check Pi for the latest."
-				: "",
-		]
-			.filter(Boolean)
-			.join(" ");
-		this.effects.recoveryNotice(notice);
-		this.sendText(
-			"Host connection notice, not caller input. Say this briefly now without calling any tools:\n" +
-				notice,
-			true,
-			false,
-		);
+		if (loss.audio || loss.update) {
+			const notice = [
+				"Gemini reconnected.",
+				loss.audio ? "If you just spoke, please repeat the last part." : "",
+				loss.update
+					? "A recent Pi update may not have played. Check Pi for the latest."
+					: "",
+			]
+				.filter(Boolean)
+				.join(" ");
+			this.effects.recoveryNotice(notice);
+			this.hostUpdates.append(
+				"Host connection notice, not caller input. Say this briefly now without calling any tools:\n" +
+					notice,
+				true,
+				false,
+			);
+		}
+		this.rotating = false;
+		this.hostUpdates.settled();
 	}
 
 	async compacted(signal: AbortSignal): Promise<void> {
@@ -302,6 +302,15 @@ export class GeminiConversation {
 
 	private receiveContent(content: Record<string, unknown>): void {
 		const user = transcript(content["inputTranscription"]).trim();
+		const interaction = content["interactionStatus"];
+		// Final input transcripts arrive independently and can follow turnComplete.
+		if (
+			transcript(content["interimInputTranscription"]).trim() ||
+			content["modelTurn"] ||
+			content["outputTranscription"] ||
+			interaction === "IN_PROGRESS"
+		)
+			this.hostUpdates.started();
 		if (user) {
 			this.pi.appendEntry("voice-pcm-transcript", { role: "user", text: user });
 			this.remember("Caller said", user);
@@ -339,8 +348,16 @@ export class GeminiConversation {
 		}
 		if (content["turnComplete"] === true) {
 			this.interrupted = false;
-			this.generating = content["interactionStatus"] === "IN_PROGRESS";
+			this.generating = interaction === "IN_PROGRESS";
 			this.effects.status("listening");
+		}
+		if (interaction === "IN_PROGRESS") this.generating = true;
+		if (
+			interaction === "IDLE" ||
+			(content["turnComplete"] === true && interaction !== "IN_PROGRESS")
+		) {
+			this.generating = false;
+			this.hostUpdates.settled();
 		}
 	}
 

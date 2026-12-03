@@ -6,6 +6,14 @@ import { connection, PROVIDERS, targets } from "./state.js";
 import { ModelChoice, readModelReference } from "./model-choice.js";
 import { Choice } from "./select.js";
 import { inputField, textButton, icon } from "./ui.js";
+import {
+	automaticOnly,
+	geminiLabels,
+	geminiPatchValue,
+	geminiPlaceholders,
+	renderGeminiSettings,
+	validGeminiValue,
+} from "./gemini-settings.js";
 
 const labels = {
 	model: "Voice model",
@@ -30,13 +38,14 @@ const labels = {
 	refreshRealtimeAfterCompaction: "Refresh voice after compaction",
 	delegationAcknowledgements: "Acknowledge delegated tasks",
 	forwardReasoningSummaries: "Forward reasoning summaries",
+	...geminiLabels,
 };
 const textKeys = [
 	"apiProvider",
 	"speed",
 	"language",
 	"silenceSeconds",
-	"voice",
+	...Object.keys(geminiPlaceholders),
 ];
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const isPiModelKey = (key) =>
@@ -93,7 +102,11 @@ function parseSnapshot(data, target) {
 				throw new Error(
 					"The host returned an invalid value for " + labels[key] + ".",
 				);
-		} else if (!["string", "boolean", "number"].includes(typeof value)) {
+		} else if (
+			target.provider === "gemini"
+				? !validGeminiValue(key, value)
+				: !["string", "boolean", "number"].includes(typeof value)
+		) {
 			throw new Error(
 				"The host returned an invalid value for " + labels[key] + ".",
 			);
@@ -121,7 +134,8 @@ export class HostSettings {
 			else this.choices[key] = new Choice("voice-host-" + key, label, cx);
 		}
 		for (const key of textKeys) {
-			const state = InputState.new();
+			const placeholder = geminiPlaceholders[key];
+			const state = InputState.new(placeholder ? { placeholder } : undefined);
 			state.on("change", (_e, cx) => {
 				this.draft[key] = state.value();
 				changed(cx);
@@ -172,15 +186,23 @@ export class HostSettings {
 	patch() {
 		if (!this.loaded) return {};
 		const patch = {};
+		const gemini = this.loaded.provider === "gemini";
 		for (const key of this.loaded.editableKeys) {
 			if (
 				(key === "taskDelegationModel" || key === "taskDelegationReasoning") &&
 				!rewritesTasks(this.draft.model)
 			)
 				continue;
+			if (
+				gemini &&
+				this.draft.activityDetection === "manual" &&
+				automaticOnly(key)
+			)
+				continue;
 			let value = isPiModelKey(key)
 				? this.models[key].value()
 				: this.draft[key];
+			if (gemini) value = geminiPatchValue(key, value);
 			if (key === "speed" || key === "silenceSeconds") {
 				value = String(value).trim() === "" ? NaN : Number(value);
 				if (
@@ -274,7 +296,7 @@ export class HostSettings {
 			this.message = null;
 			cx.notify();
 		};
-		const options = (key, catalog, values = this.loaded.catalogs[catalog]) => {
+		const options = (key, values) => {
 			if (!Array.isArray(values)) return [];
 			const modelLabels = {
 				"codex-live-1.1": "Codex Live (OAuth)",
@@ -294,9 +316,8 @@ export class HostSettings {
 							: String(value),
 				}));
 		};
-		const choice = (key, catalog, values) => {
+		const renderChoice = (key, list) => {
 			if (!data.editableKeys.includes(key)) return div();
-			const list = options(key, catalog, values);
 			if (!list.some((option) => equal(option.value, this.draft[key])))
 				list.push({ value: this.draft[key], label: String(this.draft[key]) });
 			return this.choices[key].render(
@@ -306,6 +327,8 @@ export class HostSettings {
 				locked,
 			);
 		};
+		const choice = (key, catalog) =>
+			renderChoice(key, options(key, data.catalogs[catalog]));
 		const field = (key, label = labels[key]) =>
 			!data.editableKeys.includes(key)
 				? div()
@@ -357,10 +380,13 @@ export class HostSettings {
 		const codex = data && this.draft.model === "codex-live-1.1";
 		const voiceFields = () => {
 			if (data.provider === "gemini")
-				return field(
-					"voice",
-					"Preset voice name or ID (blank uses Google default)",
-				);
+				return renderGeminiSettings({
+					editable: (key) => data.editableKeys.includes(key),
+					draft: this.draft,
+					field,
+					choice: renderChoice,
+					row,
+				});
 			if (data.provider === "grok")
 				return row(
 					choice("voice", "voices"),
