@@ -130,11 +130,15 @@ export class GeminiConversation {
 				model: "models/" + GEMINI_LIVE_MODEL,
 				generationConfig: {
 					responseModalities: ["AUDIO"],
-					speechConfig: {
-						voiceConfig: {
-							prebuiltVoiceConfig: { voiceName: this.config.voice },
-						},
-					},
+					...(this.config.voice
+						? {
+								speechConfig: {
+									voiceConfig: {
+										prebuiltVoiceConfig: { voiceName: this.config.voice },
+									},
+								},
+							}
+						: {}),
 				},
 				systemInstruction: {
 					parts: [

@@ -289,6 +289,7 @@ async function startConversation(
 		return;
 	const peer = options.realtimePeerPlan?.createPeer();
 	await startControllerConversation({
+		pi: options.pi,
 		ctx: options.ctx,
 		auth,
 		config: runtime.alternateVoice
@@ -368,6 +369,8 @@ async function startDictation(
 	)
 		return;
 	await startControllerDictation({
+		pi: options.pi,
+		ctx: options.ctx,
 		auth,
 		config: options.config,
 		lifecycle: {

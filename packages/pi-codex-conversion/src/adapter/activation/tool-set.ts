@@ -17,6 +17,7 @@ export const NESTED_ADAPTER_TOOL_NAMES = [
 	...CORE_ADAPTER_TOOL_NAMES,
 	VIEW_IMAGE_TOOL_NAME,
 	"change_reasoning",
+	"models",
 ];
 
 export function hiddenCodeModeToolNames(

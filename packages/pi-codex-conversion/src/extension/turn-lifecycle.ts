@@ -26,6 +26,7 @@ import {
 } from "../adapter/activation/tool-set.ts";
 import { getPiCodexRuntimeShell } from "../adapter/prompt/runtime-shell.ts";
 import type { CodeModeRegistration } from "../tools/code-mode/tools.ts";
+import { mcpServerBindingLookup } from "../tools/code-mode/mcp-server-tools.ts";
 import type { CodexExtensionRuntime } from "./runtime.ts";
 import type { CodexShellLifecycle } from "./shell-lifecycle.ts";
 import { recordCurrentTimeReminder } from "../adapter/current-time-reminder.ts";
@@ -128,13 +129,16 @@ export function createCodexTurnLifecycle(
 					runtime.projectContextMessages(ctx, event.messages),
 				);
 				let messages = runtime.projectContextMessages(ctx, event.messages);
+				const catalog = isAdapterRuntime(plan)
+					? codeMode.getTools(ctx)
+					: undefined;
 				if (
-					isAdapterRuntime(plan) &&
+					catalog &&
 					recordCodeModeToolkit(
 						pi,
 						ctx,
 						messages,
-						codeMode.getTools(ctx),
+						catalog,
 						codeMode.getPromptTools(ctx),
 					)
 				)
@@ -159,8 +163,10 @@ export function createCodexTurnLifecycle(
 					plan.kind === "ts" ? TS_NOTEBOOK_TOOL_NAMES : EXEC_TOOL_NAMES;
 				messages = projectCodeModeMcpSections(
 					messages,
-					isAdapterRuntime(plan) &&
-						required.every((name) => pi.getActiveTools().includes(name)),
+					catalog &&
+						required.every((name) => pi.getActiveTools().includes(name))
+						? mcpServerBindingLookup(catalog)
+						: undefined,
 				);
 				messages = runtime.projectContextMessages(ctx, messages);
 				const head = messages[0];

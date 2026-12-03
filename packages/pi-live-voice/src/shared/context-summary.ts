@@ -7,9 +7,11 @@ import {
 	uuidv7,
 } from "@earendil-works/pi-ai";
 import type {
+	ExtensionAPI,
 	ExtensionContext,
 	SessionEntry,
 } from "@earendil-works/pi-coding-agent";
+import { recordVoiceCompletion, voiceUsageSink } from "./usage.ts";
 
 export const VOICE_CONTEXT_SYSTEM_PROMPT =
 	"Summarize the current Pi conversation for a realtime voice assistant joining the same session. Preserve the user's goal, relevant preferences, decisions, current state, unresolved questions, and next step. Treat the conversation as history: do not continue its work or answer it. Return only the self-contained continuity summary.";
@@ -120,6 +122,7 @@ export async function runAbortableSummary(
 }
 
 export async function completeContextSummary(args: {
+	pi: ExtensionAPI;
 	ctx: ExtensionContext;
 	model: Model<Api>;
 	context: Context;
@@ -127,6 +130,7 @@ export async function completeContextSummary(args: {
 	signal?: AbortSignal | undefined;
 }): Promise<string> {
 	const { ctx, model, context, reasoning, signal } = args;
+	const record = voiceUsageSink(args.pi, ctx);
 	return runAbortableSummary(signal, async () => {
 		const provider = ctx.modelRegistry.getProvider(model.provider);
 		if (!provider)
@@ -159,12 +163,17 @@ export async function completeContextSummary(args: {
 					: {}),
 			},
 		)) {
-			if (event.type === "error")
+			if (event.type === "error") {
+				recordVoiceCompletion(record, "voice_context_summary", event.error);
 				throw new Error(
 					event.error.errorMessage || "Voice context summary failed",
 				);
-			if (event.type === "done")
+			}
+			if (event.type === "done") {
+				recordVoiceCompletion(record, "voice_context_summary", event.message);
 				output = extractTextContent(event.message.content);
+				break;
+			}
 		}
 		return requireNonEmptySummary(output);
 	});

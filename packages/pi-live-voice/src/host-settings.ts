@@ -10,11 +10,7 @@ import {
 } from "./config/store.ts";
 import { handleGrokHostSettings } from "./providers/grok/host-settings.ts";
 import { handleOpenAIHostSettings } from "./providers/openai/host-settings.ts";
-import {
-	GEMINI_LIVE_MODEL,
-	GEMINI_TRANSCRIBE_MODEL,
-	GEMINI_VOICES,
-} from "./types.ts";
+import { GEMINI_LIVE_MODEL, GEMINI_TRANSCRIBE_MODEL } from "./types.ts";
 import type {
 	HostSettingsIdentity,
 	HostSettingsOptions,
@@ -91,7 +87,6 @@ export async function hostSettings(
 			scope: "Global",
 			identity,
 			activeProvider: full.provider,
-			voices: GEMINI_VOICES,
 			models: [GEMINI_LIVE_MODEL],
 			dictationModel: GEMINI_TRANSCRIBE_MODEL,
 		};

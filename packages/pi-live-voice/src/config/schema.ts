@@ -1,5 +1,4 @@
 import {
-	GEMINI_VOICES,
 	type GeminiVoiceSection,
 	GROK_CONTEXT_REASONING_LEVELS,
 	type GrokContextReasoning,
@@ -489,9 +488,11 @@ export function normalizeGeminiVoiceSection(
 	const result = { ...base };
 	for (const [key, supplied] of Object.entries(value)) {
 		if (key === "voice") {
-			const voice = GEMINI_VOICES.find((voice) => voice === supplied);
-			if (voice) result.voice = voice;
-			else if (strict) throw new Error("Choose a listed Gemini voice");
+			const voice = typeof supplied === "string" ? supplied.trim() : undefined;
+			if (voice !== undefined && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(voice))
+				result.voice = voice;
+			else if (strict)
+				throw new Error("Enter a Gemini preset voice name or leave it blank");
 		} else if (key === "contextModel") {
 			if (supplied === "current" || supplied === "off")
 				result.contextModel = supplied;

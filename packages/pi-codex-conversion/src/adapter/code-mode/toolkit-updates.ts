@@ -15,6 +15,7 @@ import {
 	translateCodeModeUsage,
 } from "../../tools/code-mode/tool-identity.ts";
 import type { CodeModeToolDefinition } from "../../tools/code-mode/types.ts";
+import { announcedMcpServers } from "../../prompt/mcp-server-section.ts";
 
 export const CODEX_TOOLKIT_UPDATE_TYPE = "codex-toolkit-update";
 
@@ -135,12 +136,17 @@ export function recordCodeModeToolkit(
 		visible.some((update) => update.id === latest.rootId)
 			? latest
 			: undefined;
+	const mcpServers = announcedMcpServers(messages);
 	const discoverable = catalog.filter(
 		(tool) =>
 			"command" in tool ||
 			(tool.deferLoading &&
 				tool.discoverWhenDeferred === true &&
-				tool.discovery !== "server"),
+				!(
+					tool.discovery === "server" &&
+					tool.namespace &&
+					mcpServers.has(tool.namespace.name)
+				)),
 	);
 	const current = new Map(
 		discoverable.map((tool) => [codeModeGlobalName(tool.name), tool]),
@@ -157,7 +163,8 @@ export function recordCodeModeToolkit(
 		.map((tool) => ({
 			name: codeModeGlobalName(tool.name),
 			description:
-				"discovery" in tool && tool.discovery === "help"
+				"discovery" in tool &&
+				(tool.discovery === "help" || tool.discovery === "server")
 					? excerpt(
 							translateCodeModeToolReferences(
 								tool.description ?? "",
@@ -184,7 +191,7 @@ export function recordCodeModeToolkit(
 	const namespaces = Object.fromEntries(
 		discoverable
 			.flatMap((tool) =>
-				tool.namespace
+				tool.namespace && !("discovery" in tool && tool.discovery === "server")
 					? [[tool.namespace.name, tool.namespace.description?.trim() ?? ""]]
 					: [],
 			)
@@ -304,5 +311,8 @@ function excerpt(description: string): string {
 }
 
 function toolLines(tools: ToolkitTool[]): string[] {
-	return tools.map((tool) => `- ${tool.name}: ${tool.description}`);
+	return tools.map(
+		(tool) =>
+			`- ${tool.name}${tool.description ? `: ${tool.description}` : ""}`,
+	);
 }

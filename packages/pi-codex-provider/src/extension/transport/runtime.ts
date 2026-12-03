@@ -42,6 +42,7 @@ import {
 	supportsCodexReasoningUpdates,
 } from "../../adapter/reasoning-updates.ts";
 import { priceGeneratedPrewarm } from "../../providers/openai-codex/usage.ts";
+import { appendCodexAuxiliaryUsage } from "../../codex-usage/auxiliary-usage.ts";
 import { codexCacheSessionId } from "../../providers/openai-codex/cache-session.ts";
 import { getToolkitToolLayout } from "../tool-layout.ts";
 import { createCacheKeepaliveScheduler } from "./keepalive-scheduler.ts";
@@ -101,6 +102,7 @@ export function createCodexExtensionTransport(
 	let requestEpoch = 0;
 	let skipOrdinaryPrewarmAfterTree = false;
 	let preparedKeepaliveRequest: PreparedKeepaliveRequest | undefined;
+	let transportShutdown = false;
 	const validateRemoteRequest = async (
 		ctx: ExtensionContext | undefined,
 		model: Model<Api>,
@@ -167,6 +169,8 @@ export function createCodexExtensionTransport(
 			body: preparedRequest.body,
 		});
 		if (pendingPrewarmKey === prewarmKey) return prewarmPromise;
+		const manager = ctx.sessionManager;
+		const sessionId = manager.getSessionId();
 		const previousTransportSettlement = prewarmTransportSettlement;
 		prewarmController?.abort();
 		const controller = new AbortController();
@@ -205,7 +209,7 @@ export function createCodexExtensionTransport(
 						: {}),
 					...(auth.env ? { env: auth.env } : {}),
 					transport: pi.getSettings().transport ?? "auto",
-					sessionId: ctx.sessionManager.getSessionId(),
+					sessionId,
 					signal: controller.signal,
 					...reasoning,
 					textVerbosity: config.openai.verbosity,
@@ -262,11 +266,23 @@ export function createCodexExtensionTransport(
 				try {
 					const result = await transportSettlement;
 					if (generate && result?.usage) {
+						const usage = priceGeneratedPrewarm(
+							model,
+							result.usage,
+							options.serviceTier,
+						);
 						await recordUsage?.(
 							extractAccountId(auth.apiKey),
 							requestModel,
-							priceGeneratedPrewarm(model, result.usage, options.serviceTier),
+							usage,
 						);
+						if (!transportShutdown && manager.getSessionId() === sessionId)
+							appendCodexAuxiliaryUsage(pi, "codex_generated_keepalive", {
+								api: requestModel.api,
+								provider: requestModel.provider,
+								model: preparedBody.model,
+								usage,
+							});
 					}
 					if (controller.signal.aborted) return { status: "aborted" } as const;
 					if (!result) return { status: "skipped" } as const;
@@ -512,6 +528,7 @@ export function createCodexExtensionTransport(
 			closeOpenAICodexWebSocketSessions(sessionId);
 		},
 		shutdownTransport(sessionId) {
+			transportShutdown = true;
 			cancelCacheKeepalive();
 			runtime.resetTransport(sessionId);
 			closeOpenAICodexWebSocketSessions(sessionId);

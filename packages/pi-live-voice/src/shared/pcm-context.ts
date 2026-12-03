@@ -107,7 +107,7 @@ export async function prepareContext(
 		const key = JSON.stringify([
 			"native-v2",
 			ctx.sessionManager.getSessionId(),
-			ctx.sessionManager.getLeafId(),
+			branch.findLast((entry) => entry.type !== "usage")?.id,
 			compact?.id,
 			model.provider,
 			model.id,
@@ -169,6 +169,7 @@ export async function prepareContext(
 	]);
 	if (cached?.key === key) return cached.summary;
 	const summary = await completeContextSummary({
+		pi,
 		ctx,
 		model,
 		context: {

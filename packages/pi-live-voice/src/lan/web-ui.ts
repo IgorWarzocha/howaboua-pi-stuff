@@ -171,7 +171,7 @@ export function createLanVoiceWebUi(piTheme: Theme): string {
             <label for="setting-grok-context-reasoning">Context summary reasoning</label><select id="setting-grok-context-reasoning" name="grokContextReasoning"></select>
           </div>
           <div class="provider-fields" data-provider-section="gemini" hidden>
-            <label for="setting-gemini-voice">Voice</label><select id="setting-gemini-voice" name="geminiVoice"></select>
+            <label for="setting-gemini-voice">Preset voice name or ID</label><input id="setting-gemini-voice" name="geminiVoice" type="text" placeholder="Google default" autocomplete="off" autocapitalize="none" spellcheck="false">
             <label for="setting-gemini-context">Context summary model</label><select id="setting-gemini-context" name="geminiContextModel"></select>
           </div>
           <button id="save-settings" type="submit">Save settings</button>

@@ -23,12 +23,21 @@ const CONTEXT_REQUIRED =
 const REVIEW_FAILED =
 	"Guardian could not complete this review. Nothing executed. Retry the action, or ask the user to check /guardian status.";
 
+// Auxiliary accounting advances Pi's leaf without changing authorisation.
+function reviewContextLeaf(manager: ExtensionContext["sessionManager"]) {
+	let entry = manager.getLeafEntry();
+	while (entry?.type === "usage")
+		entry = entry.parentId ? manager.getEntry(entry.parentId) : undefined;
+	return entry?.id;
+}
+
 export default async function guardian(
 	pi: ExtensionAPI,
 	networkFetch: FetchFunction = globalThis.fetch,
 ): Promise<void> {
 	let enabled = true;
 	let revision = 0;
+	let sessionLifetime = 0;
 	let last: Assessment | undefined;
 	let lastFailure: string | undefined;
 	let scope: ScopePolicy = { valid: false, error: "Review policy not loaded" };
@@ -105,6 +114,7 @@ export default async function guardian(
 			invalidate();
 	});
 	pi.on("session_shutdown", () => {
+		sessionLifetime++;
 		invalidate();
 		preflight?.dispose();
 	});
@@ -167,8 +177,9 @@ export default async function guardian(
 					"Guardian configuration is unavailable or no longer trusted. Ask the user to check /guardian status and reload its rules.",
 			};
 		const matchingRevision = revision;
-		const matchingLeaf = ctx.sessionManager.getLeafId();
-		const matchingSession = ctx.sessionManager.getSessionId();
+		const manager = ctx.sessionManager;
+		const matchingLeaf = reviewContextLeaf(manager);
+		const matchingSession = manager.getSessionId();
 		const matchingSystem = ctx.getSystemPrompt();
 		const matchingController = new AbortController();
 		const matchingSignal = AbortSignal.any(
@@ -215,7 +226,7 @@ export default async function guardian(
 		}
 		if (
 			matchingRevision !== revision ||
-			matchingLeaf !== ctx.sessionManager.getLeafId() ||
+			matchingLeaf !== reviewContextLeaf(ctx.sessionManager) ||
 			matchingSession !== ctx.sessionManager.getSessionId() ||
 			matchingSystem !== ctx.getSystemPrompt() ||
 			action.cwd !== ctx.cwd ||
@@ -255,8 +266,9 @@ export default async function guardian(
 		);
 		const cancellation = AbortSignal.any(signals);
 		const observedRevision = revision;
-		const observedLeaf = ctx.sessionManager.getLeafId();
+		const observedLeaf = reviewContextLeaf(manager);
 		const observedSystem = ctx.getSystemPrompt();
+		const lifetime = sessionLifetime;
 		reviews.add(controller);
 		try {
 			const exactAction = serializeAction(action);
@@ -269,12 +281,41 @@ export default async function guardian(
 				context: JSON.parse(parent.context),
 				action: JSON.parse(exactAction),
 				signal: cancellation,
+				onUsage: ({ provider, model, responseModel, usage }) => {
+					if (
+						lifetime !== sessionLifetime ||
+						ctx.sessionManager !== manager ||
+						manager.getSessionId() !== matchingSession ||
+						!(
+							usage.totalTokens ||
+							usage.input ||
+							usage.output ||
+							usage.cacheRead ||
+							usage.cacheWrite ||
+							usage.cost.total
+						)
+					)
+						return;
+					try {
+						pi.appendUsage({
+							kind: "guardian_review",
+							provider,
+							model: responseModel ?? model,
+							usage,
+						});
+					} catch (error) {
+						ctx.ui.notify(
+							`Could not record Guardian review usage: ${String(error)}`,
+							"warning",
+						);
+					}
+				},
 			});
 			if (
 				cancellation.aborted ||
 				(scope.valid && scope.repoLoaded && !ctx.isProjectTrusted()) ||
 				observedRevision !== revision ||
-				observedLeaf !== ctx.sessionManager.getLeafId() ||
+				observedLeaf !== reviewContextLeaf(ctx.sessionManager) ||
 				observedSystem !== ctx.getSystemPrompt() ||
 				parents.resolve(originCallId, ctx) !== parent ||
 				exactAction !== serializeAction(action)

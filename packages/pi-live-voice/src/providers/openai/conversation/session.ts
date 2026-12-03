@@ -39,6 +39,7 @@ export interface ConversationCallbacks {
 	onUserTranscript(transcript: string): void;
 	onTranscriptTail(transcriptDelta: string): void;
 	onEvent?(event: RealtimeVoiceEventDetails): void;
+	onUsageEvent?(message: unknown): void;
 }
 
 export class RealtimeConversation {
@@ -300,6 +301,7 @@ export class RealtimeConversation {
 			this.callbacks.onAudioDiagnostics?.(event.diagnostics);
 		if (event.type === "data") {
 			if (!event.message || typeof event.message !== "object") return;
+			this.callbacks.onUsageEvent?.(event.message);
 			const signal = realtimeCallSignal(event.message);
 			if (this.apiLive && signal === "api-started") {
 				this.apiLive.markStarted();

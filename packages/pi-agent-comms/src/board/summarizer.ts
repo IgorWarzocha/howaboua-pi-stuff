@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { UserMessage } from "@earendil-works/pi-ai";
 import {
+	type ExtensionAPI,
 	type ExtensionContext,
 	estimateTokens,
 } from "@earendil-works/pi-coding-agent";
@@ -67,6 +68,18 @@ async function snapshot(
 /** One opt-in, tool-free request per closure; no automatic retries. */
 export class BoardSummarizer {
 	private readonly jobs = new Map<string, AbortController>();
+	private sessionLifetime = 0;
+	private readonly pi: ExtensionAPI;
+
+	constructor(pi: ExtensionAPI) {
+		this.pi = pi;
+	}
+
+	resetSession() {
+		this.sessionLifetime++;
+		this.cancelAll();
+	}
+
 	cancel(board: string, thread: string) {
 		const key = `${board}:${thread}`;
 		this.jobs.get(key)?.abort();
@@ -106,6 +119,9 @@ export class BoardSummarizer {
 		expectedClosure: string,
 	) {
 		if (!readBoardSummaryConfig(own.ownerFolder).automatic) return;
+		const lifetime = this.sessionLifetime;
+		const manager = ctx.sessionManager;
+		const sessionId = manager.getSessionId();
 		const input = await snapshot(own, thread, expectedClosure);
 		cancelled.throwIfAborted();
 		if (!input) return;
@@ -151,6 +167,35 @@ export class BoardSummarizer {
 				},
 			)
 			.result();
+		// Reopened or changed threads can discard a summary after inference.
+		// Account for that inference while the owning Pi session is still active.
+		const { usage } = response;
+		if (
+			lifetime === this.sessionLifetime &&
+			ctx.sessionManager === manager &&
+			manager.getSessionId() === sessionId &&
+			(usage.totalTokens ||
+				usage.input ||
+				usage.output ||
+				usage.cacheRead ||
+				usage.cacheWrite ||
+				usage.cost.total)
+		) {
+			try {
+				this.pi.appendUsage({
+					kind: "board_summary",
+					provider: response.provider,
+					model: response.responseModel ?? response.model,
+					usage,
+					note: `api: ${response.api}`,
+				});
+			} catch (error) {
+				ctx.ui.notify(
+					`Could not record Board summary usage: ${String(error)}`,
+					"warning",
+				);
+			}
+		}
 		signal.throwIfAborted();
 		if (response.stopReason !== "stop")
 			throw new Error(

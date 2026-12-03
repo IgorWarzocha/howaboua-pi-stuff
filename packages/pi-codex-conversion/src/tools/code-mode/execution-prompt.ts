@@ -71,7 +71,7 @@ export function formatCodeModeToolHelp(tool: CodeModeToolDefinition): string {
 			? tool.discovery === "empty"
 				? undefined
 				: 'Schema: {"type":"string"}'
-			: "inputSchema" in tool && tool.inputSchema
+			: !hasUsageCall(tool) && "inputSchema" in tool && tool.inputSchema
 				? `Schema: ${formatSchema(tool.inputSchema)}`
 				: undefined,
 		tool.output ? `Output: ${tool.output}` : undefined,

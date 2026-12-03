@@ -15,6 +15,7 @@ export interface CodexDictationCallbacks {
 	onError(error: Error): void;
 	onStatus(status: string): void;
 	onTranscript(transcript: string): void;
+	onUsageEvent(message: unknown): void;
 }
 
 export class CodexDictationSession {
@@ -29,6 +30,7 @@ export class CodexDictationSession {
 		this.transcriber = new CodexDictationTranscriber({
 			onError: (error) => this.fail(error),
 			onStatus: (status) => this.callbacks.onStatus(status),
+			onUsageEvent: this.callbacks.onUsageEvent,
 		});
 		this.helper.onEvent((event) => this.handleHelperEvent(event));
 		this.helper.onExit((error) => this.fail(error));

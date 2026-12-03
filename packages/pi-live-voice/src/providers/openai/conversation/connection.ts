@@ -16,6 +16,10 @@ import {
 } from "./public-turns.ts";
 
 import { END_CALL_TOOL } from "./end-call.ts";
+import {
+	realtimeRequestModel,
+	TRANSCRIPTION_MODEL,
+} from "../openai/constants.ts";
 
 const PEER_READY_TIMEOUT_MS = 15_000;
 
@@ -87,14 +91,11 @@ export class ConversationSetup {
 				"session",
 				JSON.stringify({
 					type: "realtime",
-					model:
-						config.voice.model === "realtime-2.1-mini"
-							? "gpt-realtime-2.1-mini"
-							: "gpt-realtime-2.1",
+					model: realtimeRequestModel(config.voice.model),
 					instructions,
 					audio: {
 						input: {
-							transcription: { model: "gpt-4o-mini-transcribe" },
+							transcription: { model: TRANSCRIPTION_MODEL },
 							turn_detection: {
 								type: "server_vad",
 								create_response: true,

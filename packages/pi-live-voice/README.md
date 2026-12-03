@@ -84,11 +84,16 @@ All providers share one session-owned HTTPS/WSS server (`lan.port`, default `431
 
 Set `GEMINI_API_KEY` in the environment that launches Pi, restart Pi, then run `/live-voice provider gemini`. `GOOGLE_API_KEY` takes precedence if both are set. Use a [Google AI Studio API key](https://aistudio.google.com/app/apikey). Google OAuth and Vertex AI credentials do not work here. Browser clients use the Pi host's connection and never receive the key.
 
-- **Conversation**: `gemini-3.8-live`, with Pi task delegation, custom voice tools, and interruption by speech. The Context tab lets you use the current Pi model for a startup summary or turn it off.
+- **Conversation**: `gemini-4-live`, with Pi task delegation, custom voice tools, and interruption by speech. The Context tab lets you use the current Pi model for a startup summary or turn it off.
+- **Voice**: Leave **Preset voice** blank to let Google choose. To pick one, browse the [Google AI Studio voice library](https://aistudio.google.com/live?model=gemini-4-live) and enter the preset name or ID. Existing saved voices stay selected. Changes apply to the next call.
 - **Dictation**: `gemini-3.5-transcribe-live`. Preview appears as you speak. Finish inserts finalized text into the draft without sending it.
 - **Audio**: Local calls and dictation use the default system devices. The LAN browser uses its own devices.
 - **Handoff**: Grok and Gemini share the `pcm24` transport. The microphone and speaker stay on the source device. A PCM handoff uses Gemini in the destination Pi session if Gemini is selected there, otherwise Grok.
 - **Call continuity**: Pi reconnects when Google rotates a Live connection. If Google cannot resume the session, Pi starts a new connection with recent context. Pi warns when recent speech or updates may have been missed, without replaying them. Dictation does not reconnect.
+
+## Pi session usage
+
+Pi includes usage reported by voice context summaries and task preparation. OpenAI Realtime also adds token counts from `response.done` and token-metered transcription completions, with no cost estimate. Duration-based usage and other providers' live audio usage are not included. Work delegated to Pi is counted by Pi as usual.
 
 ## Public Extension APIs
 

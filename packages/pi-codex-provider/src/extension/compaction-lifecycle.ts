@@ -29,6 +29,7 @@ import { resolveNativeCompactionEnvironment } from "../adapter/compaction/compac
 import { captureNativeCompactionContext } from "../adapter/replay/context.ts";
 import { isProviderContextExcludedMessage } from "../adapter/replay/context-filter.ts";
 import { formatCompactionCacheDiagnostic } from "../adapter/compaction/diagnostics.ts";
+import { appendCodexAuxiliaryUsage } from "../codex-usage/auxiliary-usage.ts";
 import {
 	prepareExtensionCompaction,
 	registerContextWindowPreparation,
@@ -105,11 +106,28 @@ export function createCodexCompactionLifecycle(
 			runtime.resetTransportForContextWindow(ctx.sessionManager.getSessionId());
 		},
 	);
+	let summaryHostActive = true;
 	const stopNativeSummaryHost = registerNativeCompactionSummaryHost(
 		pi,
-		summarizeNativeCompactionBranch,
+		(request) => {
+			const manager = request.ctx.sessionManager;
+			const sessionId = manager.getSessionId();
+			return summarizeNativeCompactionBranch(
+				request,
+				({ api, provider, model, responseModel, usage }) => {
+					if (summaryHostActive && manager.getSessionId() === sessionId)
+						appendCodexAuxiliaryUsage(pi, "codex_native_summary", {
+							api,
+							provider,
+							model: responseModel ?? model,
+							usage,
+						});
+				},
+			);
+		},
 	);
 	pi.on("session_shutdown", () => {
+		summaryHostActive = false;
 		stopRouteLookup();
 		stopWindowPreparation();
 		stopNativeSummaryHost();

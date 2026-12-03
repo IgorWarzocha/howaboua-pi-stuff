@@ -161,7 +161,7 @@ function conversationLeafId(ctx: ExtensionContext): string | undefined {
 	// Raw captions and diagnostics don't change projected Pi conversation.
 	return ctx.sessionManager
 		.getBranch()
-		.findLast((entry) => entry.type !== "custom")?.id;
+		.findLast((entry) => entry.type !== "custom" && entry.type !== "usage")?.id;
 }
 
 interface ContextReplacementCallbacks {

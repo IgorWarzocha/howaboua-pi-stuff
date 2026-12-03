@@ -138,12 +138,8 @@ fn normalize(loaded: &Loaded, snapshot: Value) -> Result<Value> {
     let keys = editable(provider);
     if provider == Provider::Gemini {
         ensure!(
-            source.get("voice").is_some_and(|voice| {
-                voice.is_string()
-                    && snapshot["voices"].as_array().is_some_and(|voices| {
-                        voices.contains(voice) && voices.iter().all(Value::is_string)
-                    })
-            }) && source.get("contextModel").is_some_and(Value::is_string),
+            source.get("voice").is_some_and(Value::is_string)
+                && source.get("contextModel").is_some_and(Value::is_string),
             "The selected host did not report Gemini settings; update its voice extension and reload settings"
         );
     } else {
@@ -168,7 +164,7 @@ fn normalize(loaded: &Loaded, snapshot: Value) -> Result<Value> {
     }
     let names: &[&str] = match provider {
         Provider::Grok => &["voices", "models", "contextModels", "speeds"],
-        Provider::Gemini => &["voices"],
+        Provider::Gemini => &[],
         Provider::Openai => &[
             "voices",
             "voiceModels",

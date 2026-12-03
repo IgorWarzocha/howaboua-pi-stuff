@@ -29,8 +29,11 @@ export function createCacheKeepaliveScheduler(
 	const keepaliveBoundary = (ctx: ExtensionContext) =>
 		ctx.sessionManager
 			.getBranch()
-			.findLast((entry) => projectCodexDeveloperEntry(entry).type !== "custom")
-			?.id;
+			.findLast(
+				(entry) =>
+					entry.type !== "usage" &&
+					projectCodexDeveloperEntry(entry).type !== "custom",
+			)?.id;
 
 	const scheduleCacheKeepalive = (
 		ctx: ExtensionContext,

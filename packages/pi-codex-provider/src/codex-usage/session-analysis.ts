@@ -204,16 +204,23 @@ export async function scanSessionUsage(
 				if (!Number.isFinite(at) || at < options.from || at >= options.to)
 					continue;
 				if (!source) {
-					if (entry["usage"]) unattributedUsage++;
+					if (
+						entry["usage"] ||
+						(message?.["role"] === "toolResult" && message["usage"])
+					)
+						unattributedUsage++;
 					continue;
 				}
-				if (message && message["api"] !== "openai-codex-responses") continue;
-				if (
-					!message &&
-					source["api"] !== "openai-codex-responses" &&
-					source["provider"] !== "openai-codex"
-				) {
-					unattributedUsage++;
+				// Pi's UsageRecord has no API field; explicit notes can identify
+				// Codex Responses even when the provider is renamed or proxied.
+				const note = source["note"];
+				const api =
+					source["api"] ??
+					(!message && typeof note === "string"
+						? /^api: ([\w.-]+)$/.exec(note)?.[1]
+						: undefined);
+				if (api !== "openai-codex-responses") {
+					if (!message && api === undefined) unattributedUsage++;
 					continue;
 				}
 				const model = source["model"];

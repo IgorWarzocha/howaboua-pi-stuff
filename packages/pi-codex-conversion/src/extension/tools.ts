@@ -8,6 +8,7 @@ import { createExecCommandTool } from "../tools/exec/command-tool.ts";
 import { createWriteStdinTool } from "../tools/exec/write-stdin-tool.ts";
 import { createViewImageTool } from "../tools/view-image/tool.ts";
 import { createImageDescription } from "../tools/view-image/description.ts";
+import { modelsTool } from "../adapter/code-mode/models-tool.ts";
 import type { CodexExtensionRuntime } from "./runtime.ts";
 
 export interface CodexToolRegistration {
@@ -20,6 +21,7 @@ export function registerCodexTools(
 ): CodexToolRegistration {
 	registerApplyPatchResultEvent(pi);
 	pi.registerTool(runtime.autoReasoning.tool);
+	pi.registerTool(modelsTool);
 	const renderOptions = (config: CodexConversionConfig) => ({
 		customRendering: config.ui.toolRenaming,
 	});

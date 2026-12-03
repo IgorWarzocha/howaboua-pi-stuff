@@ -1,4 +1,4 @@
-import type { Api, Model } from "@earendil-works/pi-ai";
+import type { Api, Model, Usage } from "@earendil-works/pi-ai";
 import type {
 	ExtensionAPI,
 	ExtensionContext,
@@ -10,11 +10,15 @@ import type {
 import { supportsViewImageInputs } from "../../adapter/tool-support.ts";
 import type { ViewImageContent } from "./output.ts";
 
+type ImageDescriptionResult =
+	| { description: string; usage: Usage }
+	| { error: string; usage: Usage };
+
 export type DescribeImage = (
 	image: ViewImageContent,
 	ctx: ExtensionContext,
 	signal?: AbortSignal,
-) => Promise<string>;
+) => Promise<ImageDescriptionResult>;
 
 export function isImageDescriptionModel(
 	model: Model<Api> | undefined,
@@ -28,7 +32,7 @@ async function describeWithSelectedModel(
 	image: ViewImageContent,
 	ctx: ExtensionContext,
 	signal: AbortSignal | undefined,
-): Promise<string> {
+): Promise<ImageDescriptionResult> {
 	const destination = `${selection.provider}/${selection.model}`;
 	const model = ctx.modelRegistry.find(selection.provider, selection.model);
 	if (!isImageDescriptionModel(model))
@@ -59,20 +63,25 @@ async function describeWithSelectedModel(
 			},
 		)
 		.result();
+	const { usage } = response;
 	if (response.stopReason === "aborted")
-		throw new Error("Image description cancelled");
+		return { error: "Image description cancelled", usage };
 	if (response.stopReason !== "stop")
-		throw new Error(
-			`Image description failed on ${destination}. Check the model and its credentials.`,
-		);
+		return {
+			error: `Image description failed on ${destination}. Check the model and its credentials.`,
+			usage,
+		};
 	const description = response.content
 		.filter((block) => block.type === "text")
 		.map((block) => block.text)
 		.join("\n")
 		.trim();
-	if (!description)
-		throw new Error(`Image description returned no text from ${destination}`);
-	return description;
+	return description
+		? { description, usage }
+		: {
+				error: `Image description returned no text from ${destination}`,
+				usage,
+			};
 }
 
 export function createImageDescription(

@@ -9,6 +9,7 @@ import { ensureCodeModeHostBinary } from "../code-mode/binary.js";
 import { CodeModeHostClient } from "../code-mode/host-client.js";
 import { createNotebookControlProxy } from "../ts-mode/notebook-tool.ts";
 import { codeModeGlobalName } from "../code-mode/tool-identity.ts";
+import { groupMcpServerTools } from "../code-mode/mcp-server-tools.ts";
 import { CodeModeNestedRenderStore } from "../code-mode/trace-render-state.js";
 import { prepareCodeModeToolInput } from "../code-mode/tool-input.ts";
 import {
@@ -454,7 +455,9 @@ function collectUniqueTools(
 	providers: CodeModeToolProvider[],
 	ctx?: unknown,
 ): CodeModeToolDefinition[] {
-	const tools = providers.flatMap((provider) => provider.getTools(ctx));
+	const tools = groupMcpServerTools(
+		providers.flatMap((provider) => provider.getTools(ctx)),
+	);
 	const byName = new Map<string, CodeModeToolDefinition>();
 	const unique: CodeModeToolDefinition[] = [];
 	for (const tool of tools) {

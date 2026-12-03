@@ -1,5 +1,6 @@
 import {
 	type Api,
+	type AssistantMessage,
 	type Context,
 	type Model,
 	type SimpleStreamOptions,
@@ -41,6 +42,7 @@ function normalizeReasoning(
 
 export async function summarizeNativeCompactionBranch(
 	request: NativeCompactionSummaryRequest,
+	onSettled: (response: AssistantMessage) => void,
 ): Promise<string> {
 	const branch = request.entries;
 	const checkpointIndex = findLatestCompactionEntryIndex(branch);
@@ -89,9 +91,7 @@ export async function summarizeNativeCompactionBranch(
 		],
 	};
 	const reasoning = normalizeReasoning(request.model.reasoning);
-	let completed:
-		| { content: Array<{ type: string; text?: string }>; errorMessage?: string }
-		| undefined;
+	let completed: AssistantMessage | undefined;
 	const streamOptions = {
 		...(auth.apiKey ? { apiKey: auth.apiKey } : {}),
 		...(auth.headers ? { headers: auth.headers } : {}),
@@ -123,14 +123,23 @@ export async function summarizeNativeCompactionBranch(
 		normalizeContext(context),
 		streamOptions,
 	)) {
-		if (event.type === "done") completed = event.message;
-		if (event.type === "error")
+		if (event.type === "done") {
+			onSettled(event.message);
+			completed = event.message;
+			break;
+		}
+		if (event.type === "error") {
+			onSettled(event.error);
 			throw new Error(event.error.errorMessage || "Summary model failed");
+		}
 	}
 	const summary =
 		completed?.content
-			.filter((part) => part.type === "text" && typeof part.text === "string")
-			.map((part) => part.text)
+			.flatMap((part) =>
+				part.type === "text" && typeof part.text === "string"
+					? [part.text]
+					: [],
+			)
 			.join("\n")
 			.trim() ?? "";
 	if (!summary) throw new Error("Summary model returned an empty summary");

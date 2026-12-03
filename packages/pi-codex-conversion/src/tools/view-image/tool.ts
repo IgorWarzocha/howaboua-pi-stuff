@@ -156,9 +156,18 @@ export function createViewImageTool(
 					signal,
 					options.customRustBinariesDir,
 				);
-				const description = await describe(image, ctx, signal);
+				const result = await describe(image, ctx, signal);
+				if ("error" in result)
+					return {
+						content: [{ type: "text", text: result.error }],
+						details: {},
+						isError: true,
+						usage: result.usage,
+					};
+				const { description, usage } = result;
 				return {
 					content: [{ type: "text", text: description }],
+					usage,
 					details: {
 						viewImageDescription: {
 							image,

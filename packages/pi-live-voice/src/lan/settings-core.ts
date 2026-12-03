@@ -7,7 +7,6 @@ import {
 	normalizeVoiceProvider,
 } from "../config/schema.ts";
 import {
-	GEMINI_VOICES,
 	GROK_CONTEXT_REASONING_LEVELS,
 	GROK_MODELS,
 	GROK_SPEEDS,
@@ -239,7 +238,7 @@ export function createUnifiedLanSettings(
 				speeds: GROK_SPEEDS,
 				contextReasoningLevels: GROK_CONTEXT_REASONING_LEVELS,
 			},
-			gemini: { config: full.gemini, voices: GEMINI_VOICES },
+			gemini: { config: full.gemini },
 		};
 	};
 

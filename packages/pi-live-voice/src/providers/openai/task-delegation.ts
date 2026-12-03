@@ -6,6 +6,10 @@ import {
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { obj, str } from "@earendil-works/pi-schema";
 import {
+	recordVoiceCompletion,
+	type VoiceUsageSink,
+} from "../../shared/usage.ts";
+import {
 	END_CALL_TOOL,
 	type PreparedVoiceTask,
 } from "./conversation/end-call.ts";
@@ -40,6 +44,7 @@ export async function rewriteTaskDelegation(
 	},
 	turn: RealtimeVoiceTurn,
 	signal: AbortSignal,
+	record: VoiceUsageSink,
 ): Promise<PreparedVoiceTask> {
 	let failure: unknown;
 	for (let attempt = 0; attempt < 4; attempt++) {
@@ -102,11 +107,18 @@ export async function rewriteTaskDelegation(
 						: {}),
 				},
 			)) {
-				if (event.type === "error")
+				if (event.type === "error") {
+					recordVoiceCompletion(record, "voice_task_preparation", event.error);
 					throw new Error(
 						event.error.errorMessage || "Task delegation model failed",
 					);
+				}
 				if (event.type === "done") {
+					recordVoiceCompletion(
+						record,
+						"voice_task_preparation",
+						event.message,
+					);
 					if (event.reason !== "stop" && event.reason !== "toolUse")
 						throw new Error(
 							`Task delegation model did not finish (${event.reason})`,
@@ -131,6 +143,7 @@ export async function rewriteTaskDelegation(
 						.flatMap((part) => (part.type === "text" ? [part.text] : []))
 						.join("\n")
 						.trim();
+					break;
 				}
 			}
 			signal.throwIfAborted();

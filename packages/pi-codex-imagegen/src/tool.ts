@@ -18,7 +18,7 @@ export function createImageGenerationTool(
 	options: ImageGenerationToolOptions = {},
 ): ToolDefinition<
 	ReturnType<typeof imageGenerationParameters>,
-	ImagegenOutput
+	ImagegenOutput | undefined
 > {
 	return {
 		name: IMAGE_GENERATION_TOOL_NAME,
@@ -40,7 +40,7 @@ export function createImageGenerationTool(
 				readImagegenSettings().access !== "openai"
 			)
 				throw new Error(IMAGE_GENERATION_UNSUPPORTED_MESSAGE);
-			const { details, imageContent } = await generateImageArtifacts(
+			const result = await generateImageArtifacts(
 				params,
 				ctx,
 				signal,
@@ -48,12 +48,29 @@ export function createImageGenerationTool(
 				options,
 				toolCallId,
 			);
+			if ("error" in result)
+				return {
+					content: [
+						{
+							type: "text",
+							text:
+								result.error instanceof Error
+									? result.error.message
+									: String(result.error),
+						},
+					],
+					details: undefined,
+					isError: true,
+					usage: result.usage,
+				};
+			const { details, imageContent, usage } = result;
 			return {
 				content: [
 					{ type: "text", text: formatImagegenOutput(details) },
 					...imageContent,
 				],
 				details,
+				...(usage ? { usage } : {}),
 			};
 		},
 		...(options.customRendering === false

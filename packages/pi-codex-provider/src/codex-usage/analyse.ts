@@ -39,6 +39,7 @@ Closed windows are immutable. Missing intermediate windows cannot be reconstruct
 Session analysis does not require a ledger. It reads assistant and model-attributed usage entries,
 counts all branches, and deduplicates copied entries across forks. Exact providerThinkingLevel wins;
 otherwise the branch's saved thinking setting is labelled session-setting, never claimed as exact effort.
+Usage entries need explicit Codex Responses API attribution; a provider name alone is not sufficient.
 Session files lack reliable account identity. Analysis totals can overlap imported ledger history; do not add them.
 Unattributed compaction and unsaved/tool-internal calls may be absent; coverage reports known omissions.
 Use top session paths for targeted rg or inspection. Do not dump conversation contents into the report.`;

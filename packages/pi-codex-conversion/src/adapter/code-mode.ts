@@ -30,6 +30,7 @@ import {
 import { resolveProtectedOutputScope } from "../tools/code-mode/protected-output.ts";
 import { appendRemoteDelivery } from "../tools/code-mode/protected-delivery.ts";
 import { createPiCodeModeBridge } from "./code-mode/pi-tools.ts";
+import { modelsTool } from "./code-mode/models-tool.ts";
 import { recordNativeNestedSelection } from "./activation/native-nested-selection.ts";
 
 const LONG_RUNNING_TOOL_OUTER_YIELD_MS = 1_800_000;
@@ -173,6 +174,15 @@ function createNestedTools(
 		? { textOutput: "plain-command" as const }
 		: { textOutput: "command" as const };
 	const tools: ProgrammaticCodeModeToolDefinition[] = [
+		{
+			...toNestedTool(modelsTool, "tools.models({})", {
+				pccHooks: true,
+				deferLoading: true,
+				discoverWhenDeferred: true,
+				resultValue: (result) => result.structuredContent,
+			}),
+			discovery: "help",
+		},
 		toNestedTool(
 			createApplyPatchTool({
 				customRustBinariesDir: runtime.state.config.tools.customRustBinariesDir,

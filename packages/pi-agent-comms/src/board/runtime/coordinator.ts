@@ -60,12 +60,12 @@ export class BoardRuntime {
 			availability,
 		);
 		pi.on("session_start", (_event, ctx) => {
-			this.engine?.summarizer.cancelAll();
+			this.engine?.summarizer.resetSession();
 			this.availabilityWarning = undefined;
 			return this.refresh(ctx);
 		});
 		pi.on("session_shutdown", async () => {
-			this.engine?.summarizer.cancelAll();
+			this.engine?.summarizer.resetSession();
 			await this.owner.stopExternal();
 		});
 		pi.on("before_agent_start", async (_event, ctx) => {

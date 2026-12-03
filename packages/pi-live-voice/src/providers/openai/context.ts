@@ -171,6 +171,7 @@ async function createVoiceContextSummary(
 	}
 	return requireNonEmptySummary(
 		await completeContextSummary({
+			pi,
 			ctx,
 			model,
 			context: {

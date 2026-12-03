@@ -1,7 +1,8 @@
+import { Input, Text } from "@earendil-works/pi-tui";
+import { normalizeGeminiVoiceSection } from "../../config/schema.ts";
 import {
 	GEMINI_LIVE_MODEL,
 	GEMINI_TRANSCRIBE_MODEL,
-	GEMINI_VOICES,
 	type ProviderSettingsDescriptor,
 } from "../../types.ts";
 
@@ -10,19 +11,56 @@ export function createGeminiSettingsDescriptor(): ProviderSettingsDescriptor {
 		provider: "gemini",
 		label: "Gemini",
 		subtitle: GEMINI_LIVE_MODEL,
-		buildFields(config) {
+		buildFields(config, context) {
 			return [
 				{
 					id: "gemini.voice",
 					tab: "Voice",
-					label: "Voice",
-					currentValue: config.gemini.voice,
-					values: [...GEMINI_VOICES],
+					label: "Preset voice",
+					currentValue: config.gemini.voice || "Google default",
+					submenu(_current, back) {
+						const editor = new Input();
+						editor.setValue(context.getConfig().gemini.voice);
+						editor.focused = true;
+						editor.onEscape = () => back();
+						editor.onSubmit = (voice) => {
+							try {
+								back(
+									normalizeGeminiVoiceSection(
+										{ voice },
+										context.getConfig().gemini,
+										true,
+									).voice,
+								);
+							} catch (error) {
+								context.reportError(error);
+							}
+						};
+						return {
+							render: (width) => [
+								...new Text(
+									context.theme.bold(
+										"Preset voice name or ID (blank uses Google default)",
+									),
+									2,
+									0,
+								).render(width),
+								"",
+								...editor.render(width),
+							],
+							invalidate: () => editor.invalidate(),
+							handleInput: (data) => editor.handleInput(data),
+						};
+					},
 					apply(value, current) {
-						const voice = GEMINI_VOICES.find((entry) => entry === value);
-						if (voice)
-							return { ...current, gemini: { ...current.gemini, voice } };
-						return undefined;
+						return {
+							...current,
+							gemini: normalizeGeminiVoiceSection(
+								{ voice: value },
+								current.gemini,
+								true,
+							),
+						};
 					},
 				},
 				{

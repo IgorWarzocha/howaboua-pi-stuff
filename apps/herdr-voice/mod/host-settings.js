@@ -29,7 +29,13 @@ const labels = {
 	delegationAcknowledgements: "Acknowledge delegated tasks",
 	forwardReasoningSummaries: "Forward reasoning summaries",
 };
-const textKeys = ["apiProvider", "speed", "language", "silenceSeconds"];
+const textKeys = [
+	"apiProvider",
+	"speed",
+	"language",
+	"silenceSeconds",
+	"voice",
+];
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const geminiContextModels = [
 	{ value: "current", label: "Current Pi model" },
@@ -288,16 +294,16 @@ export class HostSettings {
 				locked,
 			);
 		};
-		const field = (key) =>
+		const field = (key, label = labels[key]) =>
 			!data.editableKeys.includes(key)
 				? div()
 				: v_flex()
 						.w_full()
 						.gap(5)
-						.child(div().text_size(12).text_color(t.muted).child(labels[key]))
+						.child(div().text_size(12).text_color(t.muted).child(label))
 						.child(
 							Input.new(this.inputs[key])
-								.accessibility_label(labels[key])
+								.accessibility_label(label)
 								.disabled(locked)
 								.w_full()
 								.h(32)
@@ -398,7 +404,11 @@ export class HostSettings {
 				);
 		const codex = data && this.draft.model === "codex-live-1.1";
 		const voiceFields = () => {
-			if (data.provider === "gemini") return choice("voice", "voices");
+			if (data.provider === "gemini")
+				return field(
+					"voice",
+					"Preset voice name or ID (blank uses Google default)",
+				);
 			if (data.provider === "grok")
 				return row(
 					choice("voice", "voices"),

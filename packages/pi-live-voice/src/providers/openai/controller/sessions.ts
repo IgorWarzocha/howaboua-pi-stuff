@@ -1,4 +1,8 @@
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type {
+	ExtensionAPI,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
+import { voiceUsageSink } from "../../../shared/usage.ts";
 import type { VoiceAudioDiagnostics } from "../helper-protocol.ts";
 import type { OpenAIProviderConfig } from "../config-adapter.ts";
 import type { CodexVoiceAuth } from "../auth.ts";
@@ -9,6 +13,8 @@ import type { RealtimeVoiceEventDetails } from "../conversation/wire.ts";
 import type { CodexDictationSession } from "../dictation/session.ts";
 import { rewriteTaskDelegation } from "../task-delegation.ts";
 import type { RealtimeVoiceTurn } from "../turns.ts";
+import { realtimeRequestModel } from "../openai/constants.ts";
+import { observeOpenAIVoiceUsage } from "../usage.ts";
 
 interface SessionLifecycle<T> {
 	stillAuthorizing(): boolean;
@@ -34,6 +40,7 @@ interface DictationSessionLifecycle extends SessionLifecycle<CodexDictationSessi
 }
 
 export async function startControllerConversation(options: {
+	pi: ExtensionAPI;
 	ctx: ExtensionContext;
 	auth: CodexVoiceAuth;
 	config: OpenAIProviderConfig;
@@ -61,6 +68,7 @@ export async function startControllerConversation(options: {
 		await realtimePeer.close();
 		return;
 	}
+	const record = voiceUsageSink(options.pi, options.ctx);
 	let session!: RealtimeConversation;
 	session = new RealtimeConversation(
 		{
@@ -83,11 +91,22 @@ export async function startControllerConversation(options: {
 								taskDelegationModel: `${model.provider}/${model.id}`,
 							}
 						: options.config.voice;
-				return rewriteTaskDelegation(options.ctx, voice, turn, signal);
+				return rewriteTaskDelegation(options.ctx, voice, turn, signal, record);
 			},
 			onDelegationError: (error) =>
 				options.ctx.ui.notify(error.message, "error"),
 			onEvent: options.lifecycle.onEvent,
+			// Codex Live has no public token meter. API Live uses audio seconds
+			// with client delegation, so its Pi work is metered by Pi itself.
+			...(options.auth.realtime
+				? {
+						onUsageEvent: observeOpenAIVoiceUsage(
+							record,
+							options.config.voice.apiProvider,
+							realtimeRequestModel(options.config.voice.model),
+						),
+					}
+				: {}),
 		},
 		realtimePeer,
 		options.config.voice.model === "api-live-1.1"
@@ -132,6 +151,8 @@ export async function startControllerConversation(options: {
 }
 
 export async function startControllerDictation(options: {
+	pi: ExtensionAPI;
+	ctx: ExtensionContext;
 	auth: CodexVoiceAuth;
 	config: OpenAIProviderConfig;
 	lifecycle: DictationSessionLifecycle;
@@ -143,6 +164,10 @@ export async function startControllerDictation(options: {
 		onError: (error) => options.lifecycle.onError(session, error),
 		onStatus: options.lifecycle.onStatus,
 		onTranscript: options.lifecycle.onTranscript,
+		onUsageEvent: observeOpenAIVoiceUsage(
+			voiceUsageSink(options.pi, options.ctx),
+			"openai-codex",
+		),
 	});
 	options.lifecycle.onCreated(session);
 	await session.start(options.auth, options.config);

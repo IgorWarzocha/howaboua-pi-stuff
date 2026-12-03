@@ -105,7 +105,7 @@ export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
     })), grok.config.contextModel);
     fillSelect('grokContextReasoning', grok.contextReasoningLevels.map((l) => ({ value:l, label:l })), grok.config.contextReasoning);
     const gemini = data.gemini;
-    fillSelect('geminiVoice', gemini.voices.map((voice) => ({ value:voice, label:voice })), gemini.config.voice);
+    form.elements.namedItem('geminiVoice').value = gemini.config.voice;
     fillSelect('geminiContextModel', [{ value:'current', label:'Current Pi model' }, { value:'off', label:'Off' }], gemini.config.contextModel);
 
     updateProviderVisibility();
