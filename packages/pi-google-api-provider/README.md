@@ -1,12 +1,12 @@
-# Gemini Interactions for Pi
+# Pi Google API Provider
 
 Use Gemini 4 Hydrogen, Neon or Carbon through Google's Interactions API. Pi's mid-conversation system messages become native developer updates on user turns.
 
 From the monorepo root, with `GEMINI_API_KEY` set:
 
 ```sh
-bun run --cwd packages/pi-google-interactions build
-./node_modules/.bin/pi -e ./packages/pi-google-interactions/dist/index.js \
+bun run --cwd packages/pi-google-api-provider build
+./node_modules/.bin/pi -e ./packages/pi-google-api-provider/dist/index.js \
   --model google-interactions/gemini-4-hydrogen
 ```
 

@@ -64,7 +64,7 @@
 			"entry": ["src/index.ts"],
 			"project": ["src/**/*.ts"],
 		},
-		"packages/pi-google-interactions": {
+		"packages/pi-google-api-provider": {
 			"entry": ["src/index.ts"],
 			"project": ["src/**/*.ts"],
 		},

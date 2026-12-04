@@ -419,8 +419,8 @@
         "@howaboua/pi-codex-conversion",
       ],
     },
-    "packages/pi-google-interactions": {
-      "name": "@howaboua/pi-google-interactions",
+    "packages/pi-google-api-provider": {
+      "name": "@howaboua/pi-google-api-provider",
       "version": "0.0.0",
       "dependencies": {
         "@earendil-works/pi-schema": "1.8.0",
@@ -961,7 +961,7 @@
 
     "@howaboua/pi-github-watch": ["@howaboua/pi-github-watch@workspace:packages/pi-github-watch"],
 
-    "@howaboua/pi-google-interactions": ["@howaboua/pi-google-interactions@workspace:packages/pi-google-interactions"],
+    "@howaboua/pi-google-api-provider": ["@howaboua/pi-google-api-provider@workspace:packages/pi-google-api-provider"],
 
     "@howaboua/pi-gpt-switcher": ["@howaboua/pi-gpt-switcher@workspace:packages/pi-gpt-switcher"],
 
