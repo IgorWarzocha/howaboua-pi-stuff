@@ -3,11 +3,6 @@ import { registerHostedResults } from "./results.ts";
 
 const declarations = [
 	{ type: "web_search", enable_image_understanding: true },
-	{
-		type: "x_search",
-		enable_image_understanding: true,
-		enable_video_understanding: true,
-	},
 	{ type: "image_generation", action: "generate" },
 ] as const;
 
@@ -37,7 +32,7 @@ export default function xaiHosted(pi: ExtensionAPI) {
 			if (index === -1) tools.push(tool);
 			else {
 				const prior = tools[index];
-				// Respect existing domain/account restrictions and generation policy.
+				// Preserve existing domain restrictions and generation policy.
 				if (tool.type !== "image_generation" && isObject(prior))
 					tools[index] = { ...prior, ...tool };
 			}

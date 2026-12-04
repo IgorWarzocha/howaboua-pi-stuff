@@ -9,7 +9,7 @@ bun run --cwd packages/pi-xai-hosted build
 ./node_modules/.bin/pi -e ./packages/pi-xai-hosted/dist/index.js --model xai/grok-4.7
 ```
 
-With the extension loaded, Grok can browse the web, inspect images it finds on pages and images or videos in X posts, and generate new images. No command is needed.
+With the extension loaded, Grok can browse the web, inspect images it finds on pages, and generate new images. No command is needed.
 
 Generated JPEGs are saved under `xai-hosted-images/` in Pi’s agent directory. The conversation keeps the file paths and citation URLs, not the image bytes.
 
