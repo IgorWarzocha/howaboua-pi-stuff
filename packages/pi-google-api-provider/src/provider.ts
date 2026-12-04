@@ -1,47 +1,47 @@
-// Adapted from Pi's Google provider v1.7.0. See NOTICE.
-import {
-	createProvider,
-	envApiKeyAuth,
-	type FetchFunction,
-	type Provider,
-} from "@earendil-works/pi-ai";
-import { getBuiltinModels } from "@earendil-works/pi-ai/providers/all";
+import type { FetchFunction } from "@earendil-works/pi-ai";
+import { googleGenerativeAIApi } from "@earendil-works/pi-ai/compat";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { GoogleSearch } from "./google-search.ts";
+import {
+	generateContentApi,
+	googleProviderId,
+	interactionsWireModel,
+	isInteractionsModel,
+} from "./model.ts";
 import { createInteractionsApi } from "./stream.ts";
 import type { ResolveMedia } from "./view-media.ts";
 
-export const googleInteractionsId = "google-interactions";
-const baseUrl = "https://generativelanguage.googleapis.com/v1beta";
-const supportedModels = new Set([
-	"gemini-4-hydrogen",
-	"gemini-4-neon",
-	"gemini-4-carbon",
-]);
-
-export function createGoogleInteractionsProvider(
+export function registerGoogleInteractionsProvider(
+	pi: ExtensionAPI,
 	options: {
 		fetch?: FetchFunction;
 		googleSearch?: GoogleSearch;
 		resolveMedia?: ResolveMedia;
 	} = {},
-): Provider<typeof googleInteractionsId> & { close(): void } {
-	const id = googleInteractionsId;
+) {
 	const lifetime = new AbortController();
-	const api = createInteractionsApi(baseUrl, lifetime.signal, options);
-	const provider = createProvider({
-		id,
-		name: "Gemini Interactions",
-		baseUrl,
-		auth: { apiKey: envApiKeyAuth("Gemini API key", ["GEMINI_API_KEY"]) },
-		models: getBuiltinModels("google")
-			.filter((model) => supportedModels.has(model.id))
-			.map(({ compat: _compat, ...model }) => ({
-				...model,
-				provider: id,
-				baseUrl,
-				api: id,
-			})),
-		api,
+	const interactions = createInteractionsApi(lifetime.signal, options);
+	const native = googleGenerativeAIApi();
+	pi.registerProvider(googleProviderId, {
+		api: generateContentApi,
+		// No model overrides: Pi still owns its live Google catalog, credentials
+		// and models.json configuration. This hook sees the composed model.
+		streamSimple(model, context, options) {
+			// Pi dispatches both stream entry points here. Explicit native
+			// thinking controls have no lossless Interactions equivalent.
+			if (options && "thinking" in options && options.thinking !== undefined)
+				return native.stream(model, context, options);
+			if (isInteractionsModel(model))
+				return interactions.streamSimple(
+					interactionsWireModel(model),
+					context,
+					options,
+				);
+			// Native "any" tool choice also belongs to the full API.
+			const toolChoice: unknown = options?.toolChoice;
+			if (toolChoice === "any") return native.stream(model, context, options);
+			return native.streamSimple(model, context, options);
+		},
 	});
-	return Object.assign(provider, { close: () => lifetime.abort() });
+	pi.on("session_shutdown", () => lifetime.abort());
 }

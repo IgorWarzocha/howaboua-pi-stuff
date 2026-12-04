@@ -2,6 +2,7 @@
 import {
 	type AssistantMessage,
 	type AssistantMessageEventStream,
+	type Api,
 	clampThinkingLevel,
 	createAssistantMessageEventStream,
 	type FetchFunction,
@@ -22,20 +23,20 @@ import {
 import { getIdentityHeaders } from "@earendil-works/pi-ai/utils/identity";
 import { retryProviderRequest } from "@earendil-works/pi-ai/utils/provider-retry";
 import { collectGroundingLinks, type GoogleSearch } from "./google-search.ts";
+import { interactionsApi } from "./model.ts";
 import { consumeInteraction, record } from "./stream-events.ts";
 import { convertTranscript } from "./transcript.ts";
 import type { ResolveMedia } from "./view-media.ts";
 
-type InteractionModel = Model<"google-interactions">;
+type InteractionModel = Model<Api>;
 type GoogleOptions = StreamOptions & {
-	toolChoice?: "auto" | "none" | "any";
+	toolChoice?: unknown;
 	thinkingLevel?: string;
 	includeThoughts?: boolean;
 	deferred?: unknown;
 };
 
 export function createInteractionsApi(
-	baseUrl: string,
 	lifetime: AbortSignal,
 	{
 		fetch,
@@ -66,7 +67,7 @@ export function createInteractionsApi(
 		const output: AssistantMessage = {
 			role: "assistant",
 			content: [],
-			api: "google-interactions",
+			api: interactionsApi,
 			provider: model.provider,
 			model: model.id,
 			usage: {
@@ -132,13 +133,16 @@ export function createInteractionsApi(
 			response = await retryProviderRequest(
 				async () => {
 					signal.throwIfAborted();
-					const result = await send(`${baseUrl}/interactions`, {
-						method: "POST",
-						headers,
-						body: serialized,
-						signal,
-						redirect: "error",
-					});
+					const result = await send(
+						`${model.baseUrl.replace(/\/+$/, "")}/interactions`,
+						{
+							method: "POST",
+							headers,
+							body: serialized,
+							signal,
+							redirect: "error",
+						},
+					);
 					if (result.ok) return result;
 					const errorBody = await readError(result);
 					throw Object.assign(new Error(errorBody), {

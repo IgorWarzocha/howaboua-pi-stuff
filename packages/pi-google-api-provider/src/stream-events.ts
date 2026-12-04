@@ -1,4 +1,5 @@
 import {
+	type Api,
 	type AssistantMessage,
 	type AssistantMessageEventStream,
 	calculateCost,
@@ -61,7 +62,7 @@ function text(value: unknown, field: string) {
 
 function usage(
 	source: WireRecord,
-	model: Model<"google-interactions">,
+	model: Model<Api>,
 ): AssistantMessage["usage"] {
 	const count = (field: string) => {
 		const value = source[field];
@@ -89,7 +90,7 @@ export async function consumeInteraction(
 	body: ReadableStream<Uint8Array>,
 	stream: AssistantMessageEventStream,
 	output: AssistantMessage,
-	model: Model<"google-interactions">,
+	model: Model<Api>,
 	options: StreamOptions,
 	signal: AbortSignal,
 	grounding: Grounding,
@@ -130,7 +131,7 @@ export async function consumeInteraction(
 function interactionEvents(
 	stream: AssistantMessageEventStream,
 	partial: AssistantMessage,
-	model: Model<"google-interactions">,
+	model: Model<Api>,
 	grounding: Grounding,
 ) {
 	const active = new Map<number, ActiveStep | SearchStep>();

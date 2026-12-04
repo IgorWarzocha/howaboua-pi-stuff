@@ -7,6 +7,7 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { obj, str } from "@earendil-works/pi-schema";
+import { isInteractionsModel } from "./model.ts";
 
 const name = "view_media";
 const oldName = "view_image";
@@ -39,7 +40,7 @@ export type NativeMedia = {
 };
 type MediaEntry = { media: NativeMedia; bytes: number };
 
-export function registerViewMedia(pi: ExtensionAPI, providerId: string) {
+export function registerViewMedia(pi: ExtensionAPI) {
 	const cache = new Map<string, MediaEntry>();
 	let bytes = 0;
 	let closed = false;
@@ -68,7 +69,7 @@ export function registerViewMedia(pi: ExtensionAPI, providerId: string) {
 		context = ctx;
 		const current = pi.getActiveTools();
 		const active =
-			ctx.model?.provider === providerId &&
+			isInteractionsModel(ctx.model) &&
 			pi.getAllTools().some((tool) => tool.name === name);
 		const next = current.filter((tool) =>
 			active ? tool !== oldName : tool !== name,
@@ -108,7 +109,7 @@ export function registerViewMedia(pi: ExtensionAPI, providerId: string) {
 		defaultActive: false,
 		prepareLoadout({ declared }) {
 			if (
-				context?.model?.provider !== providerId ||
+				!isInteractionsModel(context?.model) ||
 				!declared.some((tool) => tool.name === oldName)
 			)
 				return;
@@ -124,9 +125,9 @@ export function registerViewMedia(pi: ExtensionAPI, providerId: string) {
 			return { hiddenDeclarations: [oldName] };
 		},
 		execute: async (_id, { path }, signal, _onUpdate, ctx) => {
-			if (closed || ctx.model?.provider !== providerId)
+			if (closed || !isInteractionsModel(ctx.model))
 				throw new Error(
-					"view_media requires an active Gemini Interactions model",
+					"view_media requires Hydrogen, Neon or Carbon on Google AI Studio.",
 				);
 			if (!path.trim()) throw new Error("Provide a media file path");
 			const file = resolve(ctx.cwd, path);

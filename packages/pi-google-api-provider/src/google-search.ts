@@ -2,6 +2,7 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
+import { isInteractionsModel } from "./model.ts";
 
 type Link = { url: string; label: string };
 type GroundingLinks = { sources: Link[]; suggestions: Link[] };
@@ -18,30 +19,38 @@ const sourceLimit = 9;
 const suggestionLimit = 5;
 
 export function registerGoogleSearch(pi: ExtensionAPI): GoogleSearch {
-	let ui: ExtensionContext["ui"] | undefined;
+	let context: ExtensionContext | undefined;
 	let enabled = false;
 	let displayed = emptyLinks();
 
 	function clearLinks() {
 		displayed = emptyLinks();
-		ui?.setWidget(sourceWidget, undefined);
-		ui?.setWidget(suggestionWidget, undefined);
+		context?.ui.setWidget(sourceWidget, undefined);
+		context?.ui.setWidget(suggestionWidget, undefined);
 	}
 
 	pi.on("session_start", (_event, ctx) => {
-		ui = ctx.hasUI ? ctx.ui : undefined;
+		context = ctx.hasUI ? ctx : undefined;
 		enabled = false;
 		clearLinks();
 	});
+	pi.on("model_select", clearLinks);
 	pi.on("session_tree", clearLinks);
 	pi.on("before_agent_start", clearLinks);
 	pi.on("session_shutdown", () => {
 		clearLinks();
-		ui = undefined;
+		context = undefined;
 	});
 	pi.registerCommand("google-search", {
 		description: "Toggle Gemini Google Search grounding for this session",
 		handler: async (args, ctx) => {
+			if (!isInteractionsModel(ctx.model)) {
+				ctx.ui.notify(
+					"Google Search requires Hydrogen, Neon or Carbon on Google AI Studio.",
+					"warning",
+				);
+				return;
+			}
 			const mode = args.trim();
 			if (mode === "on" || mode === "off") {
 				enabled = mode === "on";
@@ -57,9 +66,10 @@ export function registerGoogleSearch(pi: ExtensionAPI): GoogleSearch {
 	});
 
 	return {
-		enabled: () => enabled && ui !== undefined,
+		enabled: () => enabled && isInteractionsModel(context?.model),
 		publish(links) {
-			if (!ui) return;
+			const ui = context?.ui;
+			if (!ui || !isInteractionsModel(context?.model)) return;
 			if (links.sources.length) {
 				for (const link of links.sources)
 					appendLink(displayed.sources, link, sourceLimit + 1);

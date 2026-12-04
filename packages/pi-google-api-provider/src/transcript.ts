@@ -1,5 +1,6 @@
 // Adapted from Pi's Google message conversion and tool schema preparation. See NOTICE.
 import {
+	type Api,
 	declarationsEqual,
 	getInitialSystemMessage,
 	getSystemMessageText,
@@ -7,6 +8,7 @@ import {
 	type Message,
 	type Model,
 	renderSystemMessageUpdate,
+	resolveTranscript,
 	type SystemMessage,
 	type TextContent,
 	type Tool,
@@ -72,7 +74,7 @@ function toContent(
 
 function assistantSteps(
 	message: Extract<Message, { role: "assistant" }>,
-	model: Model<"google-interactions">,
+	model: Model<Api>,
 ): InputStep[] {
 	const steps: InputStep[] = [];
 	const foreign =
@@ -112,11 +114,17 @@ function assistantSteps(
 
 /** Buffer one pending user turn. Gemini requires its sole system_input to precede user_input. */
 export function convertTranscript(
-	model: Model<"google-interactions">,
+	model: Model<Api>,
 	context: TranscriptContext,
 	resolveMedia?: ResolveMedia,
 ) {
-	const messages = transformMessages(context.messages, model, (id) =>
+	const compat = model.compat;
+	const supportsUpdates =
+		compat && "supportsMidConvoSystemMessages" in compat
+			? (compat.supportsMidConvoSystemMessages ?? true)
+			: true;
+	const transcript = resolveTranscript(context, supportsUpdates);
+	const messages = transformMessages(transcript.messages, model, (id) =>
 		id.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64),
 	);
 	const initial = getInitialSystemMessage(messages);
