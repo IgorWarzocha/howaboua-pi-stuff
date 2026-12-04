@@ -22,7 +22,10 @@ import {
 } from "@earendil-works/pi-ai/utils/headers";
 import { getIdentityHeaders } from "@earendil-works/pi-ai/utils/identity";
 import { retryProviderRequest } from "@earendil-works/pi-ai/utils/provider-retry";
-import { collectGroundingLinks, type GoogleSearch } from "./google-search.ts";
+import {
+	collectGroundingLinks,
+	type PublishGroundingLinks,
+} from "./google-search.ts";
 import { interactionsApi } from "./model.ts";
 import { consumeInteraction, record } from "./stream-events.ts";
 import { convertTranscript } from "./transcript.ts";
@@ -40,11 +43,11 @@ export function createInteractionsApi(
 	lifetime: AbortSignal,
 	{
 		fetch,
-		googleSearch,
+		publishGroundingLinks,
 		resolveMedia,
 	}: {
 		fetch?: FetchFunction;
-		googleSearch?: GoogleSearch;
+		publishGroundingLinks?: PublishGroundingLinks;
 		resolveMedia?: ResolveMedia;
 	},
 ) {
@@ -99,13 +102,7 @@ export function createInteractionsApi(
 				throw new Error(
 					"Gemini Interactions does not support deferred generation",
 				);
-			const request = buildParams(
-				model,
-				context,
-				options,
-				googleSearch?.enabled() ?? false,
-				resolveMedia,
-			);
+			const request = buildParams(model, context, options, resolveMedia);
 			const payload = await options.onPayload?.(request, model);
 			const body = record(payload === undefined ? request : payload);
 			if (
@@ -182,7 +179,7 @@ export function createInteractionsApi(
 				grounding,
 			);
 			signal.throwIfAborted();
-			googleSearch?.publish(grounding.links);
+			publishGroundingLinks?.(grounding.links);
 			output.stopReason = reason;
 			stream.push({ type: "done", reason, message: output });
 		} catch (error) {
@@ -223,7 +220,6 @@ function buildParams(
 	model: InteractionModel,
 	context: TranscriptContext,
 	options: GoogleOptions,
-	googleSearchEnabled: boolean,
 	resolveMedia: ResolveMedia | undefined,
 ) {
 	const toolChoice = options.toolChoice;
@@ -237,8 +233,7 @@ function buildParams(
 			"Gemini Interactions supports auto, none and any tool choice",
 		);
 	const transcript = convertTranscript(model, context, resolveMedia);
-	const offerSearch =
-		googleSearchEnabled && (toolChoice === undefined || toolChoice === "auto");
+	const offerSearch = toolChoice === undefined || toolChoice === "auto";
 	return {
 		model: model.id,
 		...transcript,

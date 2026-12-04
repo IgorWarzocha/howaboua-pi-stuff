@@ -1,7 +1,7 @@
 import type { FetchFunction } from "@earendil-works/pi-ai";
 import { googleGenerativeAIApi } from "@earendil-works/pi-ai/compat";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import type { GoogleSearch } from "./google-search.ts";
+import type { PublishGroundingLinks } from "./google-search.ts";
 import {
 	generateContentApi,
 	googleProviderId,
@@ -15,7 +15,7 @@ export function registerGoogleInteractionsProvider(
 	pi: ExtensionAPI,
 	options: {
 		fetch?: FetchFunction;
-		googleSearch?: GoogleSearch;
+		publishGroundingLinks?: PublishGroundingLinks;
 		resolveMedia?: ResolveMedia;
 	} = {},
 ) {

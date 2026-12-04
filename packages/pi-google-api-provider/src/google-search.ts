@@ -7,10 +7,7 @@ import { isInteractionsModel } from "./model.ts";
 type Link = { url: string; label: string };
 type GroundingLinks = { sources: Link[]; suggestions: Link[] };
 
-export type GoogleSearch = {
-	enabled(): boolean;
-	publish(links: GroundingLinks): void;
-};
+export type PublishGroundingLinks = (links: GroundingLinks) => void;
 
 const emptyLinks = (): GroundingLinks => ({ sources: [], suggestions: [] });
 const sourceWidget = "google-interactions-sources";
@@ -18,9 +15,10 @@ const suggestionWidget = "google-interactions-search-suggestions";
 const sourceLimit = 9;
 const suggestionLimit = 5;
 
-export function registerGoogleSearch(pi: ExtensionAPI): GoogleSearch {
+export function registerGroundingWidgets(
+	pi: ExtensionAPI,
+): PublishGroundingLinks {
 	let context: ExtensionContext | undefined;
-	let enabled = false;
 	let displayed = emptyLinks();
 
 	function clearLinks() {
@@ -31,7 +29,6 @@ export function registerGoogleSearch(pi: ExtensionAPI): GoogleSearch {
 
 	pi.on("session_start", (_event, ctx) => {
 		context = ctx.hasUI ? ctx : undefined;
-		enabled = false;
 		clearLinks();
 	});
 	pi.on("model_select", clearLinks);
@@ -41,56 +38,29 @@ export function registerGoogleSearch(pi: ExtensionAPI): GoogleSearch {
 		clearLinks();
 		context = undefined;
 	});
-	pi.registerCommand("google-search", {
-		description: "Toggle Gemini Google Search grounding for this session",
-		handler: async (args, ctx) => {
-			if (!isInteractionsModel(ctx.model)) {
-				ctx.ui.notify(
-					"Google Search requires Hydrogen, Neon or Carbon on Google AI Studio.",
-					"warning",
-				);
-				return;
-			}
-			const mode = args.trim();
-			if (mode === "on" || mode === "off") {
-				enabled = mode === "on";
-			} else if (mode) {
-				ctx.ui.notify("Usage: /google-search on|off", "warning");
-				return;
-			}
-			ctx.ui.notify(
-				`Google Search grounding: ${enabled ? "on" : "off"}`,
-				"info",
+	return (links) => {
+		const ui = context?.ui;
+		if (!ui || !isInteractionsModel(context?.model)) return;
+		if (links.sources.length) {
+			for (const link of links.sources)
+				appendLink(displayed.sources, link, sourceLimit + 1);
+			const title =
+				displayed.sources.length > sourceLimit
+					? `Sources (first ${sourceLimit})`
+					: "Sources";
+			ui.setWidget(
+				sourceWidget,
+				linkLines(title, displayed.sources.slice(0, sourceLimit)),
 			);
-		},
-	});
-
-	return {
-		enabled: () => enabled && isInteractionsModel(context?.model),
-		publish(links) {
-			const ui = context?.ui;
-			if (!ui || !isInteractionsModel(context?.model)) return;
-			if (links.sources.length) {
-				for (const link of links.sources)
-					appendLink(displayed.sources, link, sourceLimit + 1);
-				const title =
-					displayed.sources.length > sourceLimit
-						? `Sources (first ${sourceLimit})`
-						: "Sources";
-				ui.setWidget(
-					sourceWidget,
-					linkLines(title, displayed.sources.slice(0, sourceLimit)),
-				);
-			}
-			if (links.suggestions.length) {
-				for (const link of links.suggestions)
-					appendLink(displayed.suggestions, link, suggestionLimit);
-				ui.setWidget(
-					suggestionWidget,
-					linkLines("Google Search Suggestions", displayed.suggestions),
-				);
-			}
-		},
+		}
+		if (links.suggestions.length) {
+			for (const link of links.suggestions)
+				appendLink(displayed.suggestions, link, suggestionLimit);
+			ui.setWidget(
+				suggestionWidget,
+				linkLines("Google Search Suggestions", displayed.suggestions),
+			);
+		}
 	};
 }
 

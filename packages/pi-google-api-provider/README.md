@@ -22,11 +22,13 @@ Media bytes stay in a bounded session cache rather than Pi's session log. Gemini
 
 ## Google Search
 
-Search starts off in every session. In interactive Pi, run `/google-search on` to let Gemini search when it needs to, or `/google-search off` to disable it. Run `/google-search` to check. Sources and Google Search Suggestions appear above the editor. Links are not saved in chat history.
+Gemini can search Google when it needs to on Interactions requests. Sources and Google Search Suggestions appear above the interactive editor. Links are not saved in chat history.
 
-[Google bills for executed searches](https://aistudio.google.com/docs/google-search#pricing). Enabling the tool can add input tokens even when Gemini doesn't search. Google [retains grounding data for 30 days](https://aistudio.google.com/docs/terms#grounding-with-google-search), even with `store: false`.
+[Google bills for executed searches](https://aistudio.google.com/docs/google-search#pricing). Offering Search can add input tokens even when Gemini doesn't search. Google [retains grounding data for 30 days](https://aistudio.google.com/docs/terms#grounding-with-google-search), even with `store: false`.
 
 ## SDK callers
+
+Interactions requests with an explicit `none` or `any` tool choice omit Google Search.
 
 Explicit Google `thinking` options use GenerateContent, including on Hydrogen, Neon and Carbon. Pi 1.8 sends both full-stream and simple-stream calls through the same extension hook. On the GenerateContent route, a raw SDK call that omits thinking options gets Pi’s simple-stream thinking default rather than Google’s server default. Ordinary Pi chat already uses the simple-stream path.
 
