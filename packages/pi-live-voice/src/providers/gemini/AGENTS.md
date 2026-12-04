@@ -2,4 +2,5 @@
 - A checkpoint is not a delivery receipt. Warn about recent input that may be missing and non-silent microphone audio discarded during reconnect. Never replay ambiguous inputs to mask loss.
 - After `interrupted`, the cancelled reply's `turnComplete` is not the caller's turn boundary. Do not start spoken Pi updates there. Keep updates queued during the caller's turn and deliver them as background.
 - Verified reasoning summaries and routine progress use background client content even during active turns. Completed Pi outcomes replace only the current-outcome appendix in the system instructions; keep the base prompt across updates and reconnects. Coalesce pending outcome speech without replaying it after interruption.
+- Hang-up waits for farewell output and the media owner's drain. Caller activity cancels the request; serialize drain markers across cancelled and renewed hang-ups.
 - Transcribe Live uses manual VAD. Finish waits for finalized inputTranscription, not turnComplete. Interim hypotheses are preview only.

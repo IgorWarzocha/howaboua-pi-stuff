@@ -1,5 +1,19 @@
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import type { RealtimeAudio } from "../../shared/pcm-audio.ts";
+
+export const GEMINI_STATUS = "voice-gemini";
+
+export interface GeminiModeRun {
+	ctx: ExtensionContext;
+	audio: RealtimeAudio;
+	abort: AbortController;
+	started: boolean;
+	unexpectedError?: Error;
+	cleanup?: Promise<void>;
+}
+
 /** One capture owner. Abort the current run immediately, then await it before installing another. */
-export class GeminiModeQueue<Run extends { unexpectedError?: Error }> {
+export class GeminiModeQueue<Run extends GeminiModeRun> {
 	private run: Run | undefined;
 	private operation: Promise<unknown> = Promise.resolve();
 	private generation = 0;

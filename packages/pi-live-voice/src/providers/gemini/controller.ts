@@ -3,33 +3,30 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { ActiveVoiceGuard } from "../../active-owner.ts";
-import { appendDictationToEditor } from "../../shared/dictation-draft.ts";
 import type { PcmHandoffController } from "../../shared/pcm-handoff/controller.ts";
 import type { GeminiVoiceSection } from "../../types.ts";
 import type { RealtimeAudio } from "../../shared/pcm-audio.ts";
 import { resolveGeminiApiKey } from "./auth.ts";
+import { GeminiConversation } from "./conversation.ts";
 import {
-	GeminiConversation,
 	prepareGeminiConversation,
 	type PreparedGeminiConversation,
-} from "./conversation.ts";
-import { GeminiDictation } from "./dictation.ts";
+} from "./conversation-context.ts";
+import {
+	GeminiDictationRun,
+	type GeminiDictationStart,
+} from "./dictation-run.ts";
 import {
 	GeminiHandoffSelection,
 	type TransferableCall,
 } from "./handoff-selection.ts";
-import { GeminiModeQueue } from "./mode-queue.ts";
+import {
+	GeminiModeQueue,
+	type GeminiModeRun,
+	GEMINI_STATUS,
+} from "./mode-queue.ts";
 
-interface RunBase {
-	ctx: ExtensionContext;
-	audio: RealtimeAudio;
-	abort: AbortController;
-	started: boolean;
-	unexpectedError?: Error;
-	cleanup?: Promise<void>;
-}
-
-interface CallRun extends RunBase, TransferableCall {
+interface CallRun extends GeminiModeRun, TransferableCall {
 	kind: "conversation";
 	conversation: GeminiConversation;
 	status: "connecting" | "listening" | "speaking" | "reconnecting";
@@ -40,15 +37,7 @@ interface CallRun extends RunBase, TransferableCall {
 	onEnded?(error?: Error): void;
 }
 
-interface DictationRun extends RunBase {
-	kind: "dictation";
-	dictation: GeminiDictation;
-	local: boolean;
-	finishing?: Promise<string>;
-	onError?(error: Error): void;
-}
-
-type Run = CallRun | DictationRun;
+type Run = CallRun | GeminiDictationRun;
 type PreparedGeminiHandoff = PreparedGeminiConversation & { key: string };
 type HandoffController = PcmHandoffController<
 	GeminiVoiceSection,
@@ -71,7 +60,6 @@ type CallStart = Pick<
 	alternateVoice?: boolean;
 	inputMuted?: boolean;
 };
-const STATUS = "voice-gemini";
 
 function asError(error: unknown): Error {
 	return error instanceof Error ? error : new Error(String(error));
@@ -130,7 +118,7 @@ export class GeminiController implements HandoffController {
 			: undefined;
 	}
 
-	get dictation(): DictationRun | undefined {
+	get dictation(): GeminiDictationRun | undefined {
 		const run = this.modes.current;
 		return run?.kind === "dictation" && !run.abort.signal.aborted
 			? run
@@ -181,6 +169,9 @@ export class GeminiController implements HandoffController {
 							}
 						},
 						fail: (error) => this.fail(run, error),
+						end: () => {
+							if (this.call === run) void this.closeInBackground(run);
+						},
 						warn: (message) => ctx.ui.notify(message, "warning"),
 						recoveryNotice: (message) => {
 							if (this.call !== run) return;
@@ -222,40 +213,17 @@ export class GeminiController implements HandoffController {
 		);
 	}
 
-	async startDictation(options: {
-		ctx: ExtensionContext;
-		audio: RealtimeAudio;
-		local: boolean;
-		onPartial?(text: string): void;
-		onError?(error: Error): void;
-	}): Promise<DictationRun> {
+	async startDictation(
+		options: GeminiDictationStart,
+	): Promise<GeminiDictationRun> {
 		return this.activate(options.ctx, async (key) => {
-			const { ctx } = options;
-			const run: DictationRun = {
-				...options,
-				kind: "dictation",
-				abort: new AbortController(),
-				started: false,
-				dictation: new GeminiDictation({
-					key,
-					onPartial: (text) => {
-						if (this.dictation !== run) return;
-						if (run.local)
-							ctx.ui.setWidget(
-								STATUS,
-								text ? ["Dictation: " + text] : undefined,
-							);
-						options.onPartial?.(text);
-					},
-					onError: (error) => this.fail(run, error),
-				}),
-			};
+			const run = new GeminiDictationRun(options, key, {
+				current: (candidate) => this.dictation === candidate,
+				fail: (candidate, error) => this.fail(candidate, error),
+				close: (candidate) => this.close(candidate),
+			});
 			this.modes.install(run);
-			if (run.local) ctx.ui.setStatus(STATUS, "Gemini dictation: connecting");
-			await run.dictation.ready;
-			await this.startAudio(run, (pcm) => run.dictation.appendAudio(pcm));
-			run.started = true;
-			if (run.local) ctx.ui.setStatus(STATUS, "Gemini dictation: recording");
+			await run.start((receive) => this.startAudio(run, receive));
 			return run;
 		});
 	}
@@ -276,14 +244,6 @@ export class GeminiController implements HandoffController {
 		} catch (error) {
 			this.fail(run, error);
 		}
-	}
-
-	finishDictation(run: DictationRun): Promise<string> {
-		if (run.finishing) return run.finishing;
-		if (this.dictation !== run) return Promise.resolve("");
-		if (!run.started) return this.close(run).then(() => "");
-		run.finishing = this.finish(run);
-		return run.finishing;
 	}
 
 	async stop(): Promise<void> {
@@ -442,26 +402,6 @@ export class GeminiController implements HandoffController {
 		run.abort.signal.throwIfAborted();
 	}
 
-	private async finish(run: DictationRun): Promise<string> {
-		try {
-			if (run.local)
-				run.ctx.ui.setStatus(STATUS, "Gemini dictation: finishing");
-			const [transcript] = await Promise.all([
-				run.dictation.finish(),
-				run.audio.close(),
-			]);
-			if (run.abort.signal.aborted) return "";
-			if (run.local) appendDictationToEditor(run.ctx, transcript);
-			return transcript;
-		} catch (error) {
-			if (run.abort.signal.aborted && !run.unexpectedError) return "";
-			this.salvageLocalDictation(run);
-			throw run.unexpectedError ?? error;
-		} finally {
-			await this.close(run);
-		}
-	}
-
 	private fail(run: Run, error: unknown): void {
 		if (
 			this.modes.current !== run ||
@@ -493,7 +433,7 @@ export class GeminiController implements HandoffController {
 			...(retainAudio ? [] : [run.audio.close()]),
 		]).then((result) => {
 			this.modes.release(run);
-			run.ctx.ui.setStatus(STATUS, undefined);
+			run.ctx.ui.setStatus(GEMINI_STATUS, undefined);
 			if (run.kind === "conversation" && run.started) {
 				this.pi.appendEntry("voice-pcm-lifecycle", { state: "ended" });
 				if (!retainAudio) {
@@ -501,16 +441,7 @@ export class GeminiController implements HandoffController {
 					else if (run.unexpectedError)
 						run.ctx.ui.notify(run.unexpectedError.message, "error");
 				}
-			} else if (run.kind === "dictation") {
-				if (run.local) run.ctx.ui.setWidget(STATUS, undefined);
-				if (run.started && run.unexpectedError && !run.finishing) {
-					if (run.onError) run.onError(run.unexpectedError);
-					else {
-						this.salvageLocalDictation(run);
-						run.ctx.ui.notify(run.unexpectedError.message, "error");
-					}
-				}
-			}
+			} else if (run.kind === "dictation") run.closed();
 			for (const settled of result) {
 				if (settled.status === "rejected") throw settled.reason;
 			}
@@ -520,19 +451,10 @@ export class GeminiController implements HandoffController {
 
 	private publishCall(run: CallRun): void {
 		run.ctx.ui.setStatus(
-			STATUS,
+			GEMINI_STATUS,
 			"Gemini: " + run.status + (run.muted ? " · mic muted" : ""),
 		);
 		run.onStatus?.(run.status);
 		this.publishHandoffState();
-	}
-
-	private salvageLocalDictation(run: DictationRun): void {
-		if (!run.local || !run.dictation.finalizedText) return;
-		appendDictationToEditor(run.ctx, run.dictation.finalizedText);
-		run.ctx.ui.notify(
-			"Kept the finalized portion of Gemini dictation in the editor",
-			"warning",
-		);
 	}
 }

@@ -71,8 +71,7 @@ export function createGeminiLanBridge(
 			});
 			return {
 				append: (pcm) => audio.pushAudio(pcm),
-				finish: async () =>
-					(await controller.finishDictation(run)).trim() || undefined,
+				finish: async () => (await run.finish()).trim() || undefined,
 				cancel: () => controller.stopRun(run),
 			};
 		},

@@ -15,10 +15,10 @@ export function realtimeContextTransition(
 	reason: "threshold" | "overflow" | "rollover",
 ): string {
 	return reason === "rollover"
-		? "I'm moving to a fresh context window and carrying our conversation forward. Briefly acknowledge this in your natural voice."
+		? "The conversation is moving to a fresh context window with its context preserved. Briefly tell the caller in your own words."
 		: reason === "overflow"
-			? "The conversation exceeded its context limit and is being compacted. The interrupted work will continue automatically afterward. Please announce this briefly in your natural voice."
-			: "The conversation is being compacted. Please announce this briefly in your natural voice.";
+			? "The conversation exceeded its context limit. Context is being condensed and the interrupted work will resume automatically. Briefly tell the caller in your own words."
+			: "Conversation context is being condensed. Briefly tell the caller in your own words.";
 }
 
 // Public Realtime supplies conversation context alongside its task. Codex Live's

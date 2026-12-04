@@ -51,7 +51,7 @@ export function createGeminiVoiceRuntime(
 	};
 	const finishLocalDictation = async () => {
 		const run = controller.dictation;
-		if (run?.local) await controller.finishDictation(run);
+		if (run?.local) await run.finish();
 	};
 	const toggleDictation = async (ctx: ExtensionContext) => {
 		if (controller.dictation?.local) await finishLocalDictation();

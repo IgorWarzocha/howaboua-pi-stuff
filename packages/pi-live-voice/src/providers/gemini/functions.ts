@@ -15,6 +15,17 @@ export function functionDeclarations(tools: VoiceToolRegistry) {
 			},
 			behavior: "NON_BLOCKING",
 		},
+		{
+			name: "end_the_call",
+			description:
+				"Request hang-up only when the caller clearly wants to end the voice call. Call this before saying the brief goodbye.",
+			parametersJsonSchema: {
+				type: "object",
+				properties: {},
+				additionalProperties: false,
+			},
+			behavior: "NON_BLOCKING",
+		},
 		...tools.definitions.map(({ name, description, parameters }) => ({
 			name,
 			description,

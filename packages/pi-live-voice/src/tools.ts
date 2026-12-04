@@ -73,7 +73,7 @@ const GROK_RESERVED_TOOL_NAMES = new Set([
 const RESERVED_TOOL_NAMES = {
 	openai: OPENAI_RESERVED_TOOL_NAMES,
 	grok: GROK_RESERVED_TOOL_NAMES,
-	gemini: new Set(["send_task"]),
+	gemini: new Set(["send_task", "end_the_call"]),
 } satisfies Record<VoiceProviderId, Set<string>>;
 
 function reservedForProviders(
