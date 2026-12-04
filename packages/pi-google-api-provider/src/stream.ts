@@ -29,7 +29,7 @@ import {
 import { interactionsApi } from "./model.ts";
 import { consumeInteraction, record } from "./stream-events.ts";
 import { convertTranscript } from "./transcript.ts";
-import type { ResolveMedia } from "./view-media.ts";
+import { imageBlockedText, type ResolveMedia } from "./view-media.ts";
 
 type InteractionModel = Model<Api>;
 type GoogleOptions = StreamOptions & {
@@ -43,10 +43,12 @@ export function createInteractionsApi(
 	lifetime: AbortSignal,
 	{
 		fetch,
+		getBlockImages,
 		publishGroundingLinks,
 		resolveMedia,
 	}: {
 		fetch?: FetchFunction;
+		getBlockImages: () => boolean;
 		publishGroundingLinks?: PublishGroundingLinks;
 		resolveMedia?: ResolveMedia;
 	},
@@ -125,17 +127,26 @@ export function createInteractionsApi(
 			headers.set("x-goog-api-key", options.apiKey);
 			headers.set("content-type", "application/json");
 			headers.set("accept", "text/event-stream");
-			const serialized = JSON.stringify(body);
+			let serialized: { blockImages: boolean; body: string } | undefined;
 			const send = fetch ?? options.fetch ?? globalThis.fetch;
 			response = await retryProviderRequest(
 				async () => {
 					signal.throwIfAborted();
+					// The settings UI can run during a payload hook or retry delay.
+					const blockImages = getBlockImages();
+					if (serialized?.blockImages !== blockImages)
+						serialized = {
+							blockImages,
+							body: JSON.stringify(
+								blockImages ? redactInputImages(body) : body,
+							),
+						};
 					const result = await send(
 						`${model.baseUrl.replace(/\/+$/, "")}/interactions`,
 						{
 							method: "POST",
 							headers,
-							body: serialized,
+							body: serialized.body,
 							signal,
 							redirect: "error",
 						},
@@ -214,6 +225,41 @@ export function createInteractionsApi(
 		});
 	};
 	return { stream, streamSimple };
+}
+
+function redactInputImages(body: Record<string, unknown>) {
+	const input = body["input"];
+	if (!Array.isArray(input)) return body;
+	return {
+		...body,
+		input: input.map((step: unknown) => {
+			if (!step || typeof step !== "object" || !("type" in step)) return step;
+			if (
+				step.type === "user_input" &&
+				"content" in step &&
+				Array.isArray(step.content)
+			)
+				return { ...step, content: redactImageBlocks(step.content) };
+			if (
+				step.type === "function_result" &&
+				"result" in step &&
+				Array.isArray(step.result)
+			)
+				return { ...step, result: redactImageBlocks(step.result) };
+			return step;
+		}),
+	};
+}
+
+function redactImageBlocks(blocks: readonly unknown[]) {
+	return blocks.map((block) =>
+		block &&
+		typeof block === "object" &&
+		"type" in block &&
+		block.type === "image"
+			? { type: "text", text: imageBlockedText }
+			: block,
+	);
 }
 
 function buildParams(

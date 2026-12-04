@@ -20,7 +20,10 @@ export function registerGoogleInteractionsProvider(
 	} = {},
 ) {
 	const lifetime = new AbortController();
-	const interactions = createInteractionsApi(lifetime.signal, options);
+	const interactions = createInteractionsApi(lifetime.signal, {
+		...options,
+		getBlockImages: () => Boolean(pi.getSettings().images?.blockImages),
+	});
 	const native = googleGenerativeAIApi();
 	pi.registerProvider(googleProviderId, {
 		api: generateContentApi,

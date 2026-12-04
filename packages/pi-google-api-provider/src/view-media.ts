@@ -12,6 +12,7 @@ import { isInteractionsModel } from "./model.ts";
 const name = "view_media";
 const oldName = "view_image";
 const replacementEntry = "google-interactions:view-image-replacement";
+export const imageBlockedText = "Image reading is disabled.";
 const fileLimit = 16 * 1024 * 1024;
 const cacheLimit = 32 * 1024 * 1024;
 const formats = {
@@ -139,9 +140,11 @@ export function registerViewMedia(pi: ExtensionAPI) {
 				throw new Error(
 					"Unsupported media format. Use PNG, JPEG, WebP, HEIC, WAV, MP3, M4A, AAC, OGG, FLAC, AIFF, MP4, MOV, WebM or MPEG",
 				);
+			const [type, mime_type] = format;
+			if (type === "image" && pi.getSettings().images?.blockImages)
+				throw new Error(imageBlockedText);
 			const content = await readMediaFile(file, signal);
 			if (closed) throw new Error("Gemini Interactions session closed");
-			const [type, mime_type] = format;
 			const ref = crypto.randomUUID();
 			while (cache.size >= 8 || bytes + content.length > cacheLimit) {
 				const first = cache.entries().next().value;
@@ -182,12 +185,17 @@ export function registerViewMedia(pi: ExtensionAPI) {
 			if (seen.has(ref)) continue;
 			seen.add(ref);
 			const media = cache.get(ref)?.media;
-			blocks.push(
-				media ?? {
+			// Pi filters message content before these cached attachments are added.
+			if (media?.type === "image" && pi.getSettings().images?.blockImages) {
+				blocks.push({ type: "text", text: imageBlockedText });
+			} else if (media) {
+				blocks.push(media);
+			} else {
+				blocks.push({
 					type: "text",
 					text: "Media attachment expired. Call view_media again to inspect it.",
-				},
-			);
+				});
+			}
 		}
 		return blocks;
 	};
