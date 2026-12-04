@@ -1,4 +1,5 @@
 - Shell lazy-loading invariant: importing `index.ts` and running `registerVoiceExtension(pi)` must never statically import `ws`, `undici`, `proxy-from-env`, `selfsigned`, `@earendil-works/pi-ai`, `src/providers/**`, or `src/settings/**`.
+- `src/register.ts` wires the extension. Shortcut registration, key release timers and the shortcut queue share one owner in `src/shortcuts.ts`; keep LAN controller construction lazy in `src/lan/lazy-controller.ts`.
 - Single active runtime: `src/lazy-runtime.ts` owns provider lifecycle and holds at most one loaded `VoiceProviderRuntime` at a time. Switching providers must await `old.dispose()` before dynamically importing the replacement.
 - Config boundary: `src/config/{defaults,schema,store}.ts` stays pure Node (`node:fs`, `node:path`) with zero Pi SDK imports so `src/host-settings.ts` bundles cleanly to `dist/host-settings.js` for standalone Node hosts.
 - Earendil owns `/voice` and `pi-voice.json`. Do not alias the command or read that file for migration. Keep the pre-consolidation migrations for GipPity, Grok and PCC.
