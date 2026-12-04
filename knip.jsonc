@@ -60,6 +60,10 @@
 			"entry": ["index.ts", "scripts/*.mjs"],
 			"project": ["src/**/*.ts", "scripts/*.mjs"],
 		},
+		"packages/pi-google-interactions": {
+			"entry": ["src/index.ts"],
+			"project": ["src/**/*.ts"],
+		},
 		"packages/pi-live-voice": {
 			"entry": ["src/host-settings.ts", "examples/**/*.ts", "scripts/**/*.mjs"],
 			"project": [
