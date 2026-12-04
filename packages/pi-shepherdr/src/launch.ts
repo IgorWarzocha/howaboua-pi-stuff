@@ -56,7 +56,7 @@ export async function resolvePreparationDirectory(
 export interface StartAgentOptions {
 	agentArgs?: string[];
 	signal?: AbortSignal;
-	ancestry?: SpawnAncestry;
+	ancestry?: SpawnAncestry | undefined;
 }
 
 // Pi restores these from the session. Initial profile defaults must not reset them.

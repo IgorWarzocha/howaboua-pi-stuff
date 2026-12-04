@@ -11,3 +11,4 @@
 - Fix remote saved-history reads that exceeded the 7 MiB response limit. Requires an updated Agent Comms.
 - Update spawned-agent Board thread checks and task prompts to the `read` action.
 - Fresh workers inherit Codex parent linkage and cache affinity with Pi Codex Provider installed without Pi Codex Conversion.
+- Fixed `agents` spawning from older worker sessions without a saved `/root` identity.
