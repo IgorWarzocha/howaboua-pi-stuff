@@ -1,13 +1,15 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { CONFIG_DIR_NAME, getAgentDir } from "@earendil-works/pi-coding-agent";
 import {
 	readMarkdownPrompt,
 	seedPromptTemplate,
 } from "../../shared/prompt-markdown.ts";
+import {
+	getRealtimeSystemPromptPath,
+	REALTIME_SYSTEM_PROMPT_BASENAME,
+} from "../../shared/realtime-prompt-paths.ts";
 
-export const REALTIME_SYSTEM_PROMPT_BASENAME = "REALTIME-SYSTEM-PROMPT.md";
 const REALTIME_SYSTEM_PROMPT_CHANGELOG_BASENAME =
 	"REALTIME-SYSTEM-PROMPT-CHANGELOG.md";
 
@@ -25,16 +27,6 @@ export interface CodexVoiceSystemPromptStatus {
 	current: boolean;
 }
 
-export function getCodexVoiceSystemPromptPath(
-	agentDir: string = getAgentDir(),
-): string {
-	return join(agentDir, REALTIME_SYSTEM_PROMPT_BASENAME);
-}
-
-export function getProjectCodexVoiceSystemPromptPath(cwd: string): string {
-	return join(cwd, CONFIG_DIR_NAME, REALTIME_SYSTEM_PROMPT_BASENAME);
-}
-
 function getPackagedCodexVoiceSystemPromptPath(): string {
 	return join(PACKAGED_VOICE_DIR, REALTIME_SYSTEM_PROMPT_BASENAME);
 }
@@ -44,7 +36,7 @@ export function getCodexVoiceSystemPromptChangelogPath(): string {
 }
 
 export function prepareCodexVoiceSystemPrompt(
-	promptPath: string = getCodexVoiceSystemPromptPath(),
+	promptPath: string = getRealtimeSystemPromptPath(),
 	templatePath: string = getPackagedCodexVoiceSystemPromptPath(),
 ): CodexVoiceSystemPromptStatus {
 	const template = readFileSync(templatePath, "utf8");
@@ -67,7 +59,7 @@ export function prepareCodexVoiceSystemPrompt(
 
 export function formatCodexVoicePromptSchemaMismatch(
 	currentSchemaVersion: number,
-	promptPath: string = getCodexVoiceSystemPromptPath(),
+	promptPath: string = getRealtimeSystemPromptPath(),
 	changelogPath: string = getCodexVoiceSystemPromptChangelogPath(),
 ): string {
 	return [
@@ -78,7 +70,7 @@ export function formatCodexVoicePromptSchemaMismatch(
 }
 
 export function loadCodexVoiceSystemPrompt(
-	promptPath: string = getCodexVoiceSystemPromptPath(),
+	promptPath: string = getRealtimeSystemPromptPath(),
 	projectPromptPath?: string,
 ): string {
 	const prompt = readMarkdownPrompt(promptPath, "Codex voice prompt", false)!;

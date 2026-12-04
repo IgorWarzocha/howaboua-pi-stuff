@@ -3,10 +3,8 @@ const MAX_PENDING_CHARS = 64 * 1024;
 /** Keeps Pi updates from starting a spoken turn over Gemini or the caller. */
 export class GeminiHostUpdates {
 	private turn: "idle" | "active" | "caller-interrupted" = "idle";
-	private text: string[] = [];
+	private updates: { text: string; speak: boolean; meaningful: boolean }[] = [];
 	private chars = 0;
-	private speak = false;
-	private meaningful = false;
 	private omitted = false;
 	private readonly canSend: () => boolean;
 	private readonly send: (
@@ -33,13 +31,15 @@ export class GeminiHostUpdates {
 			this.omitted = true;
 		}
 		while (this.chars + text.length > MAX_PENDING_CHARS) {
-			this.chars -= this.text.shift()?.length ?? 0;
+			this.chars -= this.updates.shift()?.text.length ?? 0;
 			this.omitted = true;
 		}
-		this.text.push(text);
+		this.updates.push({
+			text,
+			speak: speak && this.turn !== "caller-interrupted",
+			meaningful,
+		});
 		this.chars += text.length;
-		this.speak ||= speak && this.turn !== "caller-interrupted";
-		this.meaningful ||= meaningful;
 		this.flush();
 	}
 
@@ -49,7 +49,7 @@ export class GeminiHostUpdates {
 
 	callerInterrupted(): void {
 		this.turn = "caller-interrupted";
-		this.speak = false;
+		for (const update of this.updates) update.speak = false;
 	}
 
 	settled(): void {
@@ -58,17 +58,25 @@ export class GeminiHostUpdates {
 	}
 
 	private flush(): void {
-		if (this.busy || !this.canSend() || this.text.length === 0) return;
-		const text =
-			(this.omitted ? "Some earlier Pi updates were omitted.\n\n" : "") +
-			this.text.join("\n\n");
-		const { speak, meaningful } = this;
-		this.text = [];
+		if (this.busy || !this.canSend() || this.updates.length === 0) return;
+		const speak = this.updates.some((update) => update.speak);
+		const meaningful = this.updates.some((update) => update.meaningful);
+		const omitted = this.omitted
+			? "Some earlier Pi updates were omitted.\n\n"
+			: "";
+		// Gemini starts one response for the batch. Keep the order and mark
+		// context-only entries so they aren't treated as requests for speech.
+		const text = this.updates
+			.map((update) =>
+				speak && !update.speak
+					? "Background only, not a spoken update:\n" + update.text
+					: update.text,
+			)
+			.join("\n\n");
+		this.updates = [];
 		this.chars = 0;
-		this.speak = false;
-		this.meaningful = false;
 		this.omitted = false;
 		this.turn = speak ? "active" : "idle";
-		this.send(text, speak, meaningful);
+		this.send(omitted + text, speak, meaningful);
 	}
 }

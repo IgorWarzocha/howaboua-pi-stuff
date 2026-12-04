@@ -4,12 +4,15 @@ import { completedVoiceReasoningSummary } from "./reasoning-summary.ts";
 export class AgentVoiceOutput {
 	private forwardedText = 0;
 	private readonly currentSession: () =>
-		| { context(text: string): void }
+		| { context(text: string, speak?: boolean): void }
 		| undefined;
+	private readonly speakReasoningSummaries: boolean;
 	constructor(
-		currentSession: () => { context(text: string): void } | undefined,
+		currentSession: AgentVoiceOutput["currentSession"],
+		options?: { speakReasoningSummaries: boolean },
 	) {
 		this.currentSession = currentSession;
+		this.speakReasoningSummaries = options?.speakReasoningSummaries ?? true;
 	}
 	messageStarted(): void {
 		this.forwardedText = 0;
@@ -50,7 +53,10 @@ export class AgentVoiceOutput {
 			const summary = completedVoiceReasoningSummary(message);
 			if (summary)
 				session.context(
-					`Pi progress summary, not a completed result:\n${summary}`,
+					this.speakReasoningSummaries
+						? `Pi progress summary, not a completed result:\n${summary}`
+						: `Pi reasoning summary for background only. Do not read it aloud:\n${summary}`,
+					this.speakReasoningSummaries,
 				);
 		}
 		if (tail)

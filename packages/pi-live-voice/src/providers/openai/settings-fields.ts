@@ -12,6 +12,10 @@ import {
 } from "../../config/schema.ts";
 import { createAudioDevicePicker } from "../../shared/device-picker.ts";
 import {
+	getRealtimeSystemPromptPath,
+	REALTIME_SYSTEM_PROMPT_BASENAME,
+} from "../../shared/realtime-prompt-paths.ts";
+import {
 	CONTEXT_OFF,
 	CURRENT_PI_MODEL,
 	DEFAULT_MODEL,
@@ -32,11 +36,7 @@ import {
 import { ApiProviderPicker } from "./api-provider-picker.ts";
 import { listNativeAudioDevices } from "./devices.ts";
 import { hasRealtimeWebSearch } from "./realtime-web-search.ts";
-import {
-	getCodexVoiceSystemPromptChangelogPath,
-	getCodexVoiceSystemPromptPath,
-	REALTIME_SYSTEM_PROMPT_BASENAME,
-} from "./system-prompt.ts";
+import { getCodexVoiceSystemPromptChangelogPath } from "./system-prompt.ts";
 
 function formatVoiceName(voice: string): string {
 	return `${voice.slice(0, 1).toUpperCase()}${voice.slice(1)}`;
@@ -419,7 +419,7 @@ export function createOpenAISettingsDescriptor(): ProviderSettingsDescriptor {
 			return [
 				"OpenAI voice models: codex-live-1.1 (legacy /login openai-codex), api-live-1.1, realtime-2.1, realtime-2.1-mini (API key).",
 				"Dictation uses /login openai-codex independently of the selected voice model.",
-				`Realtime prompt: ${getCodexVoiceSystemPromptPath()}`,
+				`Realtime prompt: ${getRealtimeSystemPromptPath()}`,
 				`Project prompt append: ${CONFIG_DIR_NAME}/${REALTIME_SYSTEM_PROMPT_BASENAME}`,
 				`Prompt changelog: ${getCodexVoiceSystemPromptChangelogPath()}`,
 			];

@@ -27,7 +27,9 @@ export function createGeminiVoiceRuntime(
 	});
 	controller.onHandoffNotice = (message) => handoff.publishNotice(message);
 	const lan = createGeminiLanBridge(controller, getConfig);
-	const output = new AgentVoiceOutput(() => controller.call?.conversation);
+	const output = new AgentVoiceOutput(() => controller.call?.conversation, {
+		speakReasoningSummaries: false,
+	});
 	const announcements = new Map<string, string>();
 
 	const startLocal = async (ctx: ExtensionContext) => {

@@ -1,9 +1,9 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { getProjectRealtimeSystemPromptPath } from "../../../shared/realtime-prompt-paths.ts";
 import type { RealtimeConversation } from "../conversation/session.ts";
 import type { CodexDictationSession } from "../dictation/session.ts";
 import {
 	formatCodexVoicePromptSchemaMismatch,
-	getProjectCodexVoiceSystemPromptPath,
 	loadCodexVoiceSystemPrompt,
 	prepareCodexVoiceSystemPrompt,
 } from "../system-prompt.ts";
@@ -70,7 +70,7 @@ export function prepareRealtimeVoicePrompt(
 		return loadCodexVoiceSystemPrompt(
 			undefined,
 			ctx.isProjectTrusted()
-				? getProjectCodexVoiceSystemPromptPath(ctx.cwd)
+				? getProjectRealtimeSystemPromptPath(ctx.cwd)
 				: undefined,
 		);
 	} catch (error) {
