@@ -46,6 +46,7 @@ Install `pi-codex-guardian` separately for tool-call approval reviews. It requir
 | [`pi-codex-conversion`](../packages/pi-codex-conversion) | Codex-shaped shell, patch, image inspection, and Code Mode tools for GPT/Codex models |
 | [`pi-codex-guardian`](../packages/pi-codex-guardian) | Guardian approval reviews before tool execution in native Pi, Code Mode, and Notebook Mode |
 | [`pi-codex-provider`](../packages/pi-codex-provider) | Codex WebSocket continuation, Responses Lite, native compaction, and OpenAI controls |
+| [`pi-grok-tools`](../packages/pi-grok-tools) | Web browsing, image understanding and image generation with a Grok subscription |
 | [`pi-github-watch`](../packages/pi-github-watch) | Opt-in notifications when GitHub issue or pull request comments arrive |
 | [`pi-gpt-switcher`](../packages/pi-gpt-switcher) | `/sol`, `/terra`, `/luna` and `/astra` shortcuts for Codex models with configurable reasoning defaults |
 | [`pi-codex-imagegen`](../packages/pi-codex-imagegen) | Codex image generation and editing in normal Pi, Code Mode, and Notebook Mode |

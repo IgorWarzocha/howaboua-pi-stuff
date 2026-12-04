@@ -60,7 +60,7 @@
 			"entry": ["index.ts", "scripts/*.mjs"],
 			"project": ["src/**/*.ts", "scripts/*.mjs"],
 		},
-		"packages/pi-xai-hosted": {
+		"packages/pi-grok-tools": {
 			"entry": ["src/index.ts"],
 			"project": ["src/**/*.ts"],
 		},
