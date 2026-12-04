@@ -1,6 +1,5 @@
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { AgentVoiceOutput } from "../../shared/agent-voice-output.ts";
 import { isRecord } from "../../shared/handoff-link.ts";
 import { PcmHandoffManager } from "../../shared/pcm-handoff/manager.ts";
 import {
@@ -11,6 +10,7 @@ import {
 import { NativeAudio } from "../grok/audio/native.ts";
 import { GeminiController } from "./controller.ts";
 import { createGeminiLanBridge } from "./lan-bridge.ts";
+import { GeminiPiOutput } from "./pi-output.ts";
 
 export function createGeminiVoiceRuntime(
 	deps: VoiceProviderRuntimeDeps,
@@ -27,8 +27,10 @@ export function createGeminiVoiceRuntime(
 	});
 	controller.onHandoffNotice = (message) => handoff.publishNotice(message);
 	const lan = createGeminiLanBridge(controller, getConfig);
-	const output = new AgentVoiceOutput(() => controller.call?.conversation, {
-		speakReasoningSummaries: false,
+	const output = new GeminiPiOutput();
+	const stopProviderStream = deps.pi.on("provider_stream_event", (event) => {
+		const call = controller.call;
+		if (call) output.providerStream(call.conversation, event);
 	});
 	const announcements = new Map<string, string>();
 
@@ -102,7 +104,7 @@ export function createGeminiVoiceRuntime(
 				handoff.reset();
 				if (eventName === "session_start") handoff.setContext(ctx);
 				announcements.clear();
-				output.messageStarted();
+				output.start();
 				await controller.stop();
 				return;
 			}
@@ -124,16 +126,24 @@ export function createGeminiVoiceRuntime(
 			} else if (eventName === "session_compact") {
 				await run.conversation.compacted(run.abort.signal);
 			} else if (eventName === "message_start") {
-				output.messageStarted();
+				output.start();
 			} else if (
 				(eventName === "message_update" || eventName === "message_end") &&
 				isRecord(event)
 			) {
 				const message = event["message"];
 				if (isRecord(message) && message["role"] === "assistant") {
-					if (eventName === "message_update")
-						output.stream(message as unknown as AssistantMessage);
-					else output.message(message as unknown as AssistantMessage);
+					const reply = message as unknown as AssistantMessage;
+					if (eventName === "message_end") output.end(run.conversation, reply);
+					else {
+						const update = event["assistantMessageEvent"];
+						if (
+							isRecord(update) &&
+							update["type"] === "thinking_end" &&
+							typeof update["contentIndex"] === "number"
+						)
+							output.summary(run.conversation, reply, update["contentIndex"]);
+					}
 				}
 			}
 		},
@@ -153,6 +163,7 @@ export function createGeminiVoiceRuntime(
 			].join(" · ");
 		},
 		async dispose() {
+			stopProviderStream();
 			handoff.reset();
 			await controller.dispose();
 		},

@@ -6,13 +6,8 @@ export class AgentVoiceOutput {
 	private readonly currentSession: () =>
 		| { context(text: string, speak?: boolean): void }
 		| undefined;
-	private readonly speakReasoningSummaries: boolean;
-	constructor(
-		currentSession: AgentVoiceOutput["currentSession"],
-		options?: { speakReasoningSummaries: boolean },
-	) {
+	constructor(currentSession: AgentVoiceOutput["currentSession"]) {
 		this.currentSession = currentSession;
-		this.speakReasoningSummaries = options?.speakReasoningSummaries ?? true;
 	}
 	messageStarted(): void {
 		this.forwardedText = 0;
@@ -53,10 +48,7 @@ export class AgentVoiceOutput {
 			const summary = completedVoiceReasoningSummary(message);
 			if (summary)
 				session.context(
-					this.speakReasoningSummaries
-						? `Pi progress summary, not a completed result:\n${summary}`
-						: `Pi reasoning summary for background only. Do not read it aloud:\n${summary}`,
-					this.speakReasoningSummaries,
+					`Pi progress summary, not a completed result:\n${summary}`,
 				);
 		}
 		if (tail)

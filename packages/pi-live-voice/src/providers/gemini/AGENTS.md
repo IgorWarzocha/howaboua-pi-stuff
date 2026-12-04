@@ -1,5 +1,5 @@
 - Use Gemini Developer API session resumption handles, not Enterprise indexed replay. A logical call keeps its media owner and tool receipts across socket rotation. Buffer unsent input only; a tool dispatch invalidates older snapshots, and cancelled or completed calls never execute again for the same ID.
 - A checkpoint is not a delivery receipt. Warn about recent input that may be missing and non-silent microphone audio discarded during reconnect. Never replay ambiguous inputs to mask loss.
 - After `interrupted`, the cancelled reply's `turnComplete` is not the caller's turn boundary. Do not start spoken Pi updates there. Keep updates queued during the caller's turn and deliver them as background.
-- Preserve host update order. Reasoning summaries don't start speech; label background entries when explicit progress starts a mixed turn.
+- Verified reasoning summaries and routine progress use background client content even during active turns. Completed Pi outcomes replace only the current-outcome appendix in the system instructions; keep the base prompt across updates and reconnects. Coalesce pending outcome speech without replaying it after interruption.
 - Transcribe Live uses manual VAD. Finish waits for finalized inputTranscription, not turnComplete. Interim hypotheses are preview only.

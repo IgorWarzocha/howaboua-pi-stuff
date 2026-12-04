@@ -1,6 +1,8 @@
 import type { AssistantMessage } from "@earendil-works/pi-ai";
 
-function responsesSummary(signature: string | undefined): string | undefined {
+export function responsesVoiceSummary(
+	signature: string | undefined,
+): { id: string; parts: string[] } | undefined {
 	if (!signature) return undefined;
 	try {
 		const item: unknown = JSON.parse(signature);
@@ -28,13 +30,23 @@ function responsesSummary(signature: string | undefined): string | undefined {
 				typeof part.text !== "string"
 			)
 				return undefined;
-			if (part.text.trim()) summaries.push(part.text);
+			summaries.push(part.text);
 		}
-		return summaries.length > 0 ? summaries.join("\n\n") : undefined;
+		return { id: item.id, parts: summaries };
 	} catch {
 		// Missing or malformed provenance is not permission to speak raw reasoning.
 		return undefined;
 	}
+}
+
+export function isResponsesVoiceSummaryApi(
+	api: AssistantMessage["api"],
+): boolean {
+	return (
+		api === "openai-responses" ||
+		api === "openai-codex-responses" ||
+		api === "azure-openai-responses"
+	);
 }
 
 export function completedVoiceReasoningSummary(
@@ -44,10 +56,7 @@ export function completedVoiceReasoningSummary(
 	>,
 ): string | undefined {
 	const model = (message.responseModel ?? message.model).trim().toLowerCase();
-	const responses =
-		message.api === "openai-responses" ||
-		message.api === "openai-codex-responses" ||
-		message.api === "azure-openai-responses";
+	const responses = isResponsesVoiceSummaryApi(message.api);
 	// These native APIs expose summarized thinking for these model families.
 	// Other APIs, including Completions and unknown adapters, have no such guarantee.
 	const nativeSummary =
@@ -63,7 +72,9 @@ export function completedVoiceReasoningSummary(
 		if (item.type !== "thinking" || item.redacted) return [];
 		// Responses thinking may contain raw content. Only the wire summary is speakable.
 		const summary = responses
-			? responsesSummary(item.thinkingSignature)
+			? responsesVoiceSummary(item.thinkingSignature)
+					?.parts.filter((part) => part.trim())
+					.join("\n\n")
 			: nativeSummary
 				? item.thinking
 				: undefined;

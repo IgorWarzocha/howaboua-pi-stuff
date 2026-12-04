@@ -3,7 +3,12 @@ const MAX_PENDING_CHARS = 64 * 1024;
 /** Keeps Pi updates from starting a spoken turn over Gemini or the caller. */
 export class GeminiHostUpdates {
 	private turn: "idle" | "active" | "caller-interrupted" = "idle";
-	private updates: { text: string; speak: boolean; meaningful: boolean }[] = [];
+	private updates: {
+		text: string;
+		speak: boolean;
+		meaningful: boolean;
+		outcome: boolean;
+	}[] = [];
 	private chars = 0;
 	private omitted = false;
 	private readonly canSend: () => boolean;
@@ -26,6 +31,30 @@ export class GeminiHostUpdates {
 	}
 
 	append(text: string, speak: boolean, meaningful: boolean): void {
+		this.enqueue(text, speak, meaningful, false);
+	}
+
+	outcome(): void {
+		const index = this.updates.findIndex((update) => update.outcome);
+		if (index >= 0) {
+			const [previous] = this.updates.splice(index, 1);
+			this.chars -= previous?.text.length ?? 0;
+		}
+		if (this.turn !== "caller-interrupted")
+			this.enqueue(
+				"If the caller hasn't already heard the outcome, give the latest Pi result or decision they need in one concise reply. Skip routine steps and don't repeat status.",
+				true,
+				true,
+				true,
+			);
+	}
+
+	private enqueue(
+		text: string,
+		speak: boolean,
+		meaningful: boolean,
+		outcome: boolean,
+	): void {
 		if (text.length > MAX_PENDING_CHARS) {
 			text = text.slice(-MAX_PENDING_CHARS);
 			this.omitted = true;
@@ -38,6 +67,7 @@ export class GeminiHostUpdates {
 			text,
 			speak: speak && this.turn !== "caller-interrupted",
 			meaningful,
+			outcome,
 		});
 		this.chars += text.length;
 		this.flush();
@@ -49,6 +79,11 @@ export class GeminiHostUpdates {
 
 	callerInterrupted(): void {
 		this.turn = "caller-interrupted";
+		this.updates = this.updates.filter((update) => {
+			if (!update.outcome) return true;
+			this.chars -= update.text.length;
+			return false;
+		});
 		for (const update of this.updates) update.speak = false;
 	}
 
