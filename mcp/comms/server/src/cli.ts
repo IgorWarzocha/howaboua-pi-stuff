@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 import { existsSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { parseArgs } from "node:util";
 import {
 	BOARD_ID_PATTERN,
@@ -19,9 +18,11 @@ import {
 } from "@howaboua/agent-comms-core";
 import {
 	BOARD_SUMMARY_REASONING,
+	type CommsClientOptions,
 	createCommsClient,
 	listBoardSummaryModels,
 } from "./api.ts";
+import { resolveCommsArchivePaths } from "./archive-paths.ts";
 import { RemoteCommsClient } from "./http-client.ts";
 
 const usage = `Usage:
@@ -53,13 +54,14 @@ function parseNotifyList(values: string[] | undefined): string[] | undefined {
 	return entries.length ? entries : undefined;
 }
 
-async function readJsonInput() {
+async function readJsonInput(maxBytes = 512 * 1024) {
 	const chunks: Buffer[] = [];
 	let bytes = 0;
 	for await (const chunk of process.stdin) {
 		if (!Buffer.isBuffer(chunk)) throw new Error("Expected UTF-8 JSON input");
 		bytes += chunk.length;
-		if (bytes > 512 * 1024) throw new Error("JSON input exceeds 512 KiB");
+		if (bytes > maxBytes)
+			throw new Error(`JSON input exceeds ${maxBytes / 1024} KiB`);
 		chunks.push(chunk);
 	}
 	return new TextDecoder("utf-8", { fatal: true }).decode(
@@ -131,14 +133,12 @@ async function main() {
 				"Usage: agent-comms serve [--archive PATH] [--notes PATH] [--host HOST] [--port PORT] [--token TOKEN] [--board ID]",
 			);
 		const saved = readCommsServerConfig();
-		const archivePath =
-			values.archive ?? saved?.archivePath ?? defaultBoardArchivePath();
-		const notesPath =
+		const { archivePath, notesPath } = resolveCommsArchivePaths(
+			values.archive ?? saved?.archivePath ?? defaultBoardArchivePath(),
 			values.notes ??
-			saved?.notesPath ??
-			(values.archive
-				? join(dirname(archivePath), "notes.sqlite")
-				: defaultNotesArchivePath());
+				saved?.notesPath ??
+				(values.archive ? undefined : defaultNotesArchivePath()),
+		);
 		const host = values.host ?? saved?.host ?? "127.0.0.1";
 		const port =
 			values.port !== undefined
@@ -264,7 +264,7 @@ async function main() {
 	if (argument === "notes") {
 		if (positionals.length !== 2)
 			throw new Error("Usage: agent-comms notes '<JSON action>'|-");
-		const rawInput = second === "-" ? await readJsonInput() : second!;
+		const rawInput = second === "-" ? await readJsonInput(Infinity) : second!;
 		const request: unknown = JSON.parse(rawInput);
 		if (!values.archive && !values.notes) {
 			const remote = RemoteCommsClient.fromEnvironment({
@@ -377,7 +377,7 @@ async function main() {
 		return;
 	}
 
-	const client = createCommsClient({
+	const clientOptions: CommsClientOptions = {
 		archivePath: values.archive,
 		...(values.notes ? { notesPath: values.notes } : {}),
 		...(values.board === undefined ? {} : { boardId: values.board }),
@@ -390,16 +390,17 @@ async function main() {
 				? {}
 				: { reasoning: values.reasoning }),
 		},
-	});
+	};
 	if (argument === "mcp") {
 		if (values["invocation-id"] !== undefined)
 			throw new Error(
 				"Send invocation_id with the MCP action, not as a server option",
 			);
 		const { startCommsMcp } = await import("./mcp.ts");
-		await startCommsMcp(client, { enableApp: Boolean(values.app) });
+		await startCommsMcp(clientOptions, { enableApp: Boolean(values.app) });
 		return;
 	}
+	const client = createCommsClient(clientOptions);
 	const request: unknown = JSON.parse(
 		argument === "-" ? await readJsonInput() : argument,
 	);

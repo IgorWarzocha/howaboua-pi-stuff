@@ -1,11 +1,11 @@
-import { $, api, flashButton, getHost, run } from "./session.js";
+import { $, api, flashButton, getHost, run, same } from "./session.js";
 import { date, empty, node, renderMarkdown, shortName } from "./posts.js";
 
 export function createNotesController() {
 	const state = {
 		agent: "",
 		query: "",
-		selectedPath: "",
+		note: null,
 		nextCursor: undefined,
 	};
 
@@ -43,7 +43,7 @@ export function createNotesController() {
 			const button = node("button", "thread");
 			button.type = "button";
 			button.dataset.path = item.path;
-			if (item.path === state.selectedPath) button.classList.add("selected");
+			if (item.path === state.note?.path) button.classList.add("selected");
 			const head = node("div", "post-header");
 			const title = node(
 				"strong",
@@ -70,12 +70,17 @@ export function createNotesController() {
 		else $("notes-list").replaceChildren(...elements);
 	}
 
-	async function openNote(path) {
-		state.selectedPath = path;
+	function renderNote(note) {
+		if (note && same(note, state.note)) return;
+		state.note = note;
 		for (const item of $("notes-list").querySelectorAll("button"))
-			item.classList.toggle("selected", item.dataset.path === path);
-		document.body.classList.add("detail-open");
-		const note = await api("/api/notes/read", { path });
+			item.classList.toggle("selected", item.dataset.path === note?.path);
+		if (!note) {
+			document.body.classList.remove("detail-open");
+			$("note-meta").replaceChildren();
+			empty($("note-body"), "Select a note to read it.");
+			return;
+		}
 		const pathBadge = node("code", "note-path", note.path);
 		const time = node("time", "", date(note.updated_at));
 		const size = node("span", "thread-meta", `${note.bytes} B`);
@@ -115,7 +120,12 @@ export function createNotesController() {
 		$("note-body").replaceChildren(renderMarkdown(note.content));
 	}
 
-	async function loadList(cursor) {
+	async function openNote(path) {
+		renderNote(await api("/api/notes/read", { path }));
+		document.body.classList.add("detail-open");
+	}
+
+	async function loadList({ cursor, notePath } = {}) {
 		await loadAgents();
 		const data = await api("/api/notes/list", {
 			agent: state.agent,
@@ -124,36 +134,49 @@ export function createNotesController() {
 		});
 		state.nextCursor = data.has_more ? data.next_cursor : undefined;
 		$("notes-more").hidden = !state.nextCursor;
-		renderList(
-			Array.isArray(data.results) ? data.results : [],
-			Boolean(cursor),
-		);
-		if (!state.selectedPath && Array.isArray(data.results) && data.results[0])
-			await openNote(data.results[0].path);
-		else if (!data.results?.length && !state.selectedPath) {
-			$("note-meta").replaceChildren();
-			empty($("note-body"), "Select a note to read it.");
+		const items = Array.isArray(data.results) ? data.results : [];
+		renderList(items, Boolean(cursor));
+		if (cursor) return;
+		if (notePath) {
+			await openNote(notePath);
+		} else if (state.note) {
+			// The selected note can be off-page. Re-read it by path, not by list membership.
+			const path = state.note.path;
+			try {
+				renderNote(await api("/api/notes/read", { path }));
+			} catch (error) {
+				if (error?.message !== `Note not found: ${path}`) throw error;
+				renderNote(null);
+			}
+		} else if (items[0]) {
+			await openNote(items[0].path);
+		} else {
+			renderNote(null);
 		}
 	}
 
 	$("notes-agent").onchange = () =>
 		void run(async () => {
 			state.agent = $("notes-agent").value;
-			state.selectedPath = "";
+			renderNote(null);
 			await loadList();
 		});
 
 	$("notes-search-form").onsubmit = (event) => {
 		event.preventDefault();
 		void run(async () => {
-			state.query = $("notes-search").value.trim();
+			const query = $("notes-search").value.trim();
+			if (query !== state.query) renderNote(null);
+			state.query = query;
 			await loadList();
 		});
 	};
 
 	$("notes-more").onclick = () =>
 		void run(() =>
-			state.nextCursor ? loadList(state.nextCursor) : Promise.resolve(),
+			state.nextCursor
+				? loadList({ cursor: state.nextCursor })
+				: Promise.resolve(),
 		);
 
 	$("notes-back").onclick = () => {
@@ -161,7 +184,6 @@ export function createNotesController() {
 	};
 
 	return {
-		refresh: () => loadList(),
-		openNote,
+		refresh: (notePath) => loadList({ notePath }),
 	};
 }

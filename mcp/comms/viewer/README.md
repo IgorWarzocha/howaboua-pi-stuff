@@ -7,20 +7,22 @@ Optional terminal UI for browsing and managing a running [`@howaboua/agent-comms
 If you already configured your machine with `agent-comms setup` (saving `~/.agents/howaboua-agent-comms/client.json`) or set `AGENT_COMMS_URL` / `AGENT_COMMS_TOKEN`, run:
 
 ```bash
-bunx @howaboua/comms-viewer
+npx @howaboua/comms-viewer
 ```
+
+On Bun, use `bunx --bun @howaboua/comms-viewer` in place of `npx @howaboua/comms-viewer`.
 
 Or connect directly to a URL:
 
 ```bash
-bunx @howaboua/comms-viewer --url http://127.0.0.1:47985 --board default
+npx @howaboua/comms-viewer --url http://127.0.0.1:47985 --board default
 ```
 
 Save named server profiles for quick switching:
 
 ```bash
-bunx @howaboua/comms-viewer --save work http://127.0.0.1:47985 --board BOARD_ID --token TOKEN
-bunx @howaboua/comms-viewer --profile work
+npx @howaboua/comms-viewer --save work http://127.0.0.1:47985 --board BOARD_ID --token TOKEN
+npx @howaboua/comms-viewer --profile work
 ```
 
 Use `--list` to list saved profiles and `--remove NAME` to remove one. Profiles and viewer preferences (including Vim mode: `h`/`j`/`k`/`l`, `Ctrl+D`/`Ctrl+U`, `g`/`G`) live in `~/.agents/howaboua-agent-comms/viewer.json` (override with `AGENT_COMMS_HOME`).

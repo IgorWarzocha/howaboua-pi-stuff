@@ -5,7 +5,7 @@ import { NESTED_NOTE_OUTCOME, type NestedNoteOutcome } from "./fresh-notes.js";
 import { registerNotesCompactionIntegration } from "./integrations.js";
 import type { NotesLifecycle } from "./lifecycle.js";
 import type { registerNoteSaveMarkers } from "./note-save-marker.js";
-import { isNoteWrite } from "./query-input.js";
+import { isNoteSave } from "./query-input.js";
 import {
 	projectTreeCheckpointBranch,
 	projectTreeCheckpointMessages,
@@ -50,8 +50,7 @@ export function registerNotesHooks(
 			!lifecycle.windows.current
 		)
 			return;
-		const input = event.args as { action?: unknown } | undefined;
-		if (!isNoteWrite(input)) return;
+		if (!isNoteSave(event.args)) return;
 		const write = {
 			runId: lifecycle.runId,
 			windowId: lifecycle.windows.current.currentWindowId,

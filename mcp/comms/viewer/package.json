@@ -10,7 +10,8 @@
     "directory": "mcp/comms/viewer"
   },
   "engines": {
-    "bun": ">=1.4.0"
+    "bun": ">=1.4.0",
+    "node": ">=26.4.0"
   },
   "bin": {
     "comms-viewer": "./dist/cli.js"
@@ -28,7 +29,7 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && bun build src/cli.ts src/tui.ts --target bun --splitting --external @opentui/core --outdir dist",
+    "build": "bun -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && bun build src/cli.ts src/tui.ts --target node --splitting --external @opentui/core --outdir dist",
     "prepack": "bun run build",
     "check": "bun run lint && bun run typecheck",
     "format:check": "oxfmt --check '**/*.{ts,json}'",

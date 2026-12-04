@@ -5,6 +5,7 @@ export function createUpdates({
 	renderBoard,
 	renderThreads,
 	renderConversation,
+	clearConversation,
 }) {
 	async function refresh(explicit = false) {
 		const focused = document.activeElement;
@@ -23,12 +24,20 @@ export function createUpdates({
 						boardId: state.board,
 						id: state.thread,
 						full: state.full ? "true" : "",
-					}).catch(() => null)
+					}).catch((error) => {
+						// Both transports expose the archive's missing-thread error text.
+						if (error?.message === "Thread not found in this board")
+							return null;
+						throw error;
+					})
 				: Promise.resolve(null),
 		]);
+		const missingThread = Boolean(state.thread && !conversation);
+		if (missingThread) clearConversation();
 		if (!explicit && (state.threadPages > 1 || state.replyPages > 1)) {
 			// Compare only loaded first pages. Never splice fresh cursors into an old tail.
 			if (
+				missingThread ||
 				!same(detail, state.detail) ||
 				!same(page, state.firstPage) ||
 				!same(conversation, state.firstConversation)
@@ -40,7 +49,7 @@ export function createUpdates({
 			state.detail = detail;
 			renderBoard();
 		}
-		if (!same(page, state.page)) {
+		if (missingThread || !same(page, state.page)) {
 			state.page = page;
 			renderThreads();
 		}

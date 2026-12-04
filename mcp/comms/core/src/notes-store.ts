@@ -35,6 +35,7 @@ CREATE INDEX IF NOT EXISTS notes_seq ON notes(seq DESC);
 `;
 
 const AGENT_ROOT_PATTERN = /^\/[a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_-]+)*$/;
+const AGENT_SUBTREE_FILTER = "(agent = ? OR instr(agent, ? || '/') = 1)";
 const SNIPPET_RADIUS = 80;
 const MAX_SNIPPETS = 3;
 
@@ -275,7 +276,7 @@ export class NotesStore {
 		const rows = this.db
 			.prepare(
 				`SELECT canonical_path, agent, updated_at, length(CAST(content AS BLOB)) AS bytes
-				FROM notes WHERE agent=? OR agent LIKE ? || '/%' ORDER BY seq DESC LIMIT ?`,
+				FROM notes WHERE ${AGENT_SUBTREE_FILTER} ORDER BY seq DESC LIMIT ?`,
 			)
 			.all(target, target, limit) as {
 			canonical_path: string;
@@ -671,7 +672,7 @@ export class NotesStore {
 		const conditions: string[] = [];
 		const args: (string | number)[] = [];
 		if (filterAgent !== undefined) {
-			conditions.push("(agent = ? OR agent LIKE ? || '/%')");
+			conditions.push(AGENT_SUBTREE_FILTER);
 			args.push(filterAgent, filterAgent);
 		}
 		if (beforeSeq !== undefined) {

@@ -5,7 +5,6 @@ import {
 	type IncomingMessage,
 	type ServerResponse,
 } from "node:http";
-import { dirname, join, resolve } from "node:path";
 import {
 	boardSessionDelivery,
 	type CommsServerConfig,
@@ -14,6 +13,7 @@ import {
 } from "@howaboua/agent-comms-core";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { createCommsClient, listBoardSummaryModels } from "./api.ts";
+import { resolveCommsArchivePaths } from "./archive-paths.ts";
 import { createCommsMcpServer } from "./mcp.ts";
 import { ServerClosureRunner } from "./queue-worker.ts";
 import {
@@ -46,14 +46,18 @@ function checkBearer(req: IncomingMessage, token: string | undefined): boolean {
 	);
 }
 
-async function readJsonBody(req: IncomingMessage): Promise<unknown> {
+async function readJsonBody(
+	req: IncomingMessage,
+	maxBytes = MAX_BODY_BYTES,
+): Promise<unknown> {
 	const chunks: Buffer[] = [];
 	let bytes = 0;
-	for await (const chunk of req) {
+	// Leave the socket open long enough to respond with 413 on overflow.
+	for await (const chunk of req.iterator({ destroyOnReturn: false })) {
 		const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
 		bytes += buf.length;
-		if (bytes > MAX_BODY_BYTES)
-			throw new HttpError(413, "Request body exceeds 512 KiB");
+		if (bytes > maxBytes)
+			throw new HttpError(413, `Request body exceeds ${maxBytes / 1024} KiB`);
 		chunks.push(buf);
 	}
 	const raw = new TextDecoder("utf-8", { fatal: true }).decode(
@@ -93,10 +97,10 @@ export async function startCommsHttpServer(config: CommsServerConfig) {
 		throw new Error(
 			"Refusing to bind non-loopback address without a bearer token",
 		);
-	const archivePath = resolve(config.archivePath);
-	const notesPath = config.notesPath
-		? resolve(config.notesPath)
-		: join(dirname(archivePath), "notes.sqlite");
+	const { archivePath, notesPath } = resolveCommsArchivePaths(
+		config.archivePath,
+		config.notesPath,
+	);
 	const runner = new ServerClosureRunner(archivePath);
 	const abortAll = new AbortController();
 
@@ -112,6 +116,7 @@ export async function startCommsHttpServer(config: CommsServerConfig) {
 			...(options?.sessionRef ? { sessionRef: options.sessionRef } : {}),
 			...(options?.model ? { summary: { model: options.model } } : {}),
 			useSavedSettings: true,
+			onClosureQueued: (queuedBoard) => runner.kick(queuedBoard),
 		});
 	}
 
@@ -148,7 +153,6 @@ export async function startCommsHttpServer(config: CommsServerConfig) {
 		defaultBoardId: config.defaultBoardId,
 		clientFor,
 		listModels: listBoardSummaryModels,
-		onKickClosure: (boardId) => runner.kick(boardId),
 	};
 
 	function requestSignal(res: ServerResponse, timeoutMs?: number): AbortSignal {
@@ -218,8 +222,6 @@ export async function startCommsHttpServer(config: CommsServerConfig) {
 			});
 			await mcpServer.connect(transport);
 			await transport.handleRequest(req, res, parsedBody);
-			if (boardId && parsedBody && isStatusCloseBody(parsedBody))
-				runner.kick(boardId);
 			return;
 		}
 
@@ -263,7 +265,7 @@ export async function startCommsHttpServer(config: CommsServerConfig) {
 		}
 
 		if (req.method === "POST" && url.pathname === "/api/notes/call") {
-			const payload = parseObject(await readJsonBody(req));
+			const payload = parseObject(await readJsonBody(req, Infinity));
 			const author = optionalString(payload["author"], "author");
 			const sessionRef =
 				optionalString(payload["session"], "session") ??
@@ -345,22 +347,4 @@ export async function startCommsHttpServer(config: CommsServerConfig) {
 			server.closeAllConnections();
 		},
 	};
-}
-
-function isStatusCloseBody(body: unknown): boolean {
-	if (!body || typeof body !== "object") return false;
-	const items = Array.isArray(body) ? body : [body];
-	return items.some((item) => {
-		if (!item || typeof item !== "object" || !("params" in item)) return false;
-		const params = (item as { params?: unknown }).params;
-		if (!params || typeof params !== "object" || !("arguments" in params))
-			return false;
-		const args = (params as { arguments?: unknown }).arguments;
-		if (!args || typeof args !== "object" || !("action" in args)) return false;
-		const record = args as Record<string, unknown>;
-		return (
-			record["action"] === "status" &&
-			(record["status"] === "completed" || record["status"] === "abandoned")
-		);
-	});
 }

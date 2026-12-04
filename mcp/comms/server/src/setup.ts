@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, isAbsolute, join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import {
@@ -27,6 +27,7 @@ import {
 	writeCommsServerConfig,
 } from "@howaboua/agent-comms-core";
 import { listBoardSummaryModels } from "./api.ts";
+import { resolveCommsArchivePaths } from "./archive-paths.ts";
 import { RemoteCommsClient } from "./http-client.ts";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -262,33 +263,18 @@ async function setupServer(
 	console.log("\n=== Agent Comms Server Setup ===");
 	const existing = readCommsServerConfig();
 	const archiveDefault = existing?.archivePath ?? defaultBoardArchivePath();
-	let archivePath = resolve(
+	const board = resolve(
 		await promptLine(rl, "Board SQLite path", archiveDefault),
 	);
-	while (!isAbsolute(archivePath))
-		archivePath = resolve(
-			await promptLine(
-				rl,
-				"Board SQLite path (must be absolute)",
-				archiveDefault,
-			),
-		);
 	const notesDefault =
 		existing?.notesPath ??
-		(archivePath === defaultBoardArchivePath()
+		(board === defaultBoardArchivePath()
 			? defaultNotesArchivePath()
-			: join(dirname(archivePath), "notes.sqlite"));
-	let notesPath = resolve(
+			: join(dirname(board), "notes.sqlite"));
+	const { archivePath, notesPath } = resolveCommsArchivePaths(
+		board,
 		await promptLine(rl, "Notes SQLite path", notesDefault),
 	);
-	while (!isAbsolute(notesPath))
-		notesPath = resolve(
-			await promptLine(
-				rl,
-				"Notes SQLite path (must be absolute)",
-				notesDefault,
-			),
-		);
 
 	let existingBoards: string[] = [];
 	if (existsSync(archivePath)) {

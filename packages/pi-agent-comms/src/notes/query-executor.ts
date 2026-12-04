@@ -13,14 +13,11 @@ import { useHistory } from "./history.js";
 import type { HistorySearch } from "./history-search.js";
 import type { NotesLifecycle } from "./lifecycle.js";
 import { noteResult } from "./note-result.js";
-import { canonicalPath, normalizeNoteParams, readNotes } from "./note-query.js";
-import {
-	appendNoteReceipt,
-	appendNoteText,
-	collectNotes,
-	mutateLocalNote,
-} from "./notes.js";
-import { executeServerNotes, readFullServerNote } from "./server-client.js";
+import { normalizeNoteParams, readNotes } from "./note-query.js";
+import { collectNotes, mutateLocalNote } from "./notes.js";
+import { isNoteSave } from "./query-input.js";
+import { executeServerNotes } from "./server-client.js";
+import { browseServerNotes, publishServerNote } from "./server-notes.js";
 import {
 	readSharedHistory,
 	readSharedNotes,
@@ -35,7 +32,7 @@ import {
 	result,
 } from "./tool-contracts.js";
 
-const WRITE_ACTIONS = new Set(["write", "append", "delete"]);
+const MUTATION_ACTIONS = new Set(["write", "append", "delete"]);
 
 export function createQueryExecutor(
 	pi: ExtensionAPI,
@@ -47,6 +44,19 @@ export function createQueryExecutor(
 	const assertActive = () => {
 		if (!lifecycle.active && !shared)
 			throw new Error("Notes inactive. Ask the user to check /notes.");
+	};
+	const mutationResult = (
+		payload: unknown,
+		request: Record<string, unknown>,
+	) => {
+		const output = noteResult(payload);
+		if (shared)
+			output.details = { codexHistoryNotes: {}, notesCompactionRouted: true };
+		else if (isNoteSave(request))
+			output.details = {
+				notesCompaction: { protocol: 1, saved: true, runId: lifecycle.runId },
+			};
+		return output;
 	};
 
 	async function tryLocalSharedNotes(
@@ -130,7 +140,7 @@ export function createQueryExecutor(
 		const target = contextTargetAgent("notes", raw, identity.agentName);
 		const isOtherAgent = !aliases.includes(target);
 
-		if (!shared && isOtherAgent && WRITE_ACTIONS.has(publicAction)) {
+		if (!shared && isOtherAgent && MUTATION_ACTIONS.has(publicAction)) {
 			if (lifecycle.bridge?.route) {
 				try {
 					const routed = await lifecycle.bridge.route(
@@ -152,7 +162,38 @@ export function createQueryExecutor(
 			}
 		}
 
-		if (!WRITE_ACTIONS.has(publicAction)) {
+		const filter = serverRequest["agent"];
+		const ownFilter = filter === agent || filter === "me";
+		const globalFilter =
+			filter === undefined ||
+			filter === "/" ||
+			filter === "all" ||
+			filter === "*";
+		const browse = publicAction === "list" || publicAction === "search";
+		const path = serverRequest["path"];
+		const absolute = typeof path === "string" && path.startsWith("/");
+		const ownRead =
+			publicAction === "read" &&
+			(absolute
+				? parseCanonicalNotePath(path)?.agent === agent &&
+					(ownFilter || globalFilter)
+				: ownFilter || filter === undefined);
+		if (ownRead || (browse && ownFilter)) {
+			const params = normalizeNoteParams(serverRequest, agent);
+			return noteResult(
+				readNotes(
+					collectNotes(store, ctx.sessionManager.getBranch()),
+					params,
+					agent,
+				),
+			);
+		}
+		if (browse && globalFilter)
+			return noteResult(
+				await browseServerNotes(ctx, store, agent, serverRequest, signal),
+			);
+
+		if (!MUTATION_ACTIONS.has(publicAction)) {
 			let serverResponse: Record<string, unknown>;
 			try {
 				serverResponse = await executeServerNotes(
@@ -181,7 +222,7 @@ export function createQueryExecutor(
 				throw error;
 			}
 			if (
-				(publicAction === "list" || publicAction === "search") &&
+				browse &&
 				!shared &&
 				isOtherAgent &&
 				serverRequest["cursor"] === undefined &&
@@ -194,87 +235,19 @@ export function createQueryExecutor(
 			return noteResult(serverResponse);
 		}
 
-		const serverResponse = await executeServerNotes(
-			ctx,
-			agent,
-			serverRequest,
-			signal,
-		);
-		const parsed =
-			typeof serverResponse["path"] === "string"
-				? parseCanonicalNotePath(serverResponse["path"])
-				: undefined;
-		const relPath =
-			parsed?.relPath ?? canonicalPath(serverRequest["path"], agent);
-		const canonical = parsed?.canonicalPath ?? `${agent}/notes/${relPath}`;
-		const previous = collectNotes(store, ctx.sessionManager.getBranch()).get(
-			relPath,
-		);
-		const now = Date.now();
-		const createdAt = previous?.createdAt ?? now;
-		const windowId = lifecycle.windows.current?.currentWindowId ?? "";
-
-		if (publicAction === "delete") {
-			if (serverResponse["deleted"] !== false || previous !== undefined) {
-				appendNoteReceipt(
-					pi,
-					store,
-					ctx,
-					`${agent}/notes/`,
-					relPath,
-					"",
-					"delete",
-					createdAt,
-					now,
-					windowId,
-					lifecycle.runId,
-					shared,
-				);
-			}
-		} else {
-			const rawContent =
-				typeof serverRequest["content"] === "string"
-					? serverRequest["content"]
-					: "";
-			let receiptContent = rawContent;
-			if (publicAction === "append") {
-				let fullContent: string | undefined;
-				try {
-					fullContent = await readFullServerNote(ctx, canonical);
-				} catch {
-					// Already committed on the server; fall back to local branch state + chunk.
-				}
-				receiptContent =
-					fullContent ?? appendNoteText(previous?.text, rawContent);
-			}
-			appendNoteReceipt(
+		return mutationResult(
+			await publishServerNote(
 				pi,
-				store,
 				ctx,
-				`${agent}/notes/`,
-				relPath,
-				receiptContent,
-				"replace",
-				createdAt,
-				now,
-				windowId,
-				lifecycle.runId,
+				store,
+				lifecycle,
+				agent,
+				serverRequest,
+				signal,
 				shared,
-			);
-		}
-
-		return {
-			...noteResult(serverResponse),
-			details: shared
-				? { codexHistoryNotes: {}, notesCompactionRouted: true }
-				: {
-						notesCompaction: {
-							protocol: 1,
-							saved: true,
-							runId: lifecycle.runId,
-						},
-					},
-		};
+			),
+			serverRequest,
+		);
 	}
 
 	async function notes(
@@ -339,31 +312,19 @@ export function createQueryExecutor(
 			action === "delete_file" ||
 			action === "delete"
 		) {
-			return {
-				...noteResult(
-					mutateLocalNote(
-						pi,
-						store,
-						params,
-						ctx,
-						agent,
-						lifecycle.windows.current?.currentWindowId ?? "",
-						lifecycle.runId,
-						shared,
-					),
+			return mutationResult(
+				mutateLocalNote(
+					pi,
+					store,
+					params,
+					ctx,
+					agent,
+					lifecycle.windows.current?.currentWindowId ?? "",
+					lifecycle.runId,
+					shared,
 				),
-				details: {
-					...(shared
-						? { codexHistoryNotes: {}, notesCompactionRouted: true }
-						: {
-								notesCompaction: {
-									protocol: 1,
-									saved: true,
-									runId: lifecycle.runId,
-								},
-							}),
-				},
-			};
+				params,
+			);
 		}
 		const savedNotes = collectNotes(store, ctx.sessionManager.getBranch());
 		return noteResult(readNotes(savedNotes, params, agent));

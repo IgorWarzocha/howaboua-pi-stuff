@@ -136,19 +136,14 @@ export function internalQueryArguments(
 	return params;
 }
 
-export function isNoteWrite(input: unknown): boolean {
+export function isNoteSave(input: unknown): boolean {
 	try {
 		if (typeof input === "string") input = JSON.parse(input);
 		if (!input || typeof input !== "object" || !("action" in input))
 			return false;
-		return [
-			"write",
-			"append",
-			"delete",
-			"write_file",
-			"append_to_file",
-			"delete_file",
-		].includes(String(input.action));
+		return ["write", "append", "write_file", "append_to_file"].includes(
+			String(input.action),
+		);
 	} catch {
 		return false;
 	}

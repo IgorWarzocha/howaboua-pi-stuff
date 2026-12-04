@@ -19,7 +19,8 @@ import {
 	McpError,
 	ReadResourceRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
-import type { CommsClient } from "./api.ts";
+import { type CommsClientOptions, createCommsClient } from "./api.ts";
+import { ServerClosureRunner } from "./queue-worker.ts";
 
 const APP_URI = "ui://agent-comms/app.html";
 const APP_MIME = "text/html;profile=mcp-app";
@@ -113,6 +114,7 @@ export function createCommsMcpServer(
 	]
 		.filter(Boolean)
 		.join(" ");
+	const boardReadOnly = !target.actions.some((action) => MUTATIONS.has(action));
 	const notesDescription =
 		"Persistent session notes. Save plans, findings, scratchpads across compactions or share by path. {}→actions+args";
 
@@ -162,10 +164,19 @@ export function createCommsMcpServer(
 						...(!target.pinnedSession && target.actions.includes("reply")
 							? { session: { type: "string" } }
 							: {}),
+						...(!boardReadOnly
+							? {
+									invocation_id: {
+										type: "string",
+										minLength: 1,
+										description: "Reuse for post, reply or status retries",
+									},
+								}
+							: {}),
 					},
 				},
 				annotations: {
-					readOnlyHint: !target.actions.some((action) => MUTATIONS.has(action)),
+					readOnlyHint: boardReadOnly,
 					destructiveHint: false,
 				},
 			},
@@ -398,14 +409,20 @@ export function createCommsMcpServer(
 					};
 				}
 
+				const { invocation_id: invocationId, ...boardRequest } = request;
+				if (
+					invocationId !== undefined &&
+					(typeof invocationId !== "string" || !invocationId)
+				)
+					throw new Error("invocation_id must be a nonempty string");
 				const action =
-					typeof request["action"] === "string"
-						? (request["action"] as BoardAction)
+					typeof boardRequest["action"] === "string"
+						? (boardRequest["action"] as BoardAction)
 						: undefined;
 				const value =
 					Object.keys(request).length === 0 && target.describeActions
 						? target.describeActions("mcp")
-						: await target.call(request, undefined, signal, "mcp");
+						: await target.call(boardRequest, invocationId, signal, "mcp");
 				if (
 					options.rememberSession &&
 					rawSession !== undefined &&
@@ -437,60 +454,25 @@ export function createCommsMcpServer(
 }
 
 export async function startCommsMcp(
-	client: CommsClient,
+	clientOptions: CommsClientOptions,
 	options: { enableApp?: boolean } = {},
 ) {
-	const server = createCommsMcpServer(client, {
-		rememberSession: true,
-		...(options.enableApp ? { enableApp: true } : {}),
+	const runner = new ServerClosureRunner(clientOptions.archivePath);
+	const client = createCommsClient({
+		...clientOptions,
+		onClosureQueued: (boardId) => runner.kick(boardId),
 	});
-	const shutdown = new AbortController();
-	const stopQueue = () => shutdown.abort();
-	server.onclose = stopQueue;
-	process.once("SIGINT", stopQueue);
-	process.once("SIGTERM", stopQueue);
-	function reportQueueError(error: unknown) {
-		if (!shutdown.signal.aborted)
-			console.error(
-				`Comms queue: ${error instanceof Error ? error.message : String(error)}`,
-			);
-	}
-	let runQueue: ReturnType<CommsClient["prepareQueuedClosures"]>;
-	if (client.actions.includes("status")) {
-		try {
-			// Snapshot before clients can enqueue; process only after stdio is ready.
-			runQueue = client.prepareQueuedClosures();
-		} catch (error) {
-			reportQueueError(error);
-		}
-	}
-	await server.connect(
-		new StdioServerTransport(undefined, undefined, {
-			maxBufferSize: 512 * 1024,
-		}),
-	);
-	if (runQueue) {
-		// The SDK stdio transport does not signal onclose on stdin EOF.
-		process.stdin.once("end", stopQueue);
-		process.stdin.once("close", stopQueue);
-		if (process.stdin.readableEnded || process.stdin.destroyed) stopQueue();
-		const run = runQueue;
-		setImmediate(() => {
-			void run(shutdown.signal)
-				.catch(reportQueueError)
-				.finally(() => {
-					process.stdin.off("end", stopQueue);
-					process.stdin.off("close", stopQueue);
-					process.off("SIGINT", stopQueue);
-					process.off("SIGTERM", stopQueue);
-				});
-		});
-	}
+	await startStdioMcpTarget(client, options, () => {
+		void runner.stop();
+	});
+	const { boardId } = clientOptions;
+	if (boardId !== undefined) runner.kick(boardId);
 }
 
 export async function startStdioMcpTarget(
 	target: McpCommsTarget,
 	options: { enableApp?: boolean } = {},
+	onClose?: () => void,
 ) {
 	const server = createCommsMcpServer(target, {
 		rememberSession: true,
@@ -499,6 +481,14 @@ export async function startStdioMcpTarget(
 	const stop = () => {
 		void server.close();
 	};
+	server.onclose = () => {
+		process.stdin.off("end", stop);
+		process.stdin.off("close", stop);
+		process.off("SIGINT", stop);
+		process.off("SIGTERM", stop);
+		onClose?.();
+	};
+	// The SDK stdio transport does not signal onclose on stdin EOF.
 	process.stdin.once("end", stop);
 	process.stdin.once("close", stop);
 	process.once("SIGINT", stop);
@@ -508,4 +498,5 @@ export async function startStdioMcpTarget(
 			maxBufferSize: 512 * 1024,
 		}),
 	);
+	if (process.stdin.readableEnded || process.stdin.destroyed) stop();
 }

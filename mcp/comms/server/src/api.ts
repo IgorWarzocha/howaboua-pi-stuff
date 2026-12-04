@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { dirname, join, resolve } from "node:path";
 import {
 	AUTHOR_LABEL_PATTERN,
 	BOARD_ACTIONS,
@@ -22,6 +21,7 @@ import {
 	validateMutation,
 } from "@howaboua/agent-comms-core";
 import { closeArchiveThread } from "./archive-closure.ts";
+import { resolveCommsArchivePaths } from "./archive-paths.ts";
 import {
 	executeLocalViewerMutation,
 	executeLocalViewerQuery,
@@ -40,6 +40,7 @@ export interface CommsClientOptions {
 	sessionRef?: string;
 	/** Load local summary defaults for the selected board. */
 	useSavedSettings?: boolean;
+	onClosureQueued?: (boardId: string) => void;
 	summary?: {
 		/** Pi provider and model ID, separated by the first slash. */
 		model?: string;
@@ -141,13 +142,15 @@ function extractSessionActor(
 
 /** Bind action execution to explicit Board & Notes filesystem archives. */
 export function createCommsClient(options: CommsClientOptions) {
-	if (!options.archivePath)
-		throw new Error("An explicit Comms archive path is required");
-	const path = resolve(options.archivePath);
-	const notesArchivePath = options.notesPath
-		? resolve(options.notesPath)
-		: join(dirname(path), "notes.sqlite");
-	const { boardId, author = "agent-comms", summary, sessionRef } = options;
+	const { archivePath: path, notesPath: notesArchivePath } =
+		resolveCommsArchivePaths(options.archivePath, options.notesPath);
+	const {
+		boardId,
+		author = "agent-comms",
+		summary,
+		sessionRef,
+		onClosureQueued,
+	} = options;
 	if (boardId !== undefined && !BOARD_ID_PATTERN.test(boardId))
 		throw new Error('Invalid board ID. Copy it from list(of="boards").');
 	if (!AUTHOR_LABEL_PATTERN.test(author))
@@ -290,9 +293,17 @@ export function createCommsClient(options: CommsClientOptions) {
 				: randomUUID();
 		const store = new BoardStore(path, true, [], boardId);
 		try {
-			return params.action === "status"
-				? store.executeArchiveStatus(scope, params, requestId, selected)
-				: store.execute(scope, params, requestId).value;
+			if (params.action !== "status")
+				return store.execute(scope, params, requestId).value;
+			const result = store.executeArchiveStatus(
+				scope,
+				params,
+				requestId,
+				selected,
+			);
+			if ("queued" in result && result.queued === true)
+				onClosureQueued?.(boardId);
+			return result;
 		} finally {
 			store.close();
 		}
@@ -337,7 +348,9 @@ export function createCommsClient(options: CommsClientOptions) {
 		if (operation.op === "retry_queue") {
 			const store = new BoardStore(path, true, [], boardId);
 			try {
-				return store.adminRetryQueue(boardId, operation.thread_id);
+				const result = store.adminRetryQueue(boardId, operation.thread_id);
+				onClosureQueued?.(boardId);
+				return result;
 			} finally {
 				store.close();
 			}
@@ -349,7 +362,7 @@ export function createCommsClient(options: CommsClientOptions) {
 				throw new Error("Closing a thread requires nonblank text");
 			const store = new BoardStore(path, true, [], boardId);
 			try {
-				return store.enqueueArchiveClosure(
+				const result = store.enqueueArchiveClosure(
 					scope,
 					{
 						thread_id: operation.thread_id,
@@ -358,6 +371,8 @@ export function createCommsClient(options: CommsClientOptions) {
 					},
 					selected,
 				);
+				onClosureQueued?.(boardId);
+				return result;
 			} finally {
 				store.close();
 			}
@@ -395,22 +410,6 @@ export function createCommsClient(options: CommsClientOptions) {
 		);
 	}
 
-	function prepareQueuedClosures() {
-		if (boardId === undefined)
-			throw new Error("Processing the queue requires a selected board");
-		const reader = new BoardStore(path, false);
-		let cutoff: number;
-		try {
-			cutoff = reader.queue.startupCutoff(boardId);
-		} finally {
-			reader.close();
-		}
-		if (!cutoff) return undefined;
-		return async (signal?: AbortSignal) => {
-			const { runStartupQueue } = await import("./queue-worker.ts");
-			await runStartupQueue(path, boardId, cutoff, signal);
-		};
-	}
 	function describeNotesActions(actor = defaultActor) {
 		return {
 			agent: actor,
@@ -458,6 +457,7 @@ export function createCommsClient(options: CommsClientOptions) {
 					: {}),
 				...(clientOpts?.model ? { summary: { model: clientOpts.model } } : {}),
 				...(options.useSavedSettings ? { useSavedSettings: true } : {}),
+				...(onClosureQueued ? { onClosureQueued } : {}),
 			}),
 		listModels: listBoardSummaryModels,
 	};
@@ -470,7 +470,6 @@ export function createCommsClient(options: CommsClientOptions) {
 		admin,
 		describeActions,
 		describeNotesActions,
-		prepareQueuedClosures,
 		viewerQuery: (
 			queryPath: string,
 			params?: Record<string, string | undefined>,

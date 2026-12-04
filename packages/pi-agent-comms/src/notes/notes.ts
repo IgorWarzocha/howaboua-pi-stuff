@@ -22,8 +22,6 @@ export interface NoteReceipt {
 	revision: NoteRevision;
 }
 
-const MAX_NOTE_BYTES = 1_000_000;
-
 export function sessionRef(ctx: ExtensionContext): SessionRef {
 	return {
 		id: ctx.sessionManager.getSessionId(),
@@ -192,12 +190,7 @@ export function exportNotesSnapshot(
 				operation: "local_replacement" as const,
 			})),
 	};
-	if (
-		snapshot.files.some(
-			(file) => Buffer.byteLength(file.text) > MAX_NOTE_BYTES,
-		) ||
-		Buffer.byteLength(JSON.stringify(snapshot)) > 10_000_000
-	)
+	if (Buffer.byteLength(JSON.stringify(snapshot)) > 10_000_000)
 		throw new Error(
 			"Notes snapshot exceeds the retained checkpoint size limit",
 		);
@@ -225,24 +218,14 @@ export function appendNoteReceipt(
 	store: NotesStore,
 	ctx: ExtensionContext,
 	root: string,
-	path: string,
-	text: string,
-	mode: "replace" | "delete",
-	createdAt: number,
-	now: number,
+	note: Omit<NoteRevision, "id">,
 	windowId: string,
 	runId: string,
 	routed = false,
 ): void {
 	let revision: NoteRevision;
 	try {
-		revision = store.write(sessionRef(ctx), {
-			path,
-			text,
-			mode,
-			createdAt,
-			updatedAt: now,
-		});
+		revision = store.write(sessionRef(ctx), note);
 	} catch {
 		throw new Error(
 			"Note not saved. Branch unchanged. Retry when local storage is available.",
@@ -259,19 +242,73 @@ export function appendNoteReceipt(
 		} satisfies NoteReceipt);
 	} catch {
 		throw new Error(
-			`Stored ${root}${path} but did not attach it to this session. Reread before retrying.`,
+			`Stored ${root}${note.path} but did not attach it to this session. Reread before retrying.`,
 		);
 	}
 }
 
-export function appendNoteText(
-	previous: string | undefined,
-	chunk: string,
-): string {
+function appendNoteText(previous: string | undefined, chunk: string): string {
 	if (!previous) return chunk;
 	return !previous.endsWith("\n") && chunk && !chunk.startsWith("\n")
 		? `${previous}\n${chunk}`
 		: `${previous}${chunk}`;
+}
+
+export function planNoteMutation(
+	notes: ReadonlyMap<string, NoteRevision>,
+	params: Record<string, unknown>,
+	agent: string,
+): { result: Record<string, unknown>; revision?: Omit<NoteRevision, "id"> } {
+	const action = String(params["action"] ?? "");
+	const root = `${agent}/notes/`;
+	const path = params["path"] as string;
+	const canonical = `${root}${path}`;
+	const now = Date.now();
+	const previous = notes.get(path);
+
+	const append = action === "append_to_file" || action === "append";
+	if (action === "write_file" || action === "write" || append) {
+		const content = params["content"];
+		if (typeof content !== "string")
+			throw new Error(`notes ${append ? "append" : "write"} requires content`);
+		const updated = append ? appendNoteText(previous?.text, content) : content;
+		const bytes = Buffer.byteLength(updated, "utf8");
+		return {
+			result: {
+				path: canonical,
+				agent,
+				updated_at: minuteTimestamp(now),
+				bytes,
+				...(!previous ? { created: true } : {}),
+			},
+			revision: {
+				path,
+				text: updated,
+				mode: "replace",
+				createdAt: previous?.createdAt ?? now,
+				updatedAt: now,
+			},
+		};
+	}
+
+	if (action === "delete_file" || action === "delete") {
+		return {
+			result: { path: canonical, deleted: previous !== undefined },
+			...(previous
+				? {
+						revision: {
+							path,
+							text: "",
+							mode: "delete",
+							createdAt: previous.createdAt,
+							updatedAt: now,
+						},
+					}
+				: {}),
+		};
+	}
+
+	throw new Error(`Unsupported notes mutation ${action}`);
 }
 
 export function mutateLocalNote(
@@ -284,93 +321,21 @@ export function mutateLocalNote(
 	runId: string,
 	routed = false,
 ): Record<string, unknown> {
-	const notes = collectNotes(store, ctx.sessionManager.getBranch());
-	const action = String(params["action"] ?? "");
-	const root = `${agent}/notes/`;
-	const path = params["path"] as string;
-	const canonical = `${root}${path}`;
-	const now = Date.now();
-	const previous = notes.get(path);
-
-	if (action === "write_file" || action === "write") {
-		const content = params["content"];
-		if (typeof content !== "string")
-			throw new Error("notes write requires content");
-		const bytes = Buffer.byteLength(content, "utf8");
-		if (bytes > MAX_NOTE_BYTES)
-			throw new Error("Note file exceeds the 1,000,000-byte limit");
+	const { result, revision } = planNoteMutation(
+		collectNotes(store, ctx.sessionManager.getBranch()),
+		params,
+		agent,
+	);
+	if (revision)
 		appendNoteReceipt(
 			pi,
 			store,
 			ctx,
-			root,
-			path,
-			content,
-			"replace",
-			previous?.createdAt ?? now,
-			now,
+			`${agent}/notes/`,
+			revision,
 			windowId,
 			runId,
 			routed,
 		);
-		return {
-			path: canonical,
-			agent,
-			updated_at: minuteTimestamp(now),
-			bytes,
-			...(!previous ? { created: true } : {}),
-		};
-	}
-
-	if (action === "append_to_file" || action === "append") {
-		const content = params["content"];
-		if (typeof content !== "string")
-			throw new Error("notes append requires content");
-		const updated = appendNoteText(previous?.text, content);
-		const bytes = Buffer.byteLength(updated, "utf8");
-		if (bytes > MAX_NOTE_BYTES)
-			throw new Error("Note file exceeds the 1,000,000-byte limit");
-		appendNoteReceipt(
-			pi,
-			store,
-			ctx,
-			root,
-			path,
-			updated,
-			"replace",
-			previous?.createdAt ?? now,
-			now,
-			windowId,
-			runId,
-			routed,
-		);
-		return {
-			path: canonical,
-			agent,
-			updated_at: minuteTimestamp(now),
-			bytes,
-			...(!previous ? { created: true } : {}),
-		};
-	}
-
-	if (action === "delete_file" || action === "delete") {
-		if (!previous) return { path: canonical, deleted: false };
-		appendNoteReceipt(
-			pi,
-			store,
-			ctx,
-			root,
-			path,
-			"",
-			"delete",
-			previous.createdAt,
-			now,
-			windowId,
-			runId,
-			routed,
-		);
-		return { path: canonical, deleted: true };
-	}
-
-	throw new Error(`Unsupported notes mutation ${action}`);
+	return result;
 }

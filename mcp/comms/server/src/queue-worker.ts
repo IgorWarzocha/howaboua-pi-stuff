@@ -95,7 +95,7 @@ async function processClaim(
 	}
 }
 
-export async function runStartupQueue(
+async function drainClosureQueue(
 	path: string,
 	board: string,
 	cutoff: number,
@@ -130,7 +130,7 @@ export async function runStartupQueue(
 	}
 }
 
-/** Background queue runner for the always-on server across all boards. */
+/** Drains the local server's Board queues without polling for new jobs. */
 export class ServerClosureRunner {
 	private readonly archivePath: string;
 	private readonly shutdown = new AbortController();
@@ -164,36 +164,38 @@ export class ServerClosureRunner {
 			this.rerun.add(board);
 			return;
 		}
-		const run = this.drain(board).finally(() => {
-			this.active.delete(board);
-			if (this.rerun.delete(board) && !this.shutdown.signal.aborted)
-				this.kick(board);
-		});
+		const run = Promise.resolve()
+			.then(() => this.drain(board))
+			.catch((error: unknown) => {
+				if (!this.shutdown.signal.aborted)
+					console.error(
+						`Board queue (${board}): ${error instanceof Error ? error.message : String(error)}`,
+					);
+			})
+			.finally(() => {
+				this.active.delete(board);
+				if (this.rerun.delete(board) && !this.shutdown.signal.aborted)
+					this.kick(board);
+			});
 		this.active.set(board, run);
 	}
 
 	private async drain(board: string): Promise<void> {
-		let cutoff = 0;
+		if (this.shutdown.signal.aborted) return;
+		let cutoff: number;
 		const reader = new BoardStore(this.archivePath, false);
 		try {
 			cutoff = reader.queue.startupCutoff(board);
-		} catch {
-			return;
 		} finally {
 			reader.close();
 		}
 		if (!cutoff) return;
-		await runStartupQueue(
+		await drainClosureQueue(
 			this.archivePath,
 			board,
 			cutoff,
 			this.shutdown.signal,
-		).catch((error: unknown) => {
-			if (!this.shutdown.signal.aborted)
-				console.error(
-					`Board queue (${board}): ${error instanceof Error ? error.message : String(error)}`,
-				);
-		});
+		);
 	}
 
 	async stop(): Promise<void> {

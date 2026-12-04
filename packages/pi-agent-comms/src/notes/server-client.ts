@@ -21,9 +21,8 @@ async function requestNotesServerJson(
 		body?: unknown;
 		timeoutMs: number;
 		signal?: AbortSignal;
-		allowNotFound?: boolean;
 	},
-): Promise<Record<string, unknown> | undefined> {
+): Promise<Record<string, unknown>> {
 	const server = requireNotesServer(ctx);
 	const headers: Record<string, string> = {};
 	if (options.body !== undefined) headers["Content-Type"] = "application/json";
@@ -40,7 +39,6 @@ async function requestNotesServerJson(
 			: {}),
 		signal: combined,
 	});
-	if (options.allowNotFound && response.status === 404) return undefined;
 	const text = await response.text();
 	let data: unknown;
 	try {
@@ -71,7 +69,7 @@ export async function executeServerNotes(
 	request: Record<string, unknown>,
 	signal?: AbortSignal,
 ): Promise<Record<string, unknown>> {
-	const data = await requestNotesServerJson(ctx, "/api/notes/call", {
+	return requestNotesServerJson(ctx, "/api/notes/call", {
 		method: "POST",
 		body: {
 			session_ref: agentRoot,
@@ -80,27 +78,4 @@ export async function executeServerNotes(
 		timeoutMs: 30_000,
 		...(signal ? { signal } : {}),
 	});
-	if (!data) throw new Error("Comms server returned empty notes response");
-	return data;
-}
-
-export async function readFullServerNote(
-	ctx: ExtensionContext,
-	canonicalPath: string,
-	signal?: AbortSignal,
-): Promise<string | undefined> {
-	const data = await requestNotesServerJson(
-		ctx,
-		`/api/notes/read?path=${encodeURIComponent(canonicalPath)}`,
-		{
-			method: "GET",
-			timeoutMs: 10_000,
-			allowNotFound: true,
-			...(signal ? { signal } : {}),
-		},
-	);
-	if (!data) return undefined;
-	if (typeof data["content"] !== "string")
-		throw new Error("Comms server returned invalid note record");
-	return data["content"];
 }

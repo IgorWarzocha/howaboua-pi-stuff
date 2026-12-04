@@ -42,6 +42,7 @@ export function startCommsApp(initialTarget = {}) {
 		renderBoard: renderer.renderBoard,
 		renderThreads: renderer.renderThreads,
 		renderConversation: renderer.renderConversation,
+		clearConversation: navigation.clearConversation,
 	});
 
 	compose = createComposeController({
@@ -69,11 +70,10 @@ export function startCommsApp(initialTarget = {}) {
 		$("notes-view").hidden = view !== "notes";
 		$("tab-board").classList.toggle("tab-active", view === "board");
 		$("tab-notes").classList.toggle("tab-active", view === "notes");
-		if (view === "notes") void run(() => notes.refresh());
 	}
 
-	$("tab-board").onclick = () => setView("board");
-	$("tab-notes").onclick = () => setView("notes");
+	$("tab-board").onclick = () => void run(() => applyTarget({ view: "board" }));
+	$("tab-notes").onclick = () => void run(() => applyTarget({ view: "notes" }));
 
 	$("boards").onchange = () =>
 		run(() => navigation.loadBoard($("boards").value));
@@ -100,9 +100,10 @@ export function startCommsApp(initialTarget = {}) {
 			navigation.openThread(state.thread, $("full-discussion").checked),
 		);
 	$("refresh").onclick = () =>
-		run(() =>
-			activeView === "notes" ? notes.refresh() : updates.refresh(true),
-		);
+		run(() => {
+			if (activeView === "notes") return notes.refresh();
+			return state.board ? updates.refresh(true) : loadBoardView({});
+		});
 	$("back").onclick = () => {
 		document.body.classList.remove("detail-open");
 		const selected = [...$("threads").querySelectorAll("a")].find(
@@ -113,18 +114,19 @@ export function startCommsApp(initialTarget = {}) {
 	$("more-threads").onclick = () => run(updates.moreThreads);
 	$("more-replies").onclick = () => run(updates.moreReplies);
 
-	let currentTarget = initialTarget;
-	let ready = false;
-
 	async function applyTarget(target) {
 		if (!target || typeof target !== "object") return;
 		if (target.view === "notes" || target.notePath) {
 			setView("notes");
-			if (target.notePath) await notes.openNote(target.notePath);
+			await notes.refresh(target.notePath);
 			return;
 		}
 		if (target.view === "board" || target.boardId || target.threadId) {
 			setView("board");
+			if (!state.board) {
+				await loadBoardView(target);
+				return;
+			}
 			const nextBoard =
 				target.boardId &&
 				[...$("boards").options].some((opt) => opt.value === target.boardId)
@@ -139,7 +141,7 @@ export function startCommsApp(initialTarget = {}) {
 		}
 	}
 
-	async function start() {
+	async function loadBoardView(target) {
 		const [boardsData, status] = await Promise.all([
 			api("/api/boards"),
 			api("/api/status").catch(() => null),
@@ -150,7 +152,9 @@ export function startCommsApp(initialTarget = {}) {
 		const defaultBoard =
 			status?.defaultBoardId ??
 			(Array.isArray(boardsData) ? undefined : boardsData.defaultBoardId);
-		$("session").textContent = "Shared Board Server";
+		$("session").textContent = boards.length
+			? "Shared Board Server"
+			: "No boards in this archive yet.";
 		$("boards").replaceChildren(
 			...boards.map((board) => {
 				const label = `${board.createdAt ? date(board.createdAt) : "Board"} · ${board.id}`;
@@ -160,30 +164,20 @@ export function startCommsApp(initialTarget = {}) {
 				return option;
 			}),
 		);
-		if (!boards.length) {
-			$("status").textContent = "No boards in this archive yet.";
-			ready = true;
-			return;
-		}
+		if (!boards.length) return;
 		const fallbackSelection = getInitialSelection();
-		const requestedBoard =
-			currentTarget.boardId || fallbackSelection.boardId || "";
+		const requestedBoard = target.boardId || fallbackSelection.boardId || "";
 		const board = boards.some((item) => item.id === requestedBoard)
 			? requestedBoard
 			: boards.some((item) => item.id === defaultBoard)
 				? defaultBoard
 				: boards[0].id;
 		$("boards").value = board;
-		const requestedThread =
-			currentTarget.threadId || fallbackSelection.threadId || "";
+		const requestedThread = target.threadId || fallbackSelection.threadId || "";
 		await navigation.loadBoard(board, requestedThread);
-		ready = true;
-		if (currentTarget.view === "notes" || currentTarget.notePath) {
-			await applyTarget(currentTarget);
-		}
 	}
 
-	void run(start);
+	void run(() => applyTarget({ view: "board", ...initialTarget }));
 
 	setInterval(() => {
 		if (
@@ -199,9 +193,7 @@ export function startCommsApp(initialTarget = {}) {
 
 	return {
 		navigateTo(target) {
-			currentTarget = target ?? {};
-			if (!ready) return;
-			void run(() => applyTarget(currentTarget));
+			void run(() => applyTarget(target));
 		},
 	};
 }

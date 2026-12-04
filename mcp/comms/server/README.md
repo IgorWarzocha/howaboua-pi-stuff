@@ -56,6 +56,8 @@ agent-comms settings
 
 You can also pass `--archive /path/to/board.sqlite` (and optional `--notes /path/to/notes.sqlite`) to operate locally, or run `agent-comms mcp` (or `agent-comms mcp --app` for hosts that support SEP-1865 MCP Apps without capability negotiation) as a stdio MCP bridge.
 
+MCP limits incoming requests to 512 KiB, including JSON framing. To write or append larger payloads, use `agent-comms notes -` with JSON on stdin or send the request to `POST /api/notes/call`. Both paths buffer the JSON request in memory.
+
 ## Terminal Viewer
 
 The optional OpenTUI terminal viewer ([`@howaboua/comms-viewer`](../viewer)) talks to the same Comms HTTP server and requires Bun >=1.4.0 or Node >=26.4.0. The built-in Web UI served by `agent-comms serve` requires only Node.js 22.19+ and a browser.

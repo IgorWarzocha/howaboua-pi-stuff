@@ -89,7 +89,6 @@ export interface LocalViewerContext {
 		options?: { author?: string; sessionRef?: string; model?: string },
 	) => ViewerTargetClient;
 	listModels: (signal?: AbortSignal) => Promise<unknown>;
-	onKickClosure?: (boardId: string) => void;
 }
 
 function parseObject(value: unknown): Record<string, unknown> {
@@ -262,14 +261,12 @@ export async function executeLocalViewerMutation(
 				...(sessionRef ? { sessionRef } : {}),
 				...(model ? { model } : {}),
 			});
-			const result = await client.call(
+			return client.call(
 				payload["request"] ?? {},
 				payload["invocation_id"],
 				signal,
 				surface,
 			);
-			if (boardId && result["queued"] === true) ctx.onKickClosure?.(boardId);
-			return result;
 		}
 		case "/api/admin": {
 			const payload = parseObject(body);
@@ -283,20 +280,7 @@ export async function executeLocalViewerMutation(
 				...(author ? { author } : {}),
 				...(model ? { model } : {}),
 			});
-			const result = await client.admin(
-				operation,
-				payload["invocation_id"],
-				signal,
-			);
-			if (
-				boardId &&
-				operation &&
-				typeof operation === "object" &&
-				"op" in operation &&
-				(operation.op === "queue_thread" || operation.op === "retry_queue")
-			)
-				ctx.onKickClosure?.(boardId);
-			return result;
+			return client.admin(operation, payload["invocation_id"], signal);
 		}
 	}
 }
