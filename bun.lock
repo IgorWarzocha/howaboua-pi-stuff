@@ -712,6 +712,21 @@
         "@earendil-works/pi-tui": ">=1.8.0",
       },
     },
+    "packages/pi-xai-hosted": {
+      "name": "@howaboua/pi-xai-hosted",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@earendil-works/pi-coding-agent": "1.8.0",
+        "@earendil-works/pi-tui": "1.8.0",
+        "@types/node": "26.6.11",
+        "tsrs": "7.1.0-beta.tsrs7",
+        "typescript": "7.0.2",
+      },
+      "peerDependencies": {
+        "@earendil-works/pi-coding-agent": ">=1.8.0",
+        "@earendil-works/pi-tui": ">=1.8.0",
+      },
+    },
   },
   "packages": {
     "@anthropic-ai/sdk": ["@anthropic-ai/sdk@0.129.0", "", { "dependencies": { "json-schema-to-ts": "^3.1.1", "standardwebhooks": "^1.0.0" }, "peerDependencies": { "zod": "^3.25.0 || ^4.0.0" }, "optionalPeers": ["zod"], "bin": { "anthropic-ai-sdk": "bin/cli" } }, "sha512-MH7LB20kNpGLUpPTe2OG5XvL/KhX8HUO9XyBaFjgFk6TLS4Xjt0VPIuMKywe7POKKPslX+QxSlVok9e+8kG5Nw=="],
@@ -983,6 +998,8 @@
     "@howaboua/pi-suggestions": ["@howaboua/pi-suggestions@workspace:packages/pi-suggestions"],
 
     "@howaboua/pi-unicode-charts": ["@howaboua/pi-unicode-charts@workspace:packages/pi-unicode-charts"],
+
+    "@howaboua/pi-xai-hosted": ["@howaboua/pi-xai-hosted@workspace:packages/pi-xai-hosted"],
 
     "@html-validate/stylish": ["@html-validate/stylish@6.1.0", "", {}, "sha512-ceNvF6/5hgvw/OrxXtdl2KurRVLN/Q/OkD/qminRRY/IIERmVaqJOpDF1nhRZMrOG/vyKKW0+Nxw6lSoHUP4Ow=="],
 

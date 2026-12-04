@@ -1,0 +1,36 @@
+{
+  "name": "@howaboua/pi-xai-hosted",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Hosted search and image generation for Pi’s xAI subscription provider",
+  "type": "module",
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "pi": {
+    "extensions": [
+      "./dist/index.js"
+    ]
+  },
+  "scripts": {
+    "build": "bun build ./src/index.ts --target=node --format=esm --packages=external --outfile=dist/index.js",
+    "check": "bun run lint && bun run typecheck",
+    "lint": "oxfmt --check package.json tsconfig.json src && oxlint --type-aware",
+    "typecheck": "tsrs --noEmit"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": ">=1.8.0",
+    "@earendil-works/pi-tui": ">=1.8.0"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.8.0",
+    "@earendil-works/pi-tui": "1.8.0",
+    "@types/node": "26.6.11",
+    "tsrs": "7.1.0-beta.tsrs7",
+    "typescript": "7.0.2"
+  }
+}
