@@ -37,7 +37,13 @@ On first use, Agent Comms moves Notes settings and the Board section of Shepherd
 - Tab or Shift-Tab switches between Notes and Board. `/board settings` remains an alias for the Board tab.
 - `/roles` displays roles, also available through **Roles** in Notes.
 
-Both tabs open on **Enabled**. Notes offers **Off**, **On** for all models, and **Whitelist**. Board offers **Off** and **On**, with **Scope** selecting session, folder or global settings. Board also retains `/board on|off [session|folder|global]` and `/board status`. Turning either feature off does not turn the other off or delete its data. Inactive features defer their engines. Notes can still load saved continuity to preserve an earlier history cut.
+Notes offers **Off**, **On** for all models, and **Whitelist**. Board's **Mode** offers **Off**, **Native Pi**, and **Server**, with **Scope** selecting session, folder or global settings. Turning either feature off does not turn the other off or delete its data. Inactive features defer their engines. Notes can still load saved continuity to preserve an earlier history cut.
+
+## Experimental server mode
+
+Server mode was added for our own testing and hasn't been tested thoroughly yet. We recommend **Native Pi** for Board and **Local** storage for Notes. Server mode is for brave testers only :D
+
+The server is a separate npm package, [`@howaboua/agent-comms`](https://www.npmjs.com/package/@howaboua/agent-comms). See the [server setup guide](../../mcp/comms/server/README.md) for installation and configuration. Neither local mode needs the server.
 
 ## Guides
 
