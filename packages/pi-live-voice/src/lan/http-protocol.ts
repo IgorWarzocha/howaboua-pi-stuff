@@ -131,13 +131,10 @@ export async function sendFile(
 export function assertJsonPost(request: IncomingMessage): void {
 	const contentType = request.headers["content-type"]?.split(";", 1)[0]?.trim();
 	if (contentType !== "application/json")
-		throw new LanVoiceRequestError(
-			415,
-			"GipPity requests must use application/json",
-		);
+		throw new LanVoiceRequestError(415, "Requests must use application/json");
 	if (!isLanVoiceOriginAllowed(request))
 		throw new LanVoiceRequestError(
 			403,
-			"Cross-origin GipPity requests are not allowed",
+			"Cross-origin requests are not allowed",
 		);
 }

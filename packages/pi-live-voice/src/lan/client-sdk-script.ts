@@ -11,7 +11,7 @@ ${LAN_REMOTE_AUDIO_SCRIPT}  function connect(options = {}) {
     let dirty = false, syncing = false, syncPromise, timer;
 	let resolveInitialDraft;
 	const initialDraft = new Promise((resolve) => { resolveInitialDraft = resolve; });
-	const assertOpen = () => { if (closed) throw new Error('GipPity remote is closed'); };
+	const assertOpen = () => { if (closed) throw new Error('Voice remote is closed'); };
 
     const emit = (type, value, wildcard = true) => {
       for (const listener of listeners.get(type) || []) { try { listener(value); } catch (error) { setTimeout(() => { throw error; }); } }
@@ -69,15 +69,15 @@ ${LAN_REMOTE_AUDIO_SCRIPT}  function connect(options = {}) {
       },
     };
     const flush = async () => {
-	  if (closed) throw new Error('GipPity remote is closed');
+	  if (closed) throw new Error('Voice remote is closed');
       if (syncing) return syncPromise;
 	  if (!dirty) return true;
       syncing = true;
       syncPromise = (async () => {
 		if (draft.revision < 0) await initialDraft;
-		if (closed) throw new Error('GipPity remote is closed');
+		if (closed) throw new Error('Voice remote is closed');
         while (dirty) {
-		  if (closed) throw new Error('GipPity remote is closed');
+		  if (closed) throw new Error('Voice remote is closed');
           dirty = false;
           const text = draft.text;
           try {

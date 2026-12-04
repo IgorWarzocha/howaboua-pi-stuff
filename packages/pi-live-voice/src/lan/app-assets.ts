@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import type { Theme } from "@earendil-works/pi-coding-agent";
 import { resolveLanVoiceWebTheme } from "./theme.ts";
 
+export const LAN_VOICE_APP_NAME = "Pi Live Voice";
+
 export interface LanVoiceAppAsset {
 	contentType: string;
 	body: Buffer;
@@ -34,8 +36,8 @@ export function createLanVoiceWebManifest(piTheme: Theme): string {
 	const theme = resolveLanVoiceWebTheme(piTheme);
 	return JSON.stringify({
 		id: "/",
-		name: "GipPity remote control",
-		short_name: "GipPity",
+		name: LAN_VOICE_APP_NAME,
+		short_name: LAN_VOICE_APP_NAME,
 		description: "Voice and message remote control for the active Pi session",
 		start_url: "/",
 		scope: "/",

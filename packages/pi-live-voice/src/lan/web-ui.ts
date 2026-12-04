@@ -1,4 +1,5 @@
 import type { Theme } from "@earendil-works/pi-coding-agent";
+import { LAN_VOICE_APP_NAME } from "./app-assets.ts";
 import { LAN_VOICE_BROWSER_SCRIPT } from "./browser-script.ts";
 import { LAN_VOICE_BROWSER_SETTINGS_SCRIPT } from "./browser-settings-script.ts";
 import { LAN_REMOTE_CLIENT_PATH } from "./discovery.ts";
@@ -14,21 +15,17 @@ export function createLanVoiceWebUi(piTheme: Theme): string {
   <meta name="theme-color" content="${theme.pageColor}">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="GipPity">
+  <meta name="apple-mobile-web-app-title" content="${LAN_VOICE_APP_NAME}">
   <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
   <link rel="manifest" href="/manifest.webmanifest">
-  <title>GipPity remote control</title>
+  <title>${LAN_VOICE_APP_NAME}</title>
   <style>
     :root { ${theme.variables}; color-scheme:${theme.colorScheme}; font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background:var(--pi-user-message-bg); color:var(--pi-text); }
     * { box-sizing:border-box; }
     body { margin:0; min-height:100svh; display:flex; padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left)); background:var(--pi-user-message-bg); }
     main { width:min(100%,440px); margin:auto; display:grid; gap:24px; }
-    .app-header { display:flex; align-items:center; justify-content:space-between; gap:16px; }
-    .brand { display:grid; gap:3px; }
     h1 { margin:0; font:650 clamp(27px,8vw,34px)/1 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:-.055em; }
-    .brand-accent { color:var(--pi-accent); }
-    .tagline { margin:0; color:var(--pi-muted); font-size:12px; letter-spacing:.08em; }
     .connection { display:flex; align-items:center; gap:7px; min-height:24px; color:var(--pi-dim); font-size:12px; white-space:nowrap; }
     .dot { width:7px; height:7px; border-radius:50%; background:var(--pi-dim); }
     .connection.online .dot { background:var(--pi-success); box-shadow:0 0 10px color-mix(in srgb,var(--pi-success) 55%,transparent); }
@@ -76,7 +73,7 @@ export function createLanVoiceWebUi(piTheme: Theme): string {
     button:focus-visible,#draft:focus-visible { outline:2px solid var(--pi-accent); outline-offset:3px; }
     @media (hover:hover) { #voice:not(:disabled):hover { transform:translateY(-2px); box-shadow:0 0 0 7px color-mix(in srgb,var(--pi-accent) 14%,transparent); } .pill-button:not(:disabled):hover,#send:not(:disabled):hover { border-color:var(--pi-accent); } }
     @media (pointer:coarse) { .modes button { min-height:44px; } }
-    @media (max-width:360px) { .app-header { gap:12px; } h1 { font-size:25px; } .modes { width:160px; } }
+    @media (max-width:360px) { h1 { font-size:25px; } .modes { width:160px; } }
     @media (orientation:landscape) and (max-height:520px) and (min-width:600px) { main { width:min(100%,720px); grid-template-columns:280px 1fr; align-items:start; } .app-header { grid-column:1/-1; } .voice-control { grid-column:1; grid-row:2 / span 2; } .activity,.composer { grid-column:2; } #voice { width:112px; height:112px; } }
     @keyframes spin { to { transform:rotate(360deg); } }
     @media (prefers-reduced-motion:reduce) { #voice { transition:none; } #voice[aria-busy="true"]::after { animation:none; border-color:var(--pi-accent); } }
@@ -103,13 +100,13 @@ export function createLanVoiceWebUi(piTheme: Theme): string {
 <body>
   <main>
     <header class="app-header">
-      <div class="brand"><h1>Gip<span class="brand-accent">Pi</span>ty</h1><p class="tagline">remote control</p></div>
-      <nav class="modes" aria-label="Input mode">
-        <button type="button" data-mode="conversation" aria-pressed="true">Voice</button>
-        <button type="button" data-mode="dictation" aria-pressed="false">Dictate</button>
-      </nav>
+      <h1>${LAN_VOICE_APP_NAME}</h1>
     </header>
     <section class="voice-control" aria-label="Audio control">
+      <div class="modes" role="group" aria-label="Input mode">
+        <button type="button" data-mode="conversation" aria-pressed="true">Voice</button>
+        <button type="button" data-mode="dictation" aria-pressed="false">Dictate</button>
+      </div>
       <button id="voice" type="button" data-mode="conversation" aria-busy="false" aria-pressed="false" aria-label="Start voice">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 0 0 3.5-3.5V5a3.5 3.5 0 1 0-7 0v7a3.5 3.5 0 0 0 3.5 3.5Zm-1-10.5a1 1 0 0 1 2 0v7a1 1 0 1 1-2 0V5Zm7 6a1 1 0 0 1 1 1 7 7 0 0 1-6 6.92V21h3a1 1 0 1 1 0 2H8a1 1 0 1 1 0-2h3v-2.08A7 7 0 0 1 5 12a1 1 0 1 1 2 0 5 5 0 0 0 10 0 1 1 0 0 1 1-1Z"/></svg>
       </button>
@@ -128,7 +125,7 @@ export function createLanVoiceWebUi(piTheme: Theme): string {
     </section>
     <section class="composer">
       <label for="draft">Message</label>
-      <textarea id="draft" placeholder="Type or dictate…"></textarea>
+      <textarea id="draft" placeholder="Type or dictate"></textarea>
       <p id="composer-status" aria-live="polite"></p>
       <div class="composer-actions"><div id="connection" class="connection" role="status"><span class="dot"></span><span>Connecting</span></div><button id="send" type="button" disabled>Send</button></div>
     </section>

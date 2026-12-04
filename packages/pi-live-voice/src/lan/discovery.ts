@@ -1,3 +1,5 @@
+import { LAN_VOICE_APP_NAME } from "./app-assets.ts";
+
 const LAN_REMOTE_PROTOCOL_VERSION = 1;
 export const LAN_REMOTE_CLIENT_PATH = "/_gippity/client.js";
 export const LAN_REMOTE_DISCOVERY_PATH = "/api/discovery";
@@ -9,7 +11,7 @@ export function createLanRemoteDiscovery(options: {
 	apps?: Array<{ id: string; path: string }> | undefined;
 }): Record<string, unknown> {
 	return {
-		name: "GipPity remote control",
+		name: LAN_VOICE_APP_NAME,
 		protocolVersion: LAN_REMOTE_PROTOCOL_VERSION,
 		trustedNetwork: true,
 		webApp: options.customWebApp
