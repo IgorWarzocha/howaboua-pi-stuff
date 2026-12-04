@@ -9,7 +9,7 @@ bun run --cwd packages/pi-xai-hosted build
 ./node_modules/.bin/pi -e ./packages/pi-xai-hosted/dist/index.js --model xai/grok-4.7
 ```
 
-Hosted tools start **off**. Run `/xai-tools on` to let Grok browse the web, inspect images on pages, search X posts for images and video, and generate new images. Run `/xai-tools off` to stop offering those tools, or `/xai-tools` to check the current setting.
+With the extension loaded, Grok can browse the web, inspect images it finds on pages and images or videos in X posts, and generate new images. No command is needed.
 
 Generated JPEGs are saved under `xai-hosted-images/` in Pi’s agent directory. The conversation keeps the file paths and citation URLs, not the image bytes.
 
