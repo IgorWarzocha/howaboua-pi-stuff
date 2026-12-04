@@ -19,6 +19,7 @@ const INSTRUCTIONS = [
 	"When Pi receives a task, briefly acknowledge it and wait for updates. Never claim a task has finished until Pi reports a result.",
 	"Read Pi's progress and results aloud concisely, without treating them as new user requests. If told an input is already delivered to Pi, do not delegate it again.",
 	"Speak only when useful. Do not talk over the caller, narrate function calls, or read instruction labels aloud.",
+	"When the caller cuts in, answer what they said. Do not resume the interrupted reply unless they ask you to continue.",
 ].join("\n");
 
 export async function prepareGeminiConversation(
@@ -322,6 +323,7 @@ export class GeminiConversation {
 		if (content["interrupted"] === true) {
 			this.interrupted = true;
 			this.generating = false;
+			this.hostUpdates.callerInterrupted();
 			this.audio.clear();
 			this.effects.status("listening");
 		}
@@ -346,6 +348,7 @@ export class GeminiConversation {
 			this.outputText = "";
 			this.generating = false;
 		}
+		const endingInterruptedTurn = this.interrupted;
 		if (content["turnComplete"] === true) {
 			this.interrupted = false;
 			this.generating = interaction === "IN_PROGRESS";
@@ -357,7 +360,8 @@ export class GeminiConversation {
 			(content["turnComplete"] === true && interaction !== "IN_PROGRESS")
 		) {
 			this.generating = false;
-			this.hostUpdates.settled();
+			// The cancelled reply can complete before the caller has finished speaking.
+			if (!endingInterruptedTurn) this.hostUpdates.settled();
 		}
 	}
 

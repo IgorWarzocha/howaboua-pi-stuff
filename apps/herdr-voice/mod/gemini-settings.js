@@ -16,14 +16,15 @@ export const geminiLabels = {
 };
 
 export const geminiPlaceholders = {
-	voice: "Google default",
-	languageCode: "Automatic",
-	prefixPaddingMs: "Google default",
-	silenceDurationMs: "Google default",
+	voice: "Default (Zephyr)",
+	languageCode: "Default (en-US)",
+	prefixPaddingMs: "Server default",
+	silenceDurationMs: "Default (~800 ms)",
 };
 
 const geminiOptions = {
 	thinkingLevel: {
+		"": "Default (Minimal)",
 		MINIMAL: "Minimal",
 		LOW: "Low",
 		MEDIUM: "Medium",
@@ -31,18 +32,22 @@ const geminiOptions = {
 	},
 	activityDetection: { automatic: "Automatic", manual: "Manual" },
 	startOfSpeechSensitivity: {
+		"": "Default (High)",
 		START_SENSITIVITY_HIGH: "High",
 		START_SENSITIVITY_LOW: "Low",
 	},
 	endOfSpeechSensitivity: {
+		"": "Default (High)",
 		END_SENSITIVITY_HIGH: "High",
 		END_SENSITIVITY_LOW: "Low",
 	},
 	activityHandling: {
+		"": "Default (Interrupt)",
 		START_OF_ACTIVITY_INTERRUPTS: "Speech interrupts",
 		NO_INTERRUPTION: "No interruption",
 	},
 	turnCoverage: {
+		"": "Default (Audio activity and all video)",
 		TURN_INCLUDES_ONLY_ACTIVITY: "Activity only",
 		TURN_INCLUDES_ALL_INPUT: "All input",
 		TURN_INCLUDES_AUDIO_ACTIVITY_AND_ALL_VIDEO: "Audio activity and all video",
@@ -68,7 +73,6 @@ export function validGeminiValue(key, value) {
 	if (typeof value !== "string") return false;
 	return (
 		!Object.hasOwn(geminiOptions, key) ||
-		(key !== "activityDetection" && value === "") ||
 		Object.hasOwn(geminiOptions[key], value)
 	);
 }
@@ -117,15 +121,13 @@ function linkedField(key, field, label, url) {
 
 export function renderGeminiSettings({ editable, draft, field, choice, row }) {
 	const pick = (key) =>
-		choice(key, [
-			...(key === "activityDetection"
-				? []
-				: [{ value: "", label: "Google default" }]),
-			...Object.entries(geminiOptions[key]).map(([value, label]) => ({
+		choice(
+			key,
+			Object.entries(geminiOptions[key]).map(([value, label]) => ({
 				value,
 				label,
 			})),
-		]);
+		);
 	const group = (...fields) => {
 		const visible = fields
 			.filter(([key]) => editable(key))

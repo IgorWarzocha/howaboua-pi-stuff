@@ -12,4 +12,4 @@ Added unified realtime voice, dictation, custom voice tools, and LAN remote cont
 - Gemini voice and dictation use the Google AI Studio key saved with `/login google` when no environment key is set.
 - Browser playback preserves audio bursts instead of clipping them to a quarter second. Grok waits for the farewell to finish. Failed Grok and Gemini starts no longer add context summaries to the conversation.
 - Gemini settings link to voice auditions and support a language or accent code, thinking level, interruption, turn coverage, and automatic or manual turn detection. In manual mode, unmute to speak and mute to submit your turn.
-- Pi progress and results wait for Gemini's current turn to finish before asking Gemini to speak again.
+- Gemini settings show Google's documented defaults, including the Zephyr voice. Queued Pi updates wait for Gemini's current turn. If you interrupt, those updates stay in context without starting another spoken reply over you.

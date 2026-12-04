@@ -177,7 +177,7 @@ export function createLanVoiceWebUi(piTheme: Theme): string {
           <div class="provider-fields" data-provider-section="gemini" hidden>
             <div class="gemini-field">
               <label for="setting-gemini-voice">Preset voice ID</label>
-              <input id="setting-gemini-voice" name="geminiVoice" data-gemini-key="voice" type="text" placeholder="Google default" autocomplete="off" autocapitalize="none" spellcheck="false">
+              <input id="setting-gemini-voice" name="geminiVoice" data-gemini-key="voice" type="text" placeholder="Default (Zephyr)" autocomplete="off" autocapitalize="none" spellcheck="false">
               <small class="gemini-links">
                 <a href="https://aistudio.google.com/live?model=gemini-4-live" target="_blank" rel="noopener noreferrer">Audition voices in Google AI Studio</a>
                 <a href="https://aistudio.google.com/api-reference/voices" target="_blank" rel="noopener noreferrer">Look up preset voice IDs</a>
@@ -185,13 +185,13 @@ export function createLanVoiceWebUi(piTheme: Theme): string {
             </div>
             <div class="gemini-field">
               <label for="setting-gemini-language">Language code</label>
-              <input id="setting-gemini-language" data-gemini-key="languageCode" type="text" placeholder="Automatic" aria-describedby="setting-gemini-language-help" autocomplete="off" autocapitalize="none" spellcheck="false">
-              <small id="setting-gemini-language-help">Paste a BCP-47 code, such as pt-BR. <a href="https://aistudio.google.com/docs/live-api/capabilities#supported-languages" target="_blank" rel="noopener noreferrer">Google's supported language codes</a></small>
+              <input id="setting-gemini-language" data-gemini-key="languageCode" type="text" placeholder="Default (en-US)" aria-describedby="setting-gemini-language-help" autocomplete="off" autocapitalize="none" spellcheck="false">
+              <small id="setting-gemini-language-help"><a href="https://aistudio.google.com/docs/live-api/capabilities#supported-languages" target="_blank" rel="noopener noreferrer">Google's supported language codes</a></small>
             </div>
             <div class="gemini-field">
               <label for="setting-gemini-thinking">Thinking level</label>
               <select id="setting-gemini-thinking" data-gemini-key="thinkingLevel">
-                <option value="">Google default</option>
+                <option value="">Default (Minimal)</option>
                 <option value="MINIMAL">Minimal</option>
                 <option value="LOW">Low</option>
                 <option value="MEDIUM">Medium</option>
@@ -210,7 +210,7 @@ export function createLanVoiceWebUi(piTheme: Theme): string {
               <div class="gemini-field">
                 <label for="setting-gemini-start-sensitivity">Start-of-speech sensitivity</label>
                 <select id="setting-gemini-start-sensitivity" data-gemini-key="startOfSpeechSensitivity">
-                  <option value="">Google default</option>
+                  <option value="">Default (High)</option>
                   <option value="START_SENSITIVITY_HIGH">High</option>
                   <option value="START_SENSITIVITY_LOW">Low</option>
                 </select>
@@ -218,25 +218,24 @@ export function createLanVoiceWebUi(piTheme: Theme): string {
               <div class="gemini-field">
                 <label for="setting-gemini-end-sensitivity">End-of-speech sensitivity</label>
                 <select id="setting-gemini-end-sensitivity" data-gemini-key="endOfSpeechSensitivity">
-                  <option value="">Google default</option>
+                  <option value="">Default (High)</option>
                   <option value="END_SENSITIVITY_HIGH">High</option>
                   <option value="END_SENSITIVITY_LOW">Low</option>
                 </select>
               </div>
               <div class="gemini-field">
                 <label for="setting-gemini-prefix">Prefix padding (ms)</label>
-                <input id="setting-gemini-prefix" data-gemini-key="prefixPaddingMs" type="number" min="0" step="1" placeholder="Google default" aria-describedby="setting-gemini-prefix-help">
-                <small id="setting-gemini-prefix-help">How long Gemini must detect speech before confirming it has started.</small>
+                <input id="setting-gemini-prefix" data-gemini-key="prefixPaddingMs" type="number" min="0" step="1" placeholder="Server default">
               </div>
               <div class="gemini-field">
                 <label for="setting-gemini-silence">Silence to end turn (ms)</label>
-                <input id="setting-gemini-silence" data-gemini-key="silenceDurationMs" type="number" min="0" step="1" placeholder="Google default">
+                <input id="setting-gemini-silence" data-gemini-key="silenceDurationMs" type="number" min="0" step="1" placeholder="Default (~800 ms)">
               </div>
             </div>
             <div class="gemini-field">
               <label for="setting-gemini-interrupt">Interrupt Gemini when you speak</label>
               <select id="setting-gemini-interrupt" data-gemini-key="activityHandling">
-                <option value="">Google default</option>
+                <option value="">Default (Interrupt)</option>
                 <option value="START_OF_ACTIVITY_INTERRUPTS">Interrupt</option>
                 <option value="NO_INTERRUPTION">Do not interrupt</option>
               </select>
@@ -244,7 +243,7 @@ export function createLanVoiceWebUi(piTheme: Theme): string {
             <div class="gemini-field">
               <label for="setting-gemini-coverage">Turn coverage</label>
               <select id="setting-gemini-coverage" data-gemini-key="turnCoverage">
-                <option value="">Google default</option>
+                <option value="">Default (Audio activity and all video)</option>
                 <option value="TURN_INCLUDES_ONLY_ACTIVITY">Activity only</option>
                 <option value="TURN_INCLUDES_ALL_INPUT">All input</option>
                 <option value="TURN_INCLUDES_AUDIO_ACTIVITY_AND_ALL_VIDEO">Audio activity and all video</option>

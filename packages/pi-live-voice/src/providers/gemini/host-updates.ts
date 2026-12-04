@@ -1,8 +1,8 @@
 const MAX_PENDING_CHARS = 64 * 1024;
 
-/** Gemini client content interrupts generation, even if it does not ask for speech. */
+/** Keeps Pi updates from starting a spoken turn over Gemini or the caller. */
 export class GeminiHostUpdates {
-	private activeTurn = false;
+	private turn: "idle" | "active" | "caller-interrupted" = "idle";
 	private text: string[] = [];
 	private chars = 0;
 	private speak = false;
@@ -24,7 +24,7 @@ export class GeminiHostUpdates {
 	}
 
 	get busy(): boolean {
-		return this.activeTurn;
+		return this.turn !== "idle";
 	}
 
 	append(text: string, speak: boolean, meaningful: boolean): void {
@@ -38,22 +38,27 @@ export class GeminiHostUpdates {
 		}
 		this.text.push(text);
 		this.chars += text.length;
-		this.speak ||= speak;
+		this.speak ||= speak && this.turn !== "caller-interrupted";
 		this.meaningful ||= meaningful;
 		this.flush();
 	}
 
 	started(): void {
-		this.activeTurn = true;
+		if (this.turn === "idle") this.turn = "active";
+	}
+
+	callerInterrupted(): void {
+		this.turn = "caller-interrupted";
+		this.speak = false;
 	}
 
 	settled(): void {
-		this.activeTurn = false;
+		this.turn = "idle";
 		this.flush();
 	}
 
 	private flush(): void {
-		if (this.activeTurn || !this.canSend() || this.text.length === 0) return;
+		if (this.busy || !this.canSend() || this.text.length === 0) return;
 		const text =
 			(this.omitted ? "Some earlier Pi updates were omitted.\n\n" : "") +
 			this.text.join("\n\n");
@@ -63,7 +68,7 @@ export class GeminiHostUpdates {
 		this.speak = false;
 		this.meaningful = false;
 		this.omitted = false;
-		this.activeTurn = speak;
+		this.turn = speak ? "active" : "idle";
 		this.send(text, speak, meaningful);
 	}
 }

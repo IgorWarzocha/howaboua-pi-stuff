@@ -24,8 +24,6 @@ const VOICE_AUDITION_URL =
 const VOICE_IDS_URL = "https://aistudio.google.com/api-reference/voices";
 const LANGUAGE_CODES_URL =
 	"https://aistudio.google.com/docs/live-api/capabilities#supported-languages";
-const GOOGLE_DEFAULT = "Google default";
-
 type ChoiceKey = Exclude<
 	keyof GeminiVoiceSection,
 	| "voice"
@@ -65,8 +63,7 @@ function buildGeminiFields(
 	): ProviderSettingField => ({
 		...setting(key, label),
 		...(description === undefined ? {} : { description }),
-		currentValue:
-			choices.find(([value]) => value === gemini[key])?.[1] ?? GOOGLE_DEFAULT,
+		currentValue: choices.find(([value]) => value === gemini[key])?.[1] ?? "",
 		values: choices.map(([, name]) => name),
 		rebuildOnChange: key === "activityDetection",
 		apply: apply(
@@ -78,7 +75,7 @@ function buildGeminiFields(
 		key: "voice" | "languageCode" | "prefixPaddingMs" | "silenceDurationMs",
 		label: string,
 		defaultLabel: string,
-		description: string,
+		description?: string,
 		links: readonly { label: string; url: string }[] = [],
 	): ProviderSettingField => {
 		const numeric = key === "prefixPaddingMs" || key === "silenceDurationMs";
@@ -86,7 +83,7 @@ function buildGeminiFields(
 			numeric ? (value.trim() ? Number(value) : null) : value;
 		return {
 			...setting(key, label),
-			description,
+			...(description ? { description } : {}),
 			currentValue: String(gemini[key] ?? "") || defaultLabel,
 			submenu(_current, back) {
 				const editor = new Input();
@@ -111,7 +108,7 @@ function buildGeminiFields(
 				return {
 					render: (width) => [
 						...new Text(context.theme.bold(label), 2, 0).render(width),
-						...new Text(description, 2, 0).render(width),
+						...(description ? new Text(description, 2, 0).render(width) : []),
 						...references.flatMap((link) => new Text(link, 2, 0).render(width)),
 						"",
 						...editor.render(width),
@@ -127,8 +124,8 @@ function buildGeminiFields(
 		input(
 			"voice",
 			"Preset voice ID",
-			GOOGLE_DEFAULT,
-			"Enter a preset voice ID. Leave blank for the Google default.",
+			"Default (Zephyr)",
+			"Enter a preset voice ID. Leave blank for Zephyr.",
 			[
 				{
 					label: "Audition voices in Google AI Studio",
@@ -140,12 +137,12 @@ function buildGeminiFields(
 		input(
 			"languageCode",
 			"Language code",
-			"Automatic",
-			"Paste a BCP-47 code, such as pt-BR. Leave blank for automatic language selection.",
+			"Default (en-US)",
+			"Enter a BCP-47 code such as pt-BR. Leave blank for en-US voice conditioning.",
 			[{ label: "Google's supported language codes", url: LANGUAGE_CODES_URL }],
 		),
 		choice("thinkingLevel", "Thinking level", [
-			["", GOOGLE_DEFAULT],
+			["", "Default (Minimal)"],
 			["MINIMAL", "Minimal"],
 			["LOW", "Low"],
 			["MEDIUM", "Medium"],
@@ -163,31 +160,26 @@ function buildGeminiFields(
 		...(gemini.activityDetection === "automatic"
 			? [
 					choice("startOfSpeechSensitivity", "Start-of-speech sensitivity", [
-						["", GOOGLE_DEFAULT],
+						["", "Default (High)"],
 						["START_SENSITIVITY_HIGH", "High"],
 						["START_SENSITIVITY_LOW", "Low"],
 					]),
 					choice("endOfSpeechSensitivity", "End-of-speech sensitivity", [
-						["", GOOGLE_DEFAULT],
+						["", "Default (High)"],
 						["END_SENSITIVITY_HIGH", "High"],
 						["END_SENSITIVITY_LOW", "Low"],
 					]),
-					input(
-						"prefixPaddingMs",
-						"Prefix padding (ms)",
-						GOOGLE_DEFAULT,
-						"How long Gemini must detect speech before confirming it has started. Leave blank for the Google default.",
-					),
+					input("prefixPaddingMs", "Prefix padding (ms)", "Server default"),
 					input(
 						"silenceDurationMs",
 						"Silence to end turn (ms)",
-						GOOGLE_DEFAULT,
-						"Silence before Gemini ends your turn. Leave blank for the Google default.",
+						"Default (~800 ms)",
+						"Silence before Gemini ends your turn.",
 					),
 				]
 			: []),
 		choice("activityHandling", "Interrupt Gemini when you speak", [
-			["", GOOGLE_DEFAULT],
+			["", "Default (Interrupt)"],
 			["START_OF_ACTIVITY_INTERRUPTS", "Interrupt"],
 			["NO_INTERRUPTION", "Do not interrupt"],
 		]),
@@ -195,7 +187,7 @@ function buildGeminiFields(
 			"turnCoverage",
 			"Turn coverage",
 			[
-				["", GOOGLE_DEFAULT],
+				["", "Default (Audio activity and all video)"],
 				["TURN_INCLUDES_ONLY_ACTIVITY", "Activity only"],
 				["TURN_INCLUDES_ALL_INPUT", "All input"],
 				[
