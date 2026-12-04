@@ -1,9 +1,0 @@
-{
-  "name": "herdr-state",
-  "version": "0.1.0",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "check": "herdr-app check mod"
-  }
-}

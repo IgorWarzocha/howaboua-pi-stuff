@@ -39,7 +39,6 @@ Apps that run alongside Herdr. Each README covers requirements, installation and
 | App                                       | What it does                                                                 |
 | ----------------------------------------- | ---------------------------------------------------------------------------- |
 | [Herdr Proactive](./apps/herdr-proactive) | Schedule agent tasks or let an agent check in on your work                   |
-| [Herdr State](./apps/herdr-state)         | Save Herdr layouts and agent conversations, then restore them after a reboot |
 | [Herdr Voice](./apps/herdr-voice)         | Use this computer's microphone and speakers with local or remote Pi sessions |
 
 ## Cursor
