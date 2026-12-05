@@ -2,13 +2,6 @@ name: Build Grok audio binaries
 
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - 'packages/pi-live-voice/src/providers/grok/audio/rust/**'
-      - 'packages/pi-live-voice/src/providers/grok/audio/bin/**'
-      - 'packages/pi-live-voice/scripts/**'
-      - '.github/workflows/grok-audio-binaries.yml'
-      - '.node-version'
   push:
     branches-ignore: [main]
     paths:
@@ -60,7 +53,7 @@ jobs:
   build:
     name: ${{ matrix.platform_arch }}
     needs: plan
-    if: github.event_name != 'pull_request' && github.ref_type == 'branch' && needs.plan.outputs.rebuild == 'true'
+    if: github.ref_type == 'branch' && needs.plan.outputs.rebuild == 'true'
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -132,7 +125,7 @@ jobs:
   bundle:
     name: Commit bundled binaries
     needs: [plan, build]
-    if: github.event_name != 'pull_request' && github.ref_type == 'branch'
+    if: github.ref_type == 'branch'
     runs-on: ubuntu-26.04
     permissions:
       contents: write
@@ -173,6 +166,7 @@ jobs:
         run: git add packages/pi-live-voice/src/providers/grok/audio/bin
       - name: Commit bundled binaries
         env:
+          BUILT_SHA: ${{ github.sha }}
           BRANCH_NAME: ${{ github.ref_name }}
         run: |
           if git diff --cached --quiet; then
@@ -182,4 +176,27 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Bundle Grok audio binaries"
-          git push origin "HEAD:$BRANCH_NAME"
+          for attempt in 1 2 3 4; do
+            if git push origin "HEAD:$BRANCH_NAME"; then
+              exit 0
+            fi
+            git fetch origin "$BRANCH_NAME"
+            if ! git merge-base --is-ancestor "$BUILT_SHA" FETCH_HEAD; then
+              echo "::error::Branch history changed during the audio build; rerun on the current head."
+              exit 1
+            fi
+            if ! git diff --quiet "$BUILT_SHA" FETCH_HEAD -- \
+              packages/pi-live-voice/src/providers/grok/audio/rust \
+              packages/pi-live-voice/scripts/build-grok-audio-helper.mjs \
+              packages/pi-live-voice/scripts/verify-grok-audio-binaries.mjs \
+              packages/pi-live-voice/scripts/plan-grok-audio-binaries.mjs \
+              packages/pi-live-voice/scripts/licenses \
+              .github/workflows/grok-audio-binaries.yml \
+              .node-version; then
+              echo "::error::Audio build inputs changed during the build; refusing to bundle stale binaries."
+              exit 1
+            fi
+            git rebase FETCH_HEAD
+          done
+          echo "::error::Failed to push bundled audio binaries after concurrent updates."
+          exit 1
