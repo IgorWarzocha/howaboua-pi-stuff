@@ -1,5 +1,5 @@
 export const LAN_VOICE_BROWSER_AUDIO_SCRIPT = String.raw`
-function createAudioController({ button, muteButton, speakerButton, resumeButton, cancelDictationButton, dictationPreview, audioState, audioDetail, modeButtons, composer, client }) {
+function createAudioController({ container, button, muteButton, speakerButton, resumeButton, cancelDictationButton, dictationPreview, audioState, audioDetail, modeButtons, composer, client }) {
   let selectedMode = 'conversation';
 
   const setStatus = (title, message = '') => { audioState.textContent = title; audioDetail.textContent = message; };
@@ -11,22 +11,34 @@ function createAudioController({ button, muteButton, speakerButton, resumeButton
     button.dataset.mode = mode;
     button.setAttribute('aria-busy', String(busy));
     button.setAttribute('aria-pressed', String(active));
-    button.setAttribute('aria-label', active ? (mode === 'dictation' ? 'Finish dictation' : 'Stop voice') : (mode === 'dictation' ? 'Start dictation' : 'Start voice'));
-    if (audio.state === 'takeover') button.setAttribute('aria-label', 'Stop voice');
-    else if (busy && mode === 'conversation') button.setAttribute('aria-label', 'Cancel voice connection');
+    let buttonLabel = active ? (mode === 'dictation' ? 'Finish dictation' : 'Stop voice') : (mode === 'dictation' ? 'Start dictation' : 'Start voice');
+    if (audio.state === 'takeover') buttonLabel = 'Stop voice';
+    else if (busy && mode === 'conversation') buttonLabel = 'Cancel voice connection';
+    button.setAttribute('aria-label', buttonLabel);
+    button.title = buttonLabel;
 
+    if (container) {
+      let visualState = 'idle';
+      if (audio.state === 'error') visualState = 'error';
+      else if (active && mode === 'dictation') visualState = 'dictate';
+      else if (active && mode === 'conversation') visualState = 'live';
+      container.dataset.voiceState = visualState;
+    }
+
+    const muteLabel = audio.muted ? 'Unmute microphone' : 'Mute microphone';
     muteButton.hidden = mode !== 'conversation' || !active;
     muteButton.disabled = busy || !active || mode !== 'conversation';
     muteButton.setAttribute('aria-pressed', String(audio.muted));
-    muteButton.setAttribute('aria-label', audio.muted ? 'Unmute microphone' : 'Mute microphone');
-    muteButton.lastElementChild.textContent = audio.muted ? 'Unmute mic' : 'Mute mic';
+    muteButton.setAttribute('aria-label', muteLabel);
+    muteButton.title = muteLabel;
 
     if (speakerButton) {
+      const speakerLabel = audio.speakerSilenced ? 'Restore browser speaker' : 'Silence browser speaker';
       speakerButton.hidden = mode !== 'conversation' || !active;
       speakerButton.disabled = busy || !active || mode !== 'conversation';
       speakerButton.setAttribute('aria-pressed', String(audio.speakerSilenced));
-      speakerButton.setAttribute('aria-label', audio.speakerSilenced ? 'Restore browser speaker' : 'Silence browser speaker');
-      speakerButton.lastElementChild.textContent = audio.speakerSilenced ? 'Speaker silenced' : 'Silence speaker';
+      speakerButton.setAttribute('aria-label', speakerLabel);
+      speakerButton.title = speakerLabel;
     }
 
     if (resumeButton) {
@@ -50,15 +62,15 @@ function createAudioController({ button, muteButton, speakerButton, resumeButton
       item.setAttribute('aria-pressed', String(item.dataset.mode === selectedMode));
     });
     const labels = {
-      idle: mode === 'dictation' ? 'Tap to start dictation' : 'Tap to start voice',
-      opening:'Opening microphone…', connecting:'Connecting…', summarizing:'Summarizing conversation…',
-      listening:'Listening', recording:'Recording', muted:'Microphone muted', transcribing:'Transcribing…',
+      idle: mode === 'dictation' ? 'Ready to dictate' : 'Ready',
+      opening:'Opening microphone…', connecting:'Connecting…', summarizing:'Summarizing…',
+      listening:'Listening', recording:'Recording', muted:'Muted', transcribing:'Transcribing…',
       replaced:'Moved to another device', error:'Could not start',
       takeover:'Switching session…',
-      reconnecting:'Reconnecting voice…',
+      reconnecting:'Reconnecting…',
       'transfer-ended':'Transferred session ended',
     };
-    setStatus(labels[audio.state] || audio.state, audio.detail || (audio.state === 'recording' ? 'Tap to finish' : audio.state === 'listening' ? 'Tap to stop' : ''));
+    setStatus(labels[audio.state] || audio.state, audio.detail || '');
   };
 
   client.on('audio', render);

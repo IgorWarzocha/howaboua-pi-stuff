@@ -9,12 +9,14 @@ ${LAN_VOICE_BROWSER_EVENTS_SCRIPT}
 
 const client = GippityRemote.connect();
 const composer = createComposer({
+  form:document.querySelector('#composer-form'),
   draft:document.querySelector('#draft'),
   send:document.querySelector('#send'),
   status:document.querySelector('#composer-status'),
   client,
 });
 const audio = createAudioController({
+  container:document.querySelector('.voice-control'),
   button:document.querySelector('#voice'),
   muteButton:document.querySelector('#mute'),
   speakerButton:document.querySelector('#speaker'),

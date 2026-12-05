@@ -4,6 +4,18 @@ import { LAN_VOICE_BROWSER_SCRIPT } from "./browser-script.ts";
 import { LAN_VOICE_BROWSER_SETTINGS_SCRIPT } from "./browser-settings-script.ts";
 import { LAN_REMOTE_CLIENT_PATH } from "./discovery.ts";
 import { resolveLanVoiceWebTheme } from "./theme.ts";
+import {
+	GEMINI_PRESET_VOICES,
+	LAN_VOICE_PROVIDER_ICONS,
+} from "./web-ui-icons.ts";
+import { LAN_VOICE_WEB_UI_STYLES } from "./web-ui-styles.ts";
+
+const KEY_ICON =
+	'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>';
+
+const GEMINI_VOICE_DATALIST_OPTIONS = GEMINI_PRESET_VOICES.map(
+	(voice) => `<option value="${voice}"></option>`,
+).join("");
 
 export function createLanVoiceWebUi(piTheme: Theme): string {
 	const theme = resolveLanVoiceWebTheme(piTheme);
@@ -21,239 +33,389 @@ export function createLanVoiceWebUi(piTheme: Theme): string {
   <link rel="manifest" href="/manifest.webmanifest">
   <title>${LAN_VOICE_APP_NAME}</title>
   <style>
-    :root { ${theme.variables}; color-scheme:${theme.colorScheme}; font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background:var(--pi-user-message-bg); color:var(--pi-text); }
-    * { box-sizing:border-box; }
-    body { margin:0; min-height:100svh; display:flex; padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left)); background:var(--pi-user-message-bg); }
-    main { width:min(100%,440px); margin:auto; display:grid; gap:24px; }
-    h1 { margin:0; font:650 clamp(27px,8vw,34px)/1 ui-monospace,SFMono-Regular,Menlo,monospace; letter-spacing:-.055em; }
-    .connection { display:flex; align-items:center; gap:7px; min-height:24px; color:var(--pi-dim); font-size:12px; white-space:nowrap; }
-    .dot { width:7px; height:7px; border-radius:50%; background:var(--pi-dim); }
-    .connection.online .dot { background:var(--pi-success); box-shadow:0 0 10px color-mix(in srgb,var(--pi-success) 55%,transparent); }
-    .connection.online { color:var(--pi-muted); }
-    .voice-control { display:grid; justify-items:center; gap:16px; text-align:center; }
-    .modes { display:grid; grid-template-columns:1fr 1fr; gap:4px; width:184px; padding:4px; border:1px solid var(--pi-border-muted); border-radius:12px; background:var(--pi-tool-pending-bg); }
-    .modes button { min-height:36px; border:0; border-radius:9px; padding:8px 14px; color:var(--pi-muted); background:transparent; font:650 13px/1 system-ui,sans-serif; cursor:pointer; }
-    .modes button[aria-pressed="true"] { color:var(--pi-accent); background:var(--pi-selected-bg); }
-    .modes button:disabled { cursor:default; opacity:.65; }
-    #voice { position:relative; width:128px; height:128px; border:1px solid var(--pi-border); border-radius:50%; display:grid; place-items:center; cursor:pointer; color:var(--pi-accent); background:var(--pi-selected-bg); box-shadow:0 0 0 5px color-mix(in srgb,var(--pi-border) 9%,transparent); transition:transform 150ms ease,background-color 150ms ease,border-color 150ms ease,box-shadow 150ms ease; }
-    #voice::after { content:""; position:absolute; inset:-7px; border:2px solid transparent; border-radius:inherit; pointer-events:none; }
-    #voice:active { transform:scale(.98); }
-    #voice[aria-pressed="true"][data-mode="conversation"] { color:var(--pi-success); background:var(--pi-tool-success-bg); border-color:var(--pi-success); box-shadow:0 0 0 7px color-mix(in srgb,var(--pi-success) 13%,transparent); }
-    #voice[aria-pressed="true"][data-mode="dictation"] { color:var(--pi-warning); border-color:var(--pi-warning); box-shadow:0 0 0 7px color-mix(in srgb,var(--pi-warning) 13%,transparent); }
-    #voice[aria-busy="true"]::after { border-top-color:var(--pi-accent); animation:spin 800ms linear infinite; }
-    #voice:disabled { cursor:wait; opacity:.65; transform:none; }
-    #voice svg { width:42px; height:42px; fill:currentColor; }
-    .audio-controls { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
-    .pill-button { min-height:36px; display:flex; align-items:center; gap:7px; border:1px solid var(--pi-border-muted); border-radius:999px; padding:7px 12px; color:var(--pi-muted); background:var(--pi-tool-pending-bg); font:650 12px/1 system-ui,sans-serif; cursor:pointer; }
-    .pill-button[hidden] { display:none; }
-    .pill-button[aria-pressed="true"] { color:var(--pi-warning); border-color:var(--pi-warning); background:color-mix(in srgb,var(--pi-warning) 10%,var(--pi-tool-pending-bg)); }
-    .pill-button svg { width:15px; height:15px; fill:currentColor; }
-    #resume { color:var(--pi-accent); border-color:var(--pi-accent); background:var(--pi-selected-bg); }
-    #dictation-preview { margin:0; max-width:100%; padding:8px 12px; border-radius:10px; border:1px solid var(--pi-border-muted); background:var(--pi-tool-pending-bg); color:var(--pi-text); font-size:13px; line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; }
-    #dictation-preview[hidden] { display:none; }
-    .audio-status { min-height:42px; display:grid; gap:4px; align-content:start; }
-    #audio-state { margin:0; font-weight:675; font-size:16px; }
-    #audio-detail { margin:0; color:var(--pi-muted); font-size:13px; line-height:1.4; }
-    #audio-detail:empty { display:none; }
-    .activity { display:grid; gap:9px; max-height:168px; overflow:auto; border-left:2px solid var(--pi-accent); padding:12px 14px; background:color-mix(in srgb,var(--pi-custom-message-bg) 64%,transparent); }
-    .activity[hidden] { display:none; }
-    .activity-header { display:flex; align-items:center; justify-content:space-between; gap:16px; }
-    .activity-label { color:var(--pi-accent); font:700 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace; }
-    #activity-state { color:var(--pi-muted); font-size:12px; }
-    #activity-text { margin:0; color:var(--pi-text); font-size:13px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
-    .composer { display:grid; gap:10px; border-top:1px solid var(--pi-border-muted); padding-top:20px; }
-    .composer label { color:var(--pi-muted); font-size:12px; letter-spacing:.08em; text-transform:uppercase; }
-    #draft { width:100%; min-height:112px; resize:vertical; border:1px solid var(--pi-border-muted); border-radius:12px; padding:13px 14px; color:var(--pi-text); background:var(--pi-tool-pending-bg); font:15px/1.5 system-ui,sans-serif; outline:none; caret-color:var(--pi-accent); }
-    #draft:focus { border-color:var(--pi-accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--pi-accent) 15%,transparent); }
-    .composer-actions { min-height:44px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
-    #composer-status { margin:0; color:var(--pi-muted); font-size:12px; line-height:1.35; }
-    #composer-status:empty { display:none; }
-    #send { min-width:84px; min-height:44px; border:1px solid var(--pi-border); border-radius:10px; padding:10px 18px; color:var(--pi-accent); background:var(--pi-selected-bg); font-weight:700; cursor:pointer; }
-    #send:disabled { opacity:.4; cursor:default; }
-    button:focus-visible,#draft:focus-visible { outline:2px solid var(--pi-accent); outline-offset:3px; }
-    @media (hover:hover) { #voice:not(:disabled):hover { transform:translateY(-2px); box-shadow:0 0 0 7px color-mix(in srgb,var(--pi-accent) 14%,transparent); } .pill-button:not(:disabled):hover,#send:not(:disabled):hover { border-color:var(--pi-accent); } }
-    @media (pointer:coarse) { .modes button { min-height:44px; } }
-    @media (max-width:360px) { h1 { font-size:25px; } .modes { width:160px; } }
-    @media (orientation:landscape) and (max-height:520px) and (min-width:600px) { main { width:min(100%,720px); grid-template-columns:280px 1fr; align-items:start; } .app-header { grid-column:1/-1; } .voice-control { grid-column:1; grid-row:2 / span 2; } .activity,.composer { grid-column:2; } #voice { width:112px; height:112px; } }
-    @keyframes spin { to { transform:rotate(360deg); } }
-    @media (prefers-reduced-motion:reduce) { #voice { transition:none; } #voice[aria-busy="true"]::after { animation:none; border-color:var(--pi-accent); } }
-    #voice-settings { border-top:1px solid var(--pi-border-muted); padding-top:20px; min-width:0; }
-    #voice-settings summary { cursor:pointer; min-height:44px; line-height:44px; }
-    #voice-settings p,#voice-settings small { color:var(--pi-muted); font-size:13px; line-height:1.5; overflow-wrap:anywhere; }
-    #settings-fields { border:0; margin:0; padding:0; display:grid; gap:12px; min-width:0; }
-    .provider-fields { display:grid; gap:12px; min-width:0; }
-    .gemini-fields,.gemini-field { display:grid; gap:6px; min-width:0; }
-    .gemini-fields { gap:12px; }
-    .gemini-field a { color:var(--pi-accent); }
-    .gemini-links { display:flex; flex-wrap:wrap; column-gap:12px; }
-    #settings-fields [hidden] { display:none; }
-    #settings-fields select, #settings-fields input[type="text"], #settings-fields input[type="number"] { width:100%; min-width:0; min-height:44px; padding:8px; color:var(--pi-text); background:var(--pi-tool-pending-bg); border:1px solid var(--pi-border-muted); border-radius:8px; font:inherit; }
-    .setting-switch { display:flex; align-items:center; gap:10px; min-height:44px; font-size:14px; }
-    .setting-switch input { width:18px; height:18px; flex-shrink:0; }
-    #save-settings,#reload-settings { min-height:44px; padding:10px 14px; border:1px solid var(--pi-border-muted); border-radius:8px; color:var(--pi-accent); background:var(--pi-selected-bg); cursor:pointer; }
-    #settings-status:empty,#settings-scope:empty { display:none; }
-    #settings-fields:disabled,#reload-settings:disabled { opacity:.6; }
-    #voice-settings :focus-visible { outline:2px solid var(--pi-accent); outline-offset:3px; }
-    @media (orientation:landscape) and (max-height:520px) and (min-width:600px) { #voice-settings { grid-column:1/-1; } }
+    :root { ${theme.variables}; color-scheme:${theme.colorScheme}; }
+    ${LAN_VOICE_WEB_UI_STYLES}
   </style>
 </head>
 <body>
-  <main>
+  <div id="app-shell" class="app-shell" data-settings-open="false">
     <header class="app-header">
-      <h1>${LAN_VOICE_APP_NAME}</h1>
+      <div class="brand-group">
+        <button id="settings-back" class="icon-btn" type="button" title="Back to voice" aria-label="Back to voice">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        </button>
+        <div id="connection" class="connection" role="status" title="Connecting"><span class="dot"></span><span class="sr-only">Connecting</span></div>
+        <h1 class="brand-title">${LAN_VOICE_APP_NAME}</h1>
+      </div>
+      <div class="header-actions">
+        <button id="provider-chip" class="provider-chip" type="button" title="Switch voice provider" hidden>
+          <span id="chip-icon" style="display:inline-flex;"></span>
+          <span id="chip-label"></span>
+        </button>
+        <button id="settings-toggle" class="icon-btn" type="button" aria-pressed="false" aria-expanded="false" title="Voice settings" aria-label="Voice settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+      </div>
     </header>
-    <section class="voice-control" aria-label="Audio control">
-      <div class="modes" role="group" aria-label="Input mode">
-        <button type="button" data-mode="conversation" aria-pressed="true">Voice</button>
-        <button type="button" data-mode="dictation" aria-pressed="false">Dictate</button>
+
+    <main class="app-body">
+      <section class="voice-control" data-voice-state="idle" aria-label="Audio control">
+        <div class="voice-top">
+          <div class="modes" role="group" aria-label="Input mode">
+            <button type="button" data-mode="conversation" aria-pressed="true" title="Live voice conversation">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="10" x2="4" y2="14"/><line x1="8" y1="6" x2="8" y2="18"/><line x1="12" y1="3" x2="12" y2="21"/><line x1="16" y1="7" x2="16" y2="17"/><line x1="20" y1="10" x2="20" y2="14"/></svg>
+              <span>Voice</span>
+            </button>
+            <button type="button" data-mode="dictation" aria-pressed="false" title="Dictate into message box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              <span>Dictate</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="voice-center">
+          <div class="mic-shell">
+            <button id="voice" type="button" data-mode="conversation" aria-busy="false" aria-pressed="false" aria-label="Start voice" title="Start voice">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 0 0 3.5-3.5V5a3.5 3.5 0 1 0-7 0v7a3.5 3.5 0 0 0 3.5 3.5Zm-1-10.5a1 1 0 0 1 2 0v7a1 1 0 1 1-2 0V5Zm7 6a1 1 0 0 1 1 1 7 7 0 0 1-6 6.92V21h3a1 1 0 1 1 0 2H8a1 1 0 1 1 0-2h3v-2.08A7 7 0 0 1 5 12a1 1 0 1 1 2 0 5 5 0 0 0 10 0 1 1 0 0 1 1-1Z"/></svg>
+            </button>
+            <span class="mic-ring" aria-hidden="true"></span>
+          </div>
+        </div>
+
+        <div class="voice-bottom">
+          <div class="audio-status" aria-live="polite"><p id="audio-state">Ready</p><p id="audio-detail"></p></div>
+          <div class="audio-controls">
+            <button id="mute" class="icon-btn warn" type="button" aria-pressed="false" aria-label="Mute microphone" title="Mute microphone" hidden>
+              <svg class="icon-default" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+              <svg class="icon-alt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="2" y1="2" x2="22" y2="22"/><path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2"/><path d="M5 10v2a7 7 0 0 0 12 5"/><path d="M15 9.34V5a3 3 0 0 0-5.68-1.33"/><path d="M9 9v3a3 3 0 0 0 5.12 2.12"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+            </button>
+            <button id="speaker" class="icon-btn warn" type="button" aria-pressed="false" aria-label="Silence browser speaker" title="Silence browser speaker" hidden>
+              <svg class="icon-default" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+              <svg class="icon-alt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>
+            </button>
+            <button id="resume" class="icon-btn accent" type="button" aria-label="Resume browser audio" title="Resume browser audio" hidden>
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            </button>
+            <button id="cancel-dictation" class="icon-btn warn" type="button" aria-label="Cancel dictation" title="Cancel dictation" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+          <p id="dictation-preview" aria-live="polite" hidden></p>
+        </div>
+      </section>
+
+      <div class="side-pane">
+        <div class="console-pane">
+          <section id="activity" class="activity" aria-live="polite" hidden>
+            <div class="activity-header"><span class="activity-label">Pi</span><span id="activity-state"></span></div>
+            <p id="activity-text"></p>
+          </section>
+
+          <section class="composer" aria-label="Message composer">
+            <p id="composer-status" aria-live="polite"></p>
+            <form id="composer-form" class="composer-shell">
+              <label for="draft" class="sr-only">Message Pi</label>
+              <textarea id="draft" rows="1" placeholder="Message Pi…"></textarea>
+              <button id="send" type="submit" disabled aria-label="Send message" title="Send message">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+              </button>
+            </form>
+          </section>
+        </div>
+
+        <section id="voice-settings" class="settings-pane" aria-label="Voice settings">
+          <div class="settings-head">
+            <div class="settings-tabs" role="tablist" aria-label="Settings section">
+              <button type="button" class="tab-btn" role="tab" id="tab-provider" aria-selected="true" tabindex="0">Provider</button>
+              <button type="button" class="tab-btn" role="tab" id="tab-context" aria-selected="false" tabindex="-1">Context</button>
+            </div>
+            <button id="settings-close" class="icon-btn" type="button" title="Close settings" aria-label="Close settings">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+
+          <form id="settings-form" aria-describedby="settings-status">
+            <div class="settings-scroll">
+              <fieldset id="settings-fields" disabled>
+                <div id="panel-provider" role="tabpanel" aria-labelledby="tab-provider">
+                  <div class="form-grid">
+                    <fieldset class="provider-fieldset">
+                      <legend class="sr-only">Voice provider</legend>
+                      <div class="provider-grid">
+                        <label class="provider-option" data-provider-choice="openai" title="OpenAI">
+                          <input type="radio" name="provider" value="openai">
+                          ${LAN_VOICE_PROVIDER_ICONS.openai}
+                          <span>OpenAI</span>
+                        </label>
+                        <label class="provider-option" data-provider-choice="grok" title="Grok (xAI)">
+                          <input type="radio" name="provider" value="grok">
+                          ${LAN_VOICE_PROVIDER_ICONS.grok}
+                          <span>Grok</span>
+                        </label>
+                        <label class="provider-option" data-provider-choice="gemini" title="Gemini">
+                          <input type="radio" name="provider" value="gemini">
+                          ${LAN_VOICE_PROVIDER_ICONS.gemini}
+                          <span>Gemini</span>
+                        </label>
+                      </div>
+                    </fieldset>
+
+                    <div class="provider-fields" data-provider-section="openai">
+                      <div class="field">
+                        <label for="setting-model">Voice model</label>
+                        <select id="setting-model" name="model" aria-describedby="setting-model-requirement"></select>
+                      </div>
+                      <div id="openai-auth-note" class="auth-note ok">
+                        ${KEY_ICON}
+                        <span id="setting-model-requirement"></span>
+                      </div>
+                      <div class="field-row" data-codex-voice>
+                        <div class="field">
+                          <label for="setting-voice">Primary voice</label>
+                          <select id="setting-voice" name="v3Voice"></select>
+                        </div>
+                        <div class="field">
+                          <label for="setting-alternate-voice">Alternate voice</label>
+                          <select id="setting-alternate-voice" name="v3AlternateVoice"></select>
+                        </div>
+                      </div>
+                      <div class="field" data-api-live-voice hidden>
+                        <label for="setting-api-provider">API provider</label>
+                        <input id="setting-api-provider" name="apiProvider" type="text" maxlength="512" autocomplete="off" autocapitalize="none" spellcheck="false">
+                      </div>
+                      <div class="field-row" data-api-live-voice hidden>
+                        <div class="field">
+                          <label for="setting-realtime-voice">Primary voice</label>
+                          <select id="setting-realtime-voice" name="realtimeVoice"></select>
+                        </div>
+                        <div class="field">
+                          <label for="setting-realtime-alternate-voice">Alternate voice</label>
+                          <select id="setting-realtime-alternate-voice" name="realtimeAlternateVoice"></select>
+                        </div>
+                      </div>
+                      <div class="field-row" data-task-delegation>
+                        <div class="field">
+                          <label for="setting-task-delegation-model">Task delegation model</label>
+                          <select id="setting-task-delegation-model" name="taskDelegationModel"></select>
+                        </div>
+                        <div class="field">
+                          <label for="setting-task-delegation-reasoning">Delegation reasoning</label>
+                          <select id="setting-task-delegation-reasoning" name="taskDelegationReasoning"></select>
+                        </div>
+                      </div>
+                      <div class="switch-list">
+                        <label class="switch-row" data-realtime-voice hidden>
+                          <span>Realtime web search</span>
+                          <input class="pi-switch" type="checkbox" role="switch" switch name="webSearch" aria-describedby="setting-web-search-requirement">
+                        </label>
+                        <label class="switch-row">
+                          <span>Resume dropped calls</span>
+                          <input class="pi-switch" type="checkbox" role="switch" switch name="autoResumeRealtime">
+                        </label>
+                        <label class="switch-row" data-codex-voice>
+                          <span>Acknowledge delegated work</span>
+                          <input class="pi-switch" type="checkbox" role="switch" switch name="delegationAcknowledgements">
+                        </label>
+                      </div>
+                      <p class="field-note" data-realtime-voice id="setting-web-search-requirement" hidden></p>
+                    </div>
+
+                    <div class="provider-fields" data-provider-section="grok" hidden>
+                      <div class="field-row">
+                        <div class="field">
+                          <label for="setting-grok-access">xAI access</label>
+                          <select id="setting-grok-access" name="grokAccess"></select>
+                        </div>
+                        <div class="field">
+                          <label for="setting-grok-model">Voice model</label>
+                          <select id="setting-grok-model" name="grokModel"></select>
+                        </div>
+                      </div>
+                      <div class="field-row">
+                        <div class="field">
+                          <label for="setting-grok-voice">Primary voice</label>
+                          <select id="setting-grok-voice" name="grokVoice"></select>
+                        </div>
+                        <div class="field">
+                          <label for="setting-grok-alternate-voice">Alternate voice</label>
+                          <select id="setting-grok-alternate-voice" name="grokAlternateVoice"></select>
+                        </div>
+                      </div>
+                      <div class="field-row">
+                        <div class="field">
+                          <label for="setting-grok-speed">Speaking speed</label>
+                          <select id="setting-grok-speed" name="grokSpeed"></select>
+                        </div>
+                        <div class="field">
+                          <label for="setting-grok-silence">Follow-up silence (s)</label>
+                          <input id="setting-grok-silence" name="grokSilenceSeconds" type="number" min="0" step="any" placeholder="0 = off">
+                        </div>
+                      </div>
+                      <div class="field-row">
+                        <div class="field">
+                          <label for="setting-grok-language">Language</label>
+                          <input id="setting-grok-language" name="grokLanguage" type="text" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="auto">
+                        </div>
+                        <div class="field">
+                          <label for="setting-grok-reasoning">Reasoning</label>
+                          <select id="setting-grok-reasoning" name="grokReasoning"></select>
+                        </div>
+                      </div>
+                      <div class="switch-list">
+                        <label class="switch-row">
+                          <span>Web search</span>
+                          <input class="pi-switch" type="checkbox" role="switch" switch name="grokWebSearch">
+                        </label>
+                        <label class="switch-row">
+                          <span>Resume dropped calls</span>
+                          <input class="pi-switch" type="checkbox" role="switch" switch name="grokAutoResume">
+                        </label>
+                      </div>
+                    </div>
+
+                    <div class="provider-fields" data-provider-section="gemini" hidden>
+                      <div class="auth-note">
+                        ${KEY_ICON}
+                        <span>Requires a Google AI Studio / Gemini API key in Pi (not covered by subscriptions).</span>
+                      </div>
+                      <div class="field">
+                        <label for="setting-gemini-voice">Preset voice ID</label>
+                        <div class="input-with-actions">
+                          <input id="setting-gemini-voice" list="gemini-voice-list" name="geminiVoice" data-gemini-key="voice" type="text" placeholder="Default (Zephyr)" autocomplete="off" autocapitalize="none" spellcheck="false">
+                          <a class="icon-btn" href="https://aistudio.google.com/live?model=gemini-4-live" target="_blank" rel="noopener noreferrer" title="Audition voices in Google AI Studio" aria-label="Audition voices in Google AI Studio">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></svg>
+                          </a>
+                          <a class="icon-btn" href="https://aistudio.google.com/api-reference/voices" target="_blank" rel="noopener noreferrer" title="Preset voice ID reference" aria-label="Preset voice ID reference">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                          </a>
+                        </div>
+                        <datalist id="gemini-voice-list">${GEMINI_VOICE_DATALIST_OPTIONS}</datalist>
+                      </div>
+                      <div class="field">
+                        <label for="setting-gemini-language">Language code</label>
+                        <div class="input-with-actions">
+                          <input id="setting-gemini-language" data-gemini-key="languageCode" type="text" placeholder="Default (en-US)" autocomplete="off" autocapitalize="none" spellcheck="false">
+                          <a class="icon-btn" href="https://aistudio.google.com/docs/live-api/capabilities#supported-languages" target="_blank" rel="noopener noreferrer" title="Supported language codes" aria-label="Supported language codes">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                          </a>
+                        </div>
+                      </div>
+                      <div class="field-row">
+                        <div class="field">
+                          <label for="setting-gemini-thinking">Thinking level</label>
+                          <select id="setting-gemini-thinking" data-gemini-key="thinkingLevel">
+                            <option value="">Default (Minimal)</option>
+                            <option value="MINIMAL">Minimal</option>
+                            <option value="LOW">Low</option>
+                            <option value="MEDIUM">Medium</option>
+                            <option value="HIGH">High</option>
+                          </select>
+                        </div>
+                        <div class="field">
+                          <label for="setting-gemini-activity">Activity detection</label>
+                          <select id="setting-gemini-activity" data-gemini-key="activityDetection">
+                            <option value="automatic">Automatic</option>
+                            <option value="manual">Manual (mute submits)</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="sub-box" id="setting-gemini-automatic">
+                        <div class="field-row">
+                          <div class="field">
+                            <label for="setting-gemini-start-sensitivity">Start sensitivity</label>
+                            <select id="setting-gemini-start-sensitivity" data-gemini-key="startOfSpeechSensitivity">
+                              <option value="">Default (High)</option>
+                              <option value="START_SENSITIVITY_HIGH">High</option>
+                              <option value="START_SENSITIVITY_LOW">Low</option>
+                            </select>
+                          </div>
+                          <div class="field">
+                            <label for="setting-gemini-end-sensitivity">End sensitivity</label>
+                            <select id="setting-gemini-end-sensitivity" data-gemini-key="endOfSpeechSensitivity">
+                              <option value="">Default (High)</option>
+                              <option value="END_SENSITIVITY_HIGH">High</option>
+                              <option value="END_SENSITIVITY_LOW">Low</option>
+                            </select>
+                          </div>
+                        </div>
+                        <div class="field-row">
+                          <div class="field">
+                            <label for="setting-gemini-prefix">Prefix padding (ms)</label>
+                            <input id="setting-gemini-prefix" data-gemini-key="prefixPaddingMs" type="number" min="0" step="1" placeholder="Server default">
+                          </div>
+                          <div class="field">
+                            <label for="setting-gemini-silence">Silence end (ms)</label>
+                            <input id="setting-gemini-silence" data-gemini-key="silenceDurationMs" type="number" min="0" step="1" placeholder="Default (~800)">
+                          </div>
+                        </div>
+                      </div>
+                      <div class="field-row">
+                        <div class="field">
+                          <label for="setting-gemini-interrupt">Interrupt on speech</label>
+                          <select id="setting-gemini-interrupt" data-gemini-key="activityHandling">
+                            <option value="">Default (Interrupt)</option>
+                            <option value="START_OF_ACTIVITY_INTERRUPTS">Interrupt</option>
+                            <option value="NO_INTERRUPTION">Do not interrupt</option>
+                          </select>
+                        </div>
+                        <div class="field">
+                          <label for="setting-gemini-coverage">Turn coverage</label>
+                          <select id="setting-gemini-coverage" data-gemini-key="turnCoverage">
+                            <option value="">Default (Audio + video)</option>
+                            <option value="TURN_INCLUDES_ONLY_ACTIVITY">Activity only</option>
+                            <option value="TURN_INCLUDES_ALL_INPUT">All input</option>
+                            <option value="TURN_INCLUDES_AUDIO_ACTIVITY_AND_ALL_VIDEO">Audio + all video</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div id="panel-context" role="tabpanel" aria-labelledby="tab-context" hidden>
+                  <div class="form-grid">
+                    <div class="field">
+                      <label for="setting-context-model">Context summary model</label>
+                      <select id="setting-context-model" name="contextModel"></select>
+                    </div>
+                    <div class="field">
+                      <label for="setting-context-reasoning">Context summary reasoning</label>
+                      <select id="setting-context-reasoning" name="contextReasoning"></select>
+                    </div>
+                    <div class="switch-list">
+                      <label class="switch-row">
+                        <span>Speak Pi reasoning summaries</span>
+                        <input class="pi-switch" type="checkbox" role="switch" switch name="forwardReasoningSummaries">
+                      </label>
+                      <label class="switch-row">
+                        <span>Refresh voice after compaction</span>
+                        <input class="pi-switch" type="checkbox" role="switch" switch name="refreshAfterCompaction">
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </fieldset>
+            </div>
+
+            <div class="settings-foot">
+              <div class="foot-meta">
+                <p id="settings-status" role="status">Applies on next start</p>
+              </div>
+              <div class="foot-actions">
+                <button id="reload-settings" class="icon-btn" type="button" title="Reload settings from Pi" aria-label="Reload settings from Pi">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                </button>
+                <button id="save-settings" type="submit" disabled title="Save settings">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+                  <span>Save</span>
+                </button>
+              </div>
+            </div>
+          </form>
+        </section>
       </div>
-      <button id="voice" type="button" data-mode="conversation" aria-busy="false" aria-pressed="false" aria-label="Start voice">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 0 0 3.5-3.5V5a3.5 3.5 0 1 0-7 0v7a3.5 3.5 0 0 0 3.5 3.5Zm-1-10.5a1 1 0 0 1 2 0v7a1 1 0 1 1-2 0V5Zm7 6a1 1 0 0 1 1 1 7 7 0 0 1-6 6.92V21h3a1 1 0 1 1 0 2H8a1 1 0 1 1 0-2h3v-2.08A7 7 0 0 1 5 12a1 1 0 1 1 2 0 5 5 0 0 0 10 0 1 1 0 0 1 1-1Z"/></svg>
-      </button>
-      <div class="audio-controls">
-        <button id="mute" class="pill-button" type="button" aria-pressed="false" aria-label="Mute microphone" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3Zm-1-10a1 1 0 1 1 2 0v7a1 1 0 1 1-2 0V5Zm7 6a1 1 0 0 1 1 1 7 7 0 0 1-6 6.93V21h3a1 1 0 1 1 0 2H8a1 1 0 1 1 0-2h3v-2.07A7 7 0 0 1 5 12a1 1 0 1 1 2 0 5 5 0 0 0 10 0 1 1 0 0 1 1-1Z"/></svg><span>Mute mic</span></button>
-        <button id="speaker" class="pill-button" type="button" aria-pressed="false" aria-label="Silence browser speaker" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4h4l5 5V5L7 10H3Zm13.5 2A4.5 4.5 0 0 0 14 7.97v8.05c1.48-.73 2.5-2.25 2.5-4.02Z"/></svg><span>Silence speaker</span></button>
-        <button id="resume" class="pill-button" type="button" hidden>Resume audio</button>
-        <button id="cancel-dictation" class="pill-button" type="button" hidden>Cancel dictation</button>
-      </div>
-      <p id="dictation-preview" aria-live="polite" hidden></p>
-      <div class="audio-status" aria-live="polite"><p id="audio-state">Tap to start voice</p><p id="audio-detail"></p></div>
-    </section>
-    <section id="activity" class="activity" aria-live="polite" hidden>
-      <div class="activity-header"><span class="activity-label">Pi</span><span id="activity-state"></span></div>
-      <p id="activity-text"></p>
-    </section>
-    <section class="composer">
-      <label for="draft">Message</label>
-      <textarea id="draft" placeholder="Type or dictate"></textarea>
-      <p id="composer-status" aria-live="polite"></p>
-      <div class="composer-actions"><div id="connection" class="connection" role="status"><span class="dot"></span><span>Connecting</span></div><button id="send" type="button" disabled>Send</button></div>
-    </section>
-    <details id="voice-settings">
-      <summary>Voice settings</summary>
-      <p>Saved settings apply on the next Start. Saving does not restart or change the current call.</p>
-      <p id="settings-scope"></p>
-      <form id="settings-form" aria-describedby="settings-status">
-        <fieldset id="settings-fields" disabled>
-          <label for="setting-provider">Voice provider</label><select id="setting-provider" name="provider"></select>
-          <div class="provider-fields" data-provider-section="openai">
-            <label for="setting-model">Voice model</label><select id="setting-model" name="model" aria-describedby="setting-model-requirement"></select>
-            <small id="setting-model-requirement"></small>
-            <label data-codex-voice for="setting-voice">Primary voice</label><select data-codex-voice id="setting-voice" name="v3Voice"></select>
-            <label data-codex-voice for="setting-alternate-voice">Alternate voice</label><select data-codex-voice id="setting-alternate-voice" name="v3AlternateVoice"></select>
-            <label data-task-delegation for="setting-task-delegation-model">Task delegation model</label><select data-task-delegation id="setting-task-delegation-model" name="taskDelegationModel"></select>
-            <label data-task-delegation for="setting-task-delegation-reasoning">Task delegation reasoning</label><select data-task-delegation id="setting-task-delegation-reasoning" name="taskDelegationReasoning"></select>
-            <label data-api-live-voice for="setting-api-provider" hidden>API provider</label><input data-api-live-voice id="setting-api-provider" name="apiProvider" type="text" maxlength="512" autocomplete="off" autocapitalize="none" spellcheck="false" hidden>
-            <label data-api-live-voice for="setting-realtime-voice" hidden>Primary voice</label><select data-api-live-voice id="setting-realtime-voice" name="realtimeVoice" hidden></select>
-            <label data-api-live-voice for="setting-realtime-alternate-voice" hidden>Alternate voice</label><select data-api-live-voice id="setting-realtime-alternate-voice" name="realtimeAlternateVoice" hidden></select>
-            <label data-realtime-voice class="setting-switch" hidden><input type="checkbox" name="webSearch" aria-describedby="setting-web-search-requirement">Realtime web search</label>
-            <small data-realtime-voice id="setting-web-search-requirement" hidden>Requires the Web Run extension and its account setup.</small>
-            <label class="setting-switch"><input type="checkbox" name="autoResumeRealtime">Resume dropped calls automatically</label>
-            <label data-codex-voice class="setting-switch"><input type="checkbox" name="delegationAcknowledgements">Acknowledge delegated work</label>
-          </div>
-          <div class="provider-fields" data-provider-section="grok" hidden>
-            <label for="setting-grok-access">xAI access</label><select id="setting-grok-access" name="grokAccess"></select>
-            <label for="setting-grok-model">Grok voice model</label><select id="setting-grok-model" name="grokModel"></select>
-            <label for="setting-grok-voice">Primary voice</label><select id="setting-grok-voice" name="grokVoice"></select>
-            <label for="setting-grok-alternate-voice">Alternate voice</label><select id="setting-grok-alternate-voice" name="grokAlternateVoice"></select>
-            <label for="setting-grok-speed">Speaking speed</label><select id="setting-grok-speed" name="grokSpeed"></select>
-            <label for="setting-grok-silence">Follow-up silence (seconds, 0 = off)</label><input id="setting-grok-silence" name="grokSilenceSeconds" type="number" min="0" step="0.5">
-            <label for="setting-grok-language">Language</label><input id="setting-grok-language" name="grokLanguage" type="text" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false">
-            <label for="setting-grok-reasoning">Reasoning</label><select id="setting-grok-reasoning" name="grokReasoning"></select>
-            <label class="setting-switch"><input type="checkbox" name="grokWebSearch">Web search</label>
-            <label class="setting-switch"><input type="checkbox" name="grokAutoResume">Resume dropped calls automatically</label>
-          </div>
-          <div class="provider-fields" data-provider-section="gemini" hidden>
-            <div class="gemini-field">
-              <label for="setting-gemini-voice">Preset voice ID</label>
-              <input id="setting-gemini-voice" name="geminiVoice" data-gemini-key="voice" type="text" placeholder="Default (Zephyr)" autocomplete="off" autocapitalize="none" spellcheck="false">
-              <small class="gemini-links">
-                <a href="https://aistudio.google.com/live?model=gemini-4-live" target="_blank" rel="noopener noreferrer">Audition voices in Google AI Studio</a>
-                <a href="https://aistudio.google.com/api-reference/voices" target="_blank" rel="noopener noreferrer">Look up preset voice IDs</a>
-              </small>
-            </div>
-            <div class="gemini-field">
-              <label for="setting-gemini-language">Language code</label>
-              <input id="setting-gemini-language" data-gemini-key="languageCode" type="text" placeholder="Default (en-US)" aria-describedby="setting-gemini-language-help" autocomplete="off" autocapitalize="none" spellcheck="false">
-              <small id="setting-gemini-language-help"><a href="https://aistudio.google.com/docs/live-api/capabilities#supported-languages" target="_blank" rel="noopener noreferrer">Google's supported language codes</a></small>
-            </div>
-            <div class="gemini-field">
-              <label for="setting-gemini-thinking">Thinking level</label>
-              <select id="setting-gemini-thinking" data-gemini-key="thinkingLevel">
-                <option value="">Default (Minimal)</option>
-                <option value="MINIMAL">Minimal</option>
-                <option value="LOW">Low</option>
-                <option value="MEDIUM">Medium</option>
-                <option value="HIGH">High</option>
-              </select>
-            </div>
-            <div class="gemini-field">
-              <label for="setting-gemini-activity">Activity detection</label>
-              <select id="setting-gemini-activity" data-gemini-key="activityDetection" aria-describedby="setting-gemini-manual-help">
-                <option value="automatic">Automatic</option>
-                <option value="manual">Manual</option>
-              </select>
-              <small id="setting-gemini-manual-help">In Manual mode, unmute to speak and mute the mic to submit your turn.</small>
-            </div>
-            <div class="gemini-fields" id="setting-gemini-automatic">
-              <div class="gemini-field">
-                <label for="setting-gemini-start-sensitivity">Start-of-speech sensitivity</label>
-                <select id="setting-gemini-start-sensitivity" data-gemini-key="startOfSpeechSensitivity">
-                  <option value="">Default (High)</option>
-                  <option value="START_SENSITIVITY_HIGH">High</option>
-                  <option value="START_SENSITIVITY_LOW">Low</option>
-                </select>
-              </div>
-              <div class="gemini-field">
-                <label for="setting-gemini-end-sensitivity">End-of-speech sensitivity</label>
-                <select id="setting-gemini-end-sensitivity" data-gemini-key="endOfSpeechSensitivity">
-                  <option value="">Default (High)</option>
-                  <option value="END_SENSITIVITY_HIGH">High</option>
-                  <option value="END_SENSITIVITY_LOW">Low</option>
-                </select>
-              </div>
-              <div class="gemini-field">
-                <label for="setting-gemini-prefix">Prefix padding (ms)</label>
-                <input id="setting-gemini-prefix" data-gemini-key="prefixPaddingMs" type="number" min="0" step="1" placeholder="Server default">
-              </div>
-              <div class="gemini-field">
-                <label for="setting-gemini-silence">Silence to end turn (ms)</label>
-                <input id="setting-gemini-silence" data-gemini-key="silenceDurationMs" type="number" min="0" step="1" placeholder="Default (~800 ms)">
-              </div>
-            </div>
-            <div class="gemini-field">
-              <label for="setting-gemini-interrupt">Interrupt Gemini when you speak</label>
-              <select id="setting-gemini-interrupt" data-gemini-key="activityHandling">
-                <option value="">Default (Interrupt)</option>
-                <option value="START_OF_ACTIVITY_INTERRUPTS">Interrupt</option>
-                <option value="NO_INTERRUPTION">Do not interrupt</option>
-              </select>
-            </div>
-            <div class="gemini-field">
-              <label for="setting-gemini-coverage">Turn coverage</label>
-              <select id="setting-gemini-coverage" data-gemini-key="turnCoverage">
-                <option value="">Default (Audio activity and all video)</option>
-                <option value="TURN_INCLUDES_ONLY_ACTIVITY">Activity only</option>
-                <option value="TURN_INCLUDES_ALL_INPUT">All input</option>
-                <option value="TURN_INCLUDES_AUDIO_ACTIVITY_AND_ALL_VIDEO">Audio activity and all video</option>
-              </select>
-            </div>
-          </div>
-          <div class="provider-fields">
-            <label for="setting-context-model">Context summary model</label><select id="setting-context-model" name="contextModel"></select>
-            <label for="setting-context-reasoning">Context summary reasoning</label><select id="setting-context-reasoning" name="contextReasoning"></select>
-            <label class="setting-switch"><input type="checkbox" name="forwardReasoningSummaries">Speak Pi reasoning summaries</label>
-            <label class="setting-switch"><input type="checkbox" name="refreshAfterCompaction">Refresh voice after compaction</label>
-          </div>
-          <button id="save-settings" type="submit">Save settings</button>
-        </fieldset>
-        <p id="settings-status" role="status"></p>
-        <button id="reload-settings" type="button">Reload settings</button>
-      </form>
-      <p>This browser uses its own microphone and speaker. Choose browser devices in your browser or system settings; native host device choices stay in Pi settings.</p>
-      <p>API keys stay in Pi. Closing this page leaves the host call running; Stop ends it.</p>
-    </details>
-  </main>
+    </main>
+  </div>
   <script src="${LAN_REMOTE_CLIENT_PATH}"></script>
   <script>${LAN_VOICE_BROWSER_SCRIPT}</script>
   <script>${LAN_VOICE_BROWSER_SETTINGS_SCRIPT}</script>

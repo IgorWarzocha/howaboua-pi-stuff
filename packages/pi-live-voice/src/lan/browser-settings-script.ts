@@ -1,12 +1,28 @@
 import { OPENAI_VOICE_MODEL_OPTIONS, VOICE_PROVIDER_LABELS } from "../types.ts";
+import { LAN_VOICE_PROVIDER_ICONS } from "./web-ui-icons.ts";
 
 export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
 (() => {
-  const panel = document.querySelector('#voice-settings');
+  const shell = document.querySelector('#app-shell');
+  const settingsToggle = document.querySelector('#settings-toggle');
+  const settingsBack = document.querySelector('#settings-back');
+  const settingsClose = document.querySelector('#settings-close');
+  const providerChip = document.querySelector('#provider-chip');
+  const chipIcon = document.querySelector('#chip-icon');
+  const chipLabel = document.querySelector('#chip-label');
+  const tabs = [...document.querySelectorAll('#voice-settings [role="tab"]')];
+  const tabProvider = document.querySelector('#tab-provider');
+  const tabContext = document.querySelector('#tab-context');
+  const panelProvider = document.querySelector('#panel-provider');
+  const panelContext = document.querySelector('#panel-context');
   const form = document.querySelector('#settings-form');
   const fields = document.querySelector('#settings-fields');
   const status = document.querySelector('#settings-status');
   const reload = document.querySelector('#reload-settings');
+  const saveButton = document.querySelector('#save-settings');
+  const providerChoices = [...form.querySelectorAll('[data-provider-choice]')];
+  const providerRadios = [...form.querySelectorAll('input[name="provider"]')];
+  const openaiAuthNote = document.querySelector('#openai-auth-note');
   const geminiFields = [...form.querySelectorAll('[data-gemini-key]')];
   const geminiActivity = document.querySelector('#setting-gemini-activity');
   const geminiAutomatic = document.querySelector('#setting-gemini-automatic');
@@ -15,14 +31,72 @@ export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
   const refreshCompactionInput = form.elements.namedItem('refreshAfterCompaction');
   const voiceModels = ${JSON.stringify(OPENAI_VOICE_MODEL_OPTIONS)};
   const providerLabels = ${JSON.stringify(VOICE_PROVIDER_LABELS)};
+  const providerIcons = ${JSON.stringify(LAN_VOICE_PROVIDER_ICONS)};
+
   let loaded = false;
   let busy = false;
+  let settingsOpen = false;
+  let activeTab = 'provider';
+  let scopeLabel = '';
+
+  const setStatus = (message, tone = '') => {
+    status.textContent = message;
+    if (tone) status.dataset.tone = tone;
+    else delete status.dataset.tone;
+    if (tone === 'error') status.title = message;
+    else if (scopeLabel) status.title = 'Save location: ' + scopeLabel;
+    else status.title = '';
+  };
+
+  const setSettingsOpen = (open, tab) => {
+    settingsOpen = open;
+    if (tab) setTab(tab);
+    shell.dataset.settingsOpen = String(open);
+    settingsToggle.setAttribute('aria-pressed', String(open));
+    settingsToggle.setAttribute('aria-expanded', String(open));
+    if (open && !loaded && !busy) void load();
+  };
+
+  const setTab = (tab) => {
+    activeTab = tab === 'context' ? 'context' : 'provider';
+    const isProvider = activeTab === 'provider';
+    tabProvider.setAttribute('aria-selected', String(isProvider));
+    tabProvider.tabIndex = isProvider ? 0 : -1;
+    tabContext.setAttribute('aria-selected', String(!isProvider));
+    tabContext.tabIndex = isProvider ? -1 : 0;
+    panelProvider.hidden = !isProvider;
+    panelContext.hidden = isProvider;
+  };
+
+  const getProvider = () => providerRadios.find((radio) => radio.checked)?.value || providerRadios[0]?.value || 'openai';
+  const setProvider = (value) => {
+    for (const radio of providerRadios) radio.checked = radio.value === value;
+  };
+
+  const updateProviderChip = (data) => {
+    const provider = data.provider;
+    const label = providerLabels[provider] || provider;
+    let voice = '';
+    if (provider === 'gemini') {
+      voice = (data.gemini.config.voice || '').trim() || 'Zephyr';
+    } else if (provider === 'grok') {
+      voice = data.grok.config.voice || '';
+    } else if (provider === 'openai') {
+      const kind = voiceModels[data.openai.config.model]?.kind || 'codex';
+      voice = kind === 'codex' ? data.openai.config.v3Voice : data.openai.config.realtimeVoice;
+    }
+    chipIcon.innerHTML = Object.hasOwn(providerIcons, provider) ? providerIcons[provider] : '';
+    chipLabel.textContent = voice ? label + ' · ' + voice : label;
+    providerChip.hidden = false;
+  };
+
   const request = async (options) => {
     const response = await fetch('/api/settings', options);
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Could not load settings');
     return result;
   };
+
   const fillSelect = (name, choices, current) => {
     const select = form.elements.namedItem(name);
     if (!select) return;
@@ -37,18 +111,11 @@ export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
     }));
     select.value = current;
   };
+
   const modelId = (model) => model.provider + '/' + model.modelId;
-  const updateProviderVisibility = () => {
-    const provider = form.elements.namedItem('provider').value;
-    for (const element of form.querySelectorAll('[data-provider-section]')) {
-      element.hidden = element.dataset.providerSection !== provider;
-    }
-    updateOpenAIModelVisibility();
-    updateGeminiActivityVisibility();
-  };
+
   const updateOpenAIModelVisibility = () => {
-    const provider = form.elements.namedItem('provider').value;
-    if (provider !== 'openai') return;
+    if (getProvider() !== 'openai') return;
     const selected = form.elements.namedItem('model').value;
     const kind = voiceModels[selected]?.kind || 'codex';
     const apiModel = kind !== 'codex';
@@ -56,27 +123,90 @@ export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
     for (const element of form.querySelectorAll('[data-api-live-voice]')) element.hidden = !apiModel;
     for (const element of form.querySelectorAll('[data-realtime-voice]')) element.hidden = kind !== 'realtime';
     for (const element of form.querySelectorAll('[data-task-delegation]')) element.hidden = kind === 'realtime';
+    openaiAuthNote.classList.toggle('ok', !apiModel);
     document.querySelector('#setting-model-requirement').textContent = apiModel
-      ? 'Uses the named Pi provider\'s API key and endpoint. API usage is billed separately; a ChatGPT login is not an API key.'
+      ? 'Requires the named Pi provider\'s API key (billed separately; ChatGPT login does not cover API usage).'
       : 'Uses your OpenAI Codex login in Pi.';
   };
+
   const updateGeminiActivityVisibility = () => {
     geminiAutomatic.hidden = geminiActivity.value === 'manual';
-    const geminiSelected = form.elements.namedItem('provider').value === 'gemini';
+    const geminiSelected = getProvider() === 'gemini';
     for (const field of geminiAutomaticFields) field.disabled = !geminiSelected || geminiAutomatic.hidden;
   };
+
+  const updateProviderVisibility = () => {
+    const provider = getProvider();
+    for (const element of form.querySelectorAll('[data-provider-section]')) {
+      const inactive = element.dataset.providerSection !== provider;
+      element.hidden = inactive;
+      for (const control of element.querySelectorAll('input, select, textarea')) {
+        control.disabled = inactive;
+      }
+    }
+    updateOpenAIModelVisibility();
+    updateGeminiActivityVisibility();
+  };
+
   const updateContextVisibility = () => {
     const off = contextModelSelect.value === 'off';
     refreshCompactionInput.disabled = off;
     if (off) refreshCompactionInput.checked = false;
   };
-  form.elements.namedItem('provider').addEventListener('change', updateProviderVisibility);
+
+  settingsToggle.addEventListener('click', () => setSettingsOpen(!settingsOpen));
+  providerChip.addEventListener('click', () => setSettingsOpen(true, 'provider'));
+  settingsBack.addEventListener('click', () => setSettingsOpen(false));
+  settingsClose.addEventListener('click', () => setSettingsOpen(false));
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && settingsOpen) {
+      setSettingsOpen(false);
+      settingsToggle.focus();
+    }
+  });
+
+  tabs.forEach((tab, idx) => {
+    tab.addEventListener('click', () => setTab(tab === tabProvider ? 'provider' : 'context'));
+    tab.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+        event.preventDefault();
+        const next = tabs[(idx + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+        next.focus();
+        setTab(next === tabProvider ? 'provider' : 'context');
+      }
+    });
+  });
+
+  for (const radio of providerRadios) {
+    radio.addEventListener('change', () => {
+      if (!radio.checked) return;
+      updateProviderVisibility();
+    });
+  }
   form.elements.namedItem('model').addEventListener('change', updateOpenAIModelVisibility);
   geminiActivity.addEventListener('change', updateGeminiActivityVisibility);
   contextModelSelect.addEventListener('change', updateContextVisibility);
 
+  fields.addEventListener('input', () => {
+    if (loaded && !busy) setStatus('Unsaved changes');
+  });
+  fields.addEventListener('change', () => {
+    if (loaded && !busy) setStatus('Unsaved changes');
+  });
+
   const display = (data) => {
-    fillSelect('provider', data.providers.map((p) => ({ value:p, label:providerLabels[p] })), data.provider);
+    const availableProviders = new Set(data.providers || []);
+    for (const choice of providerChoices) {
+      const id = choice.dataset.providerChoice;
+      const enabled = availableProviders.has(id);
+      choice.hidden = !enabled;
+      const radio = choice.querySelector('input[type="radio"]');
+      if (radio) radio.disabled = !enabled;
+    }
+    setProvider(data.provider);
+    updateProviderChip(data);
+
     const textModels = data.contextModels.map((model) => {
       const value = modelId(model);
       return { value, label: value };
@@ -98,8 +228,8 @@ export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
     fillSelect('realtimeAlternateVoice', openai.realtimeVoices.map((voice) => ({ value:voice, label:voice })), openai.config.realtimeAlternateVoice);
     form.elements.namedItem('webSearch').checked = openai.config.webSearch;
     document.querySelector('#setting-web-search-requirement').textContent = data.webSearchAvailable === false
-      ? 'Web Run is not loaded. Load the Web Run extension in Pi and set up its account, or leave search off.'
-      : 'Requires the Web Run extension and its account setup.';
+      ? 'Web Run is not loaded in Pi.'
+      : 'Requires the Web Run extension in Pi.';
     fillSelect('v3Voice', openai.voices.map((voice) => ({ value:voice, label:voice })), openai.config.v3Voice);
     fillSelect('v3AlternateVoice', openai.voices.map((voice) => ({ value:voice, label:voice })), openai.config.v3AlternateVoice);
     fillSelect('taskDelegationModel', [{ value: 'default', label: 'Default' }, { value: 'current', label: 'Current Pi model' }, ...textModels], openai.config.taskDelegationModel);
@@ -123,35 +253,55 @@ export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
     fillSelect('grokReasoning', [{ value:'high', label:'high' }, { value:'none', label:'none' }], grok.config.reasoning);
     form.elements.namedItem('grokWebSearch').checked = grok.config.webSearch;
     form.elements.namedItem('grokAutoResume').checked = grok.config.autoResume;
+
+    // Gemini settings
     for (const field of geminiFields) field.value = data.gemini.config[field.dataset.geminiKey] ?? '';
 
+    scopeLabel = data.scope || '';
     updateProviderVisibility();
-    document.querySelector('#settings-scope').textContent = 'Save location: ' + data.scope;
     loaded = true;
   };
+
   const setBusy = (value) => {
     busy = value;
     fields.disabled = value || !loaded;
     reload.disabled = value;
+    saveButton.disabled = value || !loaded;
     form.setAttribute('aria-busy', String(value));
   };
+
   const load = async () => {
     if (busy) return;
     setBusy(true);
-    status.textContent = 'Loading settings…';
+    setStatus('Loading…');
     try {
       display(await request());
-      status.textContent = '';
+      setStatus('Applies on next start');
     } catch (error) {
-      status.textContent = error.message + '. Tap Reload settings to retry.';
-    } finally { setBusy(false); }
+      setStatus(error.message, 'error');
+    } finally {
+      setBusy(false);
+    }
   };
-  panel.addEventListener('toggle', () => { if (panel.open && !loaded) void load(); });
+
   reload.addEventListener('click', () => { void load(); });
+  form.addEventListener('invalid', (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return;
+    let switched = false;
+    if (panelProvider.contains(target) && activeTab !== 'provider') {
+      setTab('provider');
+      switched = true;
+    } else if (panelContext.contains(target) && activeTab !== 'context') {
+      setTab('context');
+      switched = true;
+    }
+    if (switched) requestAnimationFrame(() => { target.focus(); target.reportValidity(); });
+  }, true);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (busy || !loaded) return;
-    const provider = form.elements.namedItem('provider').value;
+    const provider = getProvider();
     const payload = {
       provider,
       context: {
@@ -206,12 +356,17 @@ export const LAN_VOICE_BROWSER_SETTINGS_SCRIPT = String.raw`
       );
     }
     setBusy(true);
-    status.textContent = 'Saving settings…';
+    setStatus('Saving…');
     try {
       display(await request({ method:'POST', headers:{ 'content-type':'application/json' }, body:JSON.stringify(payload) }));
-      status.textContent = 'Saved for the next call. The current call was not restarted.';
-    } catch (error) { status.textContent = error.message + '. Your edits are still here; retry Save settings.'; }
-    finally { setBusy(false); }
+      setStatus('Saved · applies on next start', 'saved');
+    } catch (error) {
+      setStatus(error.message, 'error');
+    } finally {
+      setBusy(false);
+    }
   });
+
+  void load();
 })();
 `;

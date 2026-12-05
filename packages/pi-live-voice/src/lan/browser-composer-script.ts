@@ -1,16 +1,19 @@
 export const LAN_VOICE_BROWSER_COMPOSER_SCRIPT = String.raw`
-function createComposer({ draft, send, status, client }) {
+function createComposer({ form, draft, send, status, client }) {
   let sendBusy = false;
 
   const setStatus = (message = '') => { status.textContent = message; };
   const updateControls = () => {
     draft.disabled = sendBusy || client.draft.revision < 0;
     send.disabled = sendBusy || client.draft.revision < 0 || !draft.value.trim();
+    send.setAttribute('aria-busy', String(sendBusy));
+    const label = sendBusy ? 'Sending…' : 'Send message';
+    send.setAttribute('aria-label', label);
+    send.title = label;
   };
   const sendDraft = async () => {
     if (sendBusy || !draft.value.trim()) return;
     sendBusy = true;
-    send.textContent = 'Sending…';
     updateControls();
     setStatus('Sending…');
     try {
@@ -21,7 +24,6 @@ function createComposer({ draft, send, status, client }) {
       setStatus(error instanceof Error ? error.message : String(error));
     } finally {
       sendBusy = false;
-      send.textContent = 'Send';
       updateControls();
     }
   };
@@ -40,9 +42,20 @@ function createComposer({ draft, send, status, client }) {
   client.on('error', (error) => { if (error.source === 'draft') setStatus(error.message); });
   draft.addEventListener('input', () => { setStatus(); client.setDraft(draft.value); updateControls(); });
   draft.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) { event.preventDefault(); void sendDraft(); }
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+      if (event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      void sendDraft();
+    }
   });
-  send.addEventListener('click', () => void sendDraft());
+  if (form) {
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      void sendDraft();
+    });
+  } else {
+    send.addEventListener('click', () => void sendDraft());
+  }
   updateControls();
 
   return {
