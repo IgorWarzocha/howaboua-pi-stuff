@@ -4,6 +4,13 @@ const CAPTURE_FRAME_SAMPLES = 480;
 const PLAYBACK_INITIAL_SAMPLES = 6000;
 // Providers can send multiple seconds in one burst. Never trim a normal burst to the jitter buffer.
 const PLAYBACK_LIMIT_SAMPLES = TARGET_RATE * 60;
+// Small jitter cushions (60ms start / 40ms post-underrun) prevent micro-dropouts over LAN/Wi-Fi
+// without noticeable turn-taking latency; bypassed immediately when draining.
+const PLAYBACK_START_SAMPLES = TARGET_RATE * 0.06;
+const PLAYBACK_RECOVERY_SAMPLES = TARGET_RATE * 0.04;
+const PLAYBACK_START_MAX_WAIT_SECONDS = 0.09;
+const PLAYBACK_RECOVERY_MAX_WAIT_SECONDS = 0.06;
+const FADE_DURATION_SECONDS = 0.003;
 
 class PiLanVoiceProcessor extends AudioWorkletProcessor {
   constructor() {
@@ -13,12 +20,24 @@ class PiLanVoiceProcessor extends AudioWorkletProcessor {
     this.capture = new Int16Array(CAPTURE_FRAME_SAMPLES);
     this.captureLength = 0;
     this.captureEpoch = 0;
+    this.captureMono = new Float32Array(129);
     this.inputMuted = false;
     this.playback = new Float32Array(PLAYBACK_INITIAL_SAMPLES);
     this.playbackRead = 0;
     this.playbackLength = 0;
     this.playing = false;
+    this.recovering = false;
+    this.idleSamples = 0;
+    this.prebufferWaitSamples = 0;
     this.playbackPhase = 0;
+    this.playbackPrev = 0;
+    this.hasPlaybackPrev = false;
+    this.lastOutput = 0;
+    this.fadeSamples = Math.max(16, Math.round(sampleRate * FADE_DURATION_SECONDS));
+    this.fadeInRemaining = 0;
+    this.fadeInStart = 0;
+    this.fadeOutRemaining = 0;
+    this.fadeOutStart = 0;
     this.speakerSuppressed = false;
     this.drain = undefined;
     this.port.onmessage = (event) => this.handleMessage(event.data);
@@ -29,7 +48,7 @@ class PiLanVoiceProcessor extends AudioWorkletProcessor {
     if (!this.inputMuted && input?.[0]) this.captureInput(input);
     const output = outputs[0]?.[0];
     if (output) this.renderPlayback(output);
-    if (output && this.drain && !this.playing && this.playbackLength === 0) {
+    if (output && this.drain && !this.playing && this.playbackLength === 0 && this.fadeOutRemaining === 0) {
       this.port.postMessage({ type:'rendered', id:this.drain, endTime:(currentFrame + output.length) / sampleRate });
       this.drain = undefined;
     }
@@ -38,7 +57,9 @@ class PiLanVoiceProcessor extends AudioWorkletProcessor {
 
   captureInput(channels) {
     const inputLength = channels[0].length;
-    const mono = new Float32Array(inputLength + 1);
+    const monoLength = inputLength + 1;
+    if (this.captureMono.length < monoLength) this.captureMono = new Float32Array(monoLength);
+    const mono = this.captureMono;
     mono[0] = this.capturePrevious;
     for (let index = 0; index < inputLength; index++) {
       let sample = 0;
@@ -46,7 +67,7 @@ class PiLanVoiceProcessor extends AudioWorkletProcessor {
       mono[index + 1] = sample / channels.length;
     }
     const step = sampleRate / TARGET_RATE;
-    while (this.capturePosition < mono.length - 1) {
+    while (this.capturePosition < monoLength - 1) {
       const base = Math.floor(this.capturePosition);
       const fraction = this.capturePosition - base;
       const sample = mono[base] + (mono[base + 1] - mono[base]) * fraction;
@@ -61,7 +82,7 @@ class PiLanVoiceProcessor extends AudioWorkletProcessor {
       }
     }
     this.capturePosition -= inputLength;
-    this.capturePrevious = mono[mono.length - 1];
+    this.capturePrevious = mono[monoLength - 1];
   }
 
   handleMessage(value) {
@@ -120,33 +141,127 @@ class PiLanVoiceProcessor extends AudioWorkletProcessor {
     }
   }
 
+  beginFadeOut() {
+    if (Math.abs(this.lastOutput) > 1e-5) {
+      this.fadeOutStart = this.lastOutput;
+      this.fadeOutRemaining = this.fadeSamples;
+    } else {
+      this.lastOutput = 0;
+      this.fadeOutRemaining = 0;
+    }
+    this.fadeInRemaining = 0;
+  }
+
   clearPlayback() {
     this.playbackRead = 0;
     this.playbackLength = 0;
     this.playing = false;
+    this.recovering = false;
+    this.idleSamples = 0;
+    this.prebufferWaitSamples = 0;
     this.playbackPhase = 0;
+    this.playbackPrev = 0;
+    this.hasPlaybackPrev = false;
+    this.beginFadeOut();
+  }
+
+  renderFadeOut(output, startIndex) {
+    let index = startIndex;
+    while (index < output.length && this.fadeOutRemaining > 0) {
+      this.fadeOutRemaining -= 1;
+      const sample = this.fadeOutStart * (this.fadeOutRemaining / this.fadeSamples);
+      output[index++] = sample;
+      this.lastOutput = sample;
+    }
+    if (this.fadeOutRemaining === 0) this.lastOutput = 0;
   }
 
   renderPlayback(output) {
     output.fill(0);
     if (!this.playing) {
-      if (this.playbackLength === 0) return;
+      if (this.playbackLength === 0) {
+        this.prebufferWaitSamples = 0;
+        if (this.recovering) {
+          this.idleSamples += output.length;
+          if (this.idleSamples >= sampleRate * 0.5) {
+            this.recovering = false;
+            this.idleSamples = 0;
+          }
+        }
+        if (this.fadeOutRemaining > 0) this.renderFadeOut(output, 0);
+        return;
+      }
+      this.idleSamples = 0;
+      const targetSamples = this.recovering ? PLAYBACK_RECOVERY_SAMPLES : PLAYBACK_START_SAMPLES;
+      const maxWait = Math.round(
+        sampleRate * (this.recovering ? PLAYBACK_RECOVERY_MAX_WAIT_SECONDS : PLAYBACK_START_MAX_WAIT_SECONDS),
+      );
+      if (!this.drain && this.playbackLength < targetSamples && this.prebufferWaitSamples < maxWait) {
+        this.prebufferWaitSamples += output.length;
+        if (this.fadeOutRemaining > 0) this.renderFadeOut(output, 0);
+        return;
+      }
       this.playing = true;
+      this.recovering = false;
+      this.prebufferWaitSamples = 0;
+      this.fadeOutRemaining = 0;
+      this.fadeInStart = this.lastOutput;
+      this.fadeInRemaining = this.fadeSamples;
+      this.playbackPrev = this.shiftPlayback();
+      this.hasPlaybackPrev = true;
       this.playbackPhase = 0;
     }
     const step = TARGET_RATE / sampleRate;
     for (let index = 0; index < output.length; index++) {
-      const current = this.playback[this.playbackRead];
-      const next = this.playbackLength > 1 ? this.playback[(this.playbackRead + 1) % this.playback.length] : current;
-      output[index] = current + (next - current) * this.playbackPhase;
+      while (this.playbackPhase >= 1 && this.playbackLength > 0) {
+        this.playbackPhase -= 1;
+        this.playbackPrev = this.shiftPlayback();
+      }
+      if (this.playbackLength === 0) {
+        if (this.drain && this.hasPlaybackPrev && this.playbackPhase < 1) {
+          let sample = this.playbackPrev;
+          if (this.fadeInRemaining > 0) {
+            const gain = 1 - this.fadeInRemaining / this.fadeSamples;
+            this.fadeInRemaining -= 1;
+            sample = this.fadeInStart * (1 - gain) + sample * gain;
+          }
+          output[index] = sample;
+          this.lastOutput = sample;
+          this.playbackPhase += step;
+          if (this.playbackPhase >= 1) {
+            this.hasPlaybackPrev = false;
+            this.playing = false;
+            this.recovering = false;
+            this.playbackPhase = 0;
+            this.beginFadeOut();
+            this.renderFadeOut(output, index + 1);
+            return;
+          }
+          continue;
+        }
+        this.playing = false;
+        this.recovering = !this.drain;
+        this.prebufferWaitSamples = 0;
+        this.hasPlaybackPrev = false;
+        this.playbackPhase = 0;
+        this.beginFadeOut();
+        this.renderFadeOut(output, index);
+        return;
+      }
+      const next = this.playback[this.playbackRead];
+      let sample = this.playbackPrev + (next - this.playbackPrev) * this.playbackPhase;
+      if (this.fadeInRemaining > 0) {
+        const gain = 1 - this.fadeInRemaining / this.fadeSamples;
+        this.fadeInRemaining -= 1;
+        sample = this.fadeInStart * (1 - gain) + sample * gain;
+      }
+      output[index] = sample;
+      this.lastOutput = sample;
       this.playbackPhase += step;
       while (this.playbackPhase >= 1) {
         this.playbackPhase -= 1;
-        this.shiftPlayback();
-        if (this.playbackLength === 0) {
-          this.playing = false;
-          return;
-        }
+        this.playbackPrev = this.shiftPlayback();
+        if (this.playbackLength === 0) break;
       }
     }
   }

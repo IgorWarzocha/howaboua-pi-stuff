@@ -14,7 +14,7 @@ export const LAN_REMOTE_AUDIO_SCRIPT = String.raw`  const audioWorkletSource = $
   }
 
   async function createRealtimeAudio(stream, onStateChange) {
-    const context = new AudioContext({ latencyHint:'interactive' });
+    const context = new AudioContext({ latencyHint:'balanced' });
     let source, microphoneBuffer, processor;
     let inputEpoch = 0, serverSpeakerSuppressed = false, localSpeakerSilenced = false;
     let closed = false;
@@ -314,7 +314,7 @@ export const LAN_REMOTE_AUDIO_SCRIPT = String.raw`  const audioWorkletSource = $
           realtimeAudio.setLocalSpeakerSilenced(speakerSilenced);
           context = realtimeAudio.context; processor = realtimeAudio.processor;
         } else if (mode === 'dictation') {
-          context = new AudioContext({ latencyHint:'interactive' });
+          context = new AudioContext({ latencyHint:'balanced' });
           const workletUrl = URL.createObjectURL(new Blob([audioWorkletSource], { type:'text/javascript' }));
           try { await context.audioWorklet.addModule(workletUrl); }
           finally { URL.revokeObjectURL(workletUrl); }

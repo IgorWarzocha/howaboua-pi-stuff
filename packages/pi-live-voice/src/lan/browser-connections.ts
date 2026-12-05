@@ -5,7 +5,9 @@ import {
 	nativePlaybackDiagnostics,
 } from "./native-audio-diagnostics.ts";
 
-const MAX_SOCKET_AUDIO_BACKLOG = 24_000 * 2;
+// Providers can burst several seconds of 24kHz PCM faster than TCP drains over Wi-Fi/SSH.
+// Keep enough socket headroom to avoid mid-phrase frame drops while bounding stalled clients.
+const MAX_SOCKET_AUDIO_BACKLOG = 24_000 * 2 * 16;
 const AUDIO_REPORT_INTERVAL_MS = 5_000;
 
 export type LanPlaybackDiagnostics =
