@@ -37,7 +37,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
-          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
       - uses: oven-sh/setup-bun@v2
       - name: Require the latest released Pi SDK
         run: node scripts/pi-sdk-policy.mjs --latest
@@ -60,8 +60,6 @@ jobs:
           publish-script: bun run release
           version-script: bun run version-packages
           create-github-releases: true
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Verify npm downloads
         if: steps.changesets.outputs.has-changesets == 'false'
         run: node scripts/verify-release-downloads.mjs

@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
-          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
       - uses: oven-sh/setup-bun@v2
       - name: Validate preview target
         run: node scripts/prepare-preview-release.mjs
@@ -35,7 +35,6 @@ jobs:
       - name: Publish selected package only
         working-directory: ${{ steps.preview.outputs.directory }}
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           PREVIEW_TAG: ${{ steps.preview.outputs.tag }}
         # Preserve the package's prepublishOnly/prepack checks and build hooks.
         run: npm publish --tag "$PREVIEW_TAG" --provenance --access public
