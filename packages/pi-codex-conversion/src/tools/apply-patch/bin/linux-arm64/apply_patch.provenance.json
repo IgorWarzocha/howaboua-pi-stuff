@@ -6,11 +6,11 @@
     "inputsSha256": "11962e16fcdb4f52c80aaa656c8e83e2d04f5689ef0809e2eb352b9fd668d154"
   },
   "binary": {
-    "sha256": "35f59118d0637d9a12d67eb16996651ac0abf344a5c92c88da4494b67d8b8c64"
+    "sha256": "8b5bf105a34398964e4bb0ae66abe6f76cee0350b26107299f384777e37ece1a"
   },
   "build": {
     "target": "aarch64-unknown-linux-gnu",
-    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
-    "cargo": "cargo 1.100.0 (3acc79c0c 2026-11-05)"
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)"
   }
 }

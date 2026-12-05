@@ -6,11 +6,11 @@
     "inputsSha256": "11962e16fcdb4f52c80aaa656c8e83e2d04f5689ef0809e2eb352b9fd668d154"
   },
   "binary": {
-    "sha256": "c21edbbf09ac6ebcf794762070d47eaa0b0a1be76df50694aae6d559808c4ec4"
+    "sha256": "61dacec6f852237b5a370fa97c672b22e4388f8da0bbfcb8c19bde2f40efee1d"
   },
   "build": {
     "target": "x86_64-apple-darwin",
-    "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
-    "cargo": "cargo 1.100.0 (3acc79c0c 2026-11-05)"
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)"
   }
 }
