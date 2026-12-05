@@ -18,8 +18,10 @@ export function createGrokVoiceRuntime(
 	deps: VoiceProviderRuntimeDeps,
 ): VoiceProviderRuntime {
 	const { pi } = deps;
-	const getGrokConfig = (ctx?: ExtensionContext) =>
-		deps.getEffectiveConfig(ctx ?? deps.getContext()).grok;
+	const getGrokConfig = (ctx?: ExtensionContext) => {
+		const effective = deps.getEffectiveConfig(ctx ?? deps.getContext());
+		return { ...effective.grok, context: effective.context };
+	};
 	const controls = new GrokControls(pi, () => getGrokConfig());
 	const { voice, dictation } = controls;
 
@@ -125,7 +127,10 @@ export function createGrokVoiceRuntime(
 			} else if (eventName === "message_end" && isRecord(event)) {
 				const message = event["message"];
 				if (isRecord(message) && message["role"] === "assistant") {
-					voice.message(message as unknown as AssistantMessage);
+					voice.message(
+						message as unknown as AssistantMessage,
+						getGrokConfig(ctx).context.forwardReasoningSummaries,
+					);
 				}
 			} else if (eventName === "agent_settled") {
 				voice.settled();

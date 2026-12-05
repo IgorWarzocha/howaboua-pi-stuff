@@ -1,6 +1,8 @@
 import { isAbsolute, resolve } from "node:path";
+import { modelReference } from "./config/model-reference.ts";
 import {
 	normalizeGeminiVoiceSection,
+	normalizeVoiceContextSection,
 	normalizeVoiceProvider,
 } from "./config/schema.ts";
 import {
@@ -10,8 +12,11 @@ import {
 } from "./config/store.ts";
 import { handleGrokHostSettings } from "./providers/grok/host-settings.ts";
 import { handleOpenAIHostSettings } from "./providers/openai/host-settings.ts";
-import { modelReference } from "./config/model-reference.ts";
-import { GEMINI_LIVE_MODEL, GEMINI_TRANSCRIBE_MODEL } from "./types.ts";
+import {
+	GEMINI_LIVE_MODEL,
+	GEMINI_TRANSCRIBE_MODEL,
+	VOICE_CONTEXT_REASONING_LEVELS,
+} from "./types.ts";
 import type {
 	HostSettingsIdentity,
 	HostSettingsOptions,
@@ -76,15 +81,42 @@ export async function hostSettings(
 
 	if (provider === "gemini") {
 		const full = readVoiceConfig(configPath, true);
-		const gemini = options.patch
-			? normalizeGeminiVoiceSection(options.patch, full.gemini, true)
-			: full.gemini;
+		let nextGemini = full.gemini;
+		let nextContext = full.context;
 		if (options.patch) {
-			const saved = writeVoiceConfig({ ...full, gemini }, configPath);
+			const geminiPatch: Record<string, unknown> = {};
+			const contextPatch: Record<string, unknown> = {};
+			for (const [key, value] of Object.entries(options.patch)) {
+				if (key === "contextModel") contextPatch["model"] = value;
+				else if (key === "contextReasoning") contextPatch["reasoning"] = value;
+				else if (key === "forwardReasoningSummaries")
+					contextPatch["forwardReasoningSummaries"] = value;
+				else if (key === "refreshRealtimeAfterCompaction")
+					contextPatch["refreshAfterCompaction"] = value;
+				else geminiPatch[key] = value;
+			}
+			nextGemini = normalizeGeminiVoiceSection(geminiPatch, full.gemini, true);
+			if (Object.keys(contextPatch).length > 0) {
+				nextContext = normalizeVoiceContextSection(
+					contextPatch,
+					full.context,
+					true,
+				);
+			}
+			const saved = writeVoiceConfig(
+				{ ...full, context: nextContext, gemini: nextGemini },
+				configPath,
+			);
 			if (!saved.ok) throw new Error(saved.error);
 		}
 		return {
-			config: { ...gemini },
+			config: {
+				...nextGemini,
+				contextModel: nextContext.model,
+				contextReasoning: nextContext.reasoning,
+				forwardReasoningSummaries: nextContext.forwardReasoningSummaries,
+				refreshRealtimeAfterCompaction: nextContext.refreshAfterCompaction,
+			},
 			scope: "Global",
 			identity,
 			activeProvider: full.provider,
@@ -94,6 +126,7 @@ export async function hostSettings(
 				"off",
 				...options.models.map(modelReference).sort(),
 			],
+			contextReasoningLevels: VOICE_CONTEXT_REASONING_LEVELS,
 			dictationModel: GEMINI_TRANSCRIBE_MODEL,
 		};
 	}

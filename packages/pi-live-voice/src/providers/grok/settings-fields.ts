@@ -16,12 +16,6 @@ import {
 import { normalizeGrokVoiceSection } from "../../config/schema.ts";
 import { createAudioDevicePicker } from "../../shared/device-picker.ts";
 import {
-	CONTEXT_OFF,
-	CURRENT_PI_MODEL,
-	textModelPicker,
-} from "../../settings/text-model-picker.ts";
-import {
-	GROK_CONTEXT_REASONING_LEVELS,
 	GROK_MODELS,
 	GROK_SPEEDS,
 	GROK_VOICES,
@@ -357,21 +351,6 @@ export function createGrokSettingsDescriptor(): ProviderSettingsDescriptor {
 							back,
 							() => back(),
 						),
-				}),
-				field("contextModel", "Context", {
-					label: "Context summary model",
-					description:
-						"Summarise the Pi conversation for voice. Current uses the active Pi model; Off skips the summary.",
-					currentValue: grok.contextModel,
-					submenu: textModelPicker(context, "Context summary model", [
-						CURRENT_PI_MODEL,
-						CONTEXT_OFF,
-					]),
-				}),
-				field("contextReasoning", "Context", {
-					label: "Context summary reasoning",
-					currentValue: grok.contextReasoning,
-					values: [...GROK_CONTEXT_REASONING_LEVELS],
 				}),
 				field("webSearch", "LAN / Tools", {
 					label: "Native web search",

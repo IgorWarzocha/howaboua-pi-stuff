@@ -22,13 +22,23 @@ import {
 } from "../config/defaults.ts";
 import {
 	normalizeShortcut,
+	normalizeVoiceContextSection,
 	optionalPort,
 	validateShortcuts,
 } from "../config/schema.ts";
 import { getVoiceConfigPath } from "../config/store.ts";
 import type { UnifiedLanStatus } from "../lan/bridge.ts";
 import { collectVoiceTools } from "../tools.ts";
-import { VOICE_PROVIDER_LABELS, VOICE_PROVIDERS } from "../types.ts";
+import {
+	VOICE_CONTEXT_REASONING_LEVELS,
+	VOICE_PROVIDER_LABELS,
+	VOICE_PROVIDERS,
+} from "../types.ts";
+import {
+	CONTEXT_OFF,
+	CURRENT_PI_MODEL,
+	textModelPicker,
+} from "./text-model-picker.ts";
 import type {
 	ProviderSettingField,
 	ProviderSettingsContext,
@@ -49,6 +59,10 @@ const TABS: readonly VoiceSettingsTab[] = [
 ];
 
 const PROVIDER_FIELD_ID = "__provider__";
+const CONTEXT_MODEL_FIELD_ID = "context.model";
+const CONTEXT_REASONING_FIELD_ID = "context.reasoning";
+const CONTEXT_FORWARD_REASONING_FIELD_ID = "context.forwardReasoningSummaries";
+const CONTEXT_REFRESH_COMPACTION_FIELD_ID = "context.refreshAfterCompaction";
 const LAN_SERVER_FIELD_ID = "lan.server";
 const LAN_PORT_FIELD_ID = "lan.port";
 const LAN_WEB_APP_FIELD_ID = "lan.customWebApp";
@@ -220,6 +234,49 @@ export async function openVoiceSettingsModal(
 			};
 		};
 
+		const buildContextItems = (): SettingItem[] => [
+			{
+				id: CONTEXT_MODEL_FIELD_ID,
+				label: "Context summary model",
+				description:
+					"Summarize the Pi conversation when voice connects. Shared across all voice providers; Current uses the active Pi model (or Codex default for Codex Live).",
+				currentValue:
+					config.context.model === "current"
+						? CURRENT_PI_MODEL.label
+						: config.context.model === "off"
+							? CONTEXT_OFF.label
+							: config.context.model,
+				submenu: wrapSubmenu(
+					textModelPicker(providerContext, "Context summary model", [
+						CURRENT_PI_MODEL,
+						CONTEXT_OFF,
+					]),
+				),
+			},
+			{
+				id: CONTEXT_REASONING_FIELD_ID,
+				label: "Context summary reasoning",
+				currentValue: config.context.reasoning,
+				values: [...VOICE_CONTEXT_REASONING_LEVELS],
+			},
+			{
+				id: CONTEXT_FORWARD_REASONING_FIELD_ID,
+				label: "Speak Pi reasoning summaries",
+				description:
+					"Share eligible completed tool-use reasoning summaries with the voice assistant.",
+				currentValue: config.context.forwardReasoningSummaries ? "on" : "off",
+				values: ["off", "on"],
+			},
+			{
+				id: CONTEXT_REFRESH_COMPACTION_FIELD_ID,
+				label: "Refresh voice after compaction",
+				description:
+					"Refresh the active call's continuity context after Pi compacts or rolls over. Requires a context summary model.",
+				currentValue: config.context.refreshAfterCompaction ? "on" : "off",
+				values: config.context.model !== "off" ? ["off", "on"] : ["off"],
+			},
+		];
+
 		const buildLanItems = (): SettingItem[] => [
 			{
 				id: LAN_SERVER_FIELD_ID,
@@ -333,6 +390,9 @@ export async function openVoiceSettingsModal(
 			if (activeTab === "Voice") {
 				return [providerSwitcherItem(), ...tabFields];
 			}
+			if (activeTab === "Context") {
+				return [...buildContextItems(), ...tabFields];
+			}
 			if (activeTab === "LAN / Tools") {
 				return [...buildLanItems(), ...tabFields];
 			}
@@ -354,6 +414,11 @@ export async function openVoiceSettingsModal(
 					VOICE_PROVIDER_LABELS[config.provider],
 				);
 			}
+			if (activeTab === "Context") {
+				for (const item of buildContextItems()) {
+					target.updateValue(item.id, item.currentValue);
+				}
+			}
 			if (activeTab === "LAN / Tools") {
 				for (const item of buildLanItems()) {
 					target.updateValue(item.id, item.currentValue);
@@ -364,6 +429,43 @@ export async function openVoiceSettingsModal(
 					target.updateValue(field.id, field.currentValue);
 				}
 			}
+		};
+
+		const handleContextChange = (
+			id: string,
+			value: string,
+			target: SettingsList,
+		): void => {
+			try {
+				const latest = options.readConfig();
+				const patch: Record<string, unknown> =
+					id === CONTEXT_MODEL_FIELD_ID
+						? { model: value }
+						: id === CONTEXT_REASONING_FIELD_ID
+							? { reasoning: value }
+							: id === CONTEXT_FORWARD_REASONING_FIELD_ID
+								? { forwardReasoningSummaries: value === "on" }
+								: { refreshAfterCompaction: value === "on" };
+				const nextContext = normalizeVoiceContextSection(
+					patch,
+					latest.context,
+					true,
+				);
+				const updated: VoiceConfig = { ...latest, context: nextContext };
+				if (options.saveConfig(updated)) {
+					config = updated;
+				}
+				if (id === CONTEXT_MODEL_FIELD_ID) {
+					list = createList();
+					list.selectItem(id);
+				} else {
+					syncListValues(target);
+				}
+			} catch (error) {
+				reportError(error);
+				syncListValues(target);
+			}
+			tui.requestRender();
 		};
 
 		const handleLanChange = (
@@ -533,6 +635,15 @@ export async function openVoiceSettingsModal(
 						return;
 					}
 					if (
+						id === CONTEXT_MODEL_FIELD_ID ||
+						id === CONTEXT_REASONING_FIELD_ID ||
+						id === CONTEXT_FORWARD_REASONING_FIELD_ID ||
+						id === CONTEXT_REFRESH_COMPACTION_FIELD_ID
+					) {
+						handleContextChange(id, value, next);
+						return;
+					}
+					if (
 						id === LAN_SERVER_FIELD_ID ||
 						id === LAN_PORT_FIELD_ID ||
 						id === LAN_WEB_APP_FIELD_ID
@@ -617,7 +728,7 @@ export async function openVoiceSettingsModal(
 		return {
 			render: (width) => {
 				const providerDetails =
-					activeTab === "LAN / Tools" || activeTab === "Voice"
+					activeTab === "Voice"
 						? (descriptor.buildDetails?.(config, providerContext) ?? [])
 						: [];
 				const details = [

@@ -6,21 +6,20 @@ import {
 	GEMINI_THINKING_LEVELS,
 	GEMINI_TURN_COVERAGE,
 	type GeminiVoiceSection,
-	GROK_CONTEXT_REASONING_LEVELS,
-	type GrokContextReasoning,
 	type GrokVoiceSection,
-	OPENAI_CONTEXT_REASONING_LEVELS,
 	OPENAI_REALTIME_VOICES,
 	OPENAI_V3_VOICES,
 	OPENAI_VOICE_MODELS,
 	type OpenAIContextModelSetting,
-	type OpenAIContextReasoning,
 	type OpenAIRealtimeVoice,
 	type OpenAIV3Voice,
 	type OpenAIVoiceModel,
 	type OpenAIVoiceSection,
+	VOICE_CONTEXT_REASONING_LEVELS,
 	VOICE_PROVIDERS,
 	type VoiceConfig,
+	type VoiceContextReasoning,
+	type VoiceContextSection,
 	type VoiceLanSection,
 	type VoiceProviderId,
 	type VoiceShortcutsConfig,
@@ -31,10 +30,12 @@ import {
 	DEFAULT_GROK_VOICE_SECTION,
 	DEFAULT_OPENAI_VOICE_SECTION,
 	DEFAULT_VOICE_CONTEXT_REASONING,
+	DEFAULT_VOICE_CONTEXT_SECTION,
 	DEFAULT_VOICE_LAN_SECTION,
 	DEFAULT_VOICE_SHORTCUTS,
 } from "./defaults.ts";
 import {
+	modelReference,
 	normalizeTaskDelegationModel,
 	normalizeTextContextModel,
 	parseModelReference,
@@ -121,17 +122,17 @@ export function normalizeOpenAIV3Voice(
 	return OPENAI_V3_VOICES.find((voice) => voice === value);
 }
 
-function parseOpenAIContextReasoning(
+function parseVoiceContextReasoning(
 	value: unknown,
-): OpenAIContextReasoning | undefined {
-	return OPENAI_CONTEXT_REASONING_LEVELS.find((level) => level === value);
+): VoiceContextReasoning | undefined {
+	return VOICE_CONTEXT_REASONING_LEVELS.find((level) => level === value);
 }
 
-export function normalizeOpenAIContextReasoning(
+export function normalizeVoiceContextReasoning(
 	value: unknown,
-	fallback: OpenAIContextReasoning = DEFAULT_VOICE_CONTEXT_REASONING,
-): OpenAIContextReasoning {
-	return parseOpenAIContextReasoning(value) ?? fallback;
+	fallback: VoiceContextReasoning = DEFAULT_VOICE_CONTEXT_REASONING,
+): VoiceContextReasoning {
+	return parseVoiceContextReasoning(value) ?? fallback;
 }
 
 export function normalizeShortcut(value: string): string {
@@ -273,17 +274,78 @@ function normalizeVoiceLanSection(
 	};
 }
 
-export function normalizeOpenAIContextModel(
+function normalizeOpenAIContextModel(
 	value: unknown,
 ): OpenAIContextModelSetting | undefined {
 	if (value === null || value === "off") return null;
 	if (value === "current") return "current";
+	if (typeof value === "string") {
+		const normalized = normalizeTextContextModel(value);
+		if (normalized === "off") return null;
+		if (normalized === "current") return "current";
+		return normalized ? parseModelReference(normalized) : undefined;
+	}
 	if (!isRecord(value)) return undefined;
+	if (
+		Object.keys(value).some(
+			(field) => field !== "provider" && field !== "modelId",
+		)
+	)
+		return undefined;
 	const provider = optionalBoundedString(value["provider"]);
 	const modelId = optionalBoundedString(value["modelId"]);
 	return provider && modelId && !provider.includes("/")
 		? parseModelReference(`${provider}/${modelId}`)
 		: undefined;
+}
+
+function normalizeVoiceContextModel(value: unknown): string | undefined {
+	if (value === null) return "off";
+	if (typeof value === "string") return normalizeTextContextModel(value);
+	const objectRef = normalizeOpenAIContextModel(value);
+	if (objectRef === undefined) return undefined;
+	if (objectRef === null) return "off";
+	if (objectRef === "current") return "current";
+	return modelReference(objectRef);
+}
+
+export function normalizeVoiceContextSection(
+	value: unknown,
+	base: VoiceContextSection = DEFAULT_VOICE_CONTEXT_SECTION,
+	strict = false,
+): VoiceContextSection {
+	if (!isRecord(value)) {
+		if (strict) throw new Error("Invalid voice context settings");
+		return { ...base };
+	}
+	const result: VoiceContextSection = { ...base };
+	for (const [key, supplied] of Object.entries(value)) {
+		if (key === "model") {
+			const model = normalizeVoiceContextModel(supplied);
+			if (model) result.model = model;
+			else if (strict)
+				throw new Error(
+					"Context model must be current, off, or provider/modelId",
+				);
+		} else if (key === "reasoning") {
+			const reasoning = parseVoiceContextReasoning(supplied);
+			if (reasoning) result.reasoning = reasoning;
+			else if (strict)
+				throw new Error(
+					"Context reasoning must be off, minimal, low, medium, high, xhigh, or max",
+				);
+		} else if (
+			key === "forwardReasoningSummaries" ||
+			key === "refreshAfterCompaction"
+		) {
+			if (typeof supplied === "boolean") result[key] = supplied;
+			else if (strict) throw new Error(`${key} must be a boolean`);
+		} else if (strict) {
+			throw new Error(`Unknown voice context setting: ${key}`);
+		}
+	}
+	if (result.model === "off") result.refreshAfterCompaction = false;
+	return result;
 }
 
 function clearableBoundedString(value: unknown): string | undefined {
@@ -320,8 +382,6 @@ function normalizeOpenAIVoiceSection(
 		"customRustBinariesDir",
 		clearableBoundedString,
 	);
-	const contextModel = read("contextModel", normalizeOpenAIContextModel);
-	const refreshRealtime = read("refreshRealtimeAfterCompaction", booleanValue);
 	return {
 		model: read("model", normalizeOpenAIVoiceModel),
 		apiProvider: read("apiProvider", normalizeVoiceApiProvider, ""),
@@ -334,22 +394,18 @@ function normalizeOpenAIVoiceSection(
 		v3Voice: read("v3Voice", normalizeOpenAIV3Voice),
 		v3AlternateVoice: read("v3AlternateVoice", normalizeOpenAIV3Voice),
 		autoResumeRealtime: read("autoResumeRealtime", booleanValue),
-		refreshRealtimeAfterCompaction: contextModel !== null && refreshRealtime,
 		audioSetupCompleted: read("audioSetupCompleted", booleanValue),
 		delegationAcknowledgements: read(
 			"delegationAcknowledgements",
 			booleanValue,
 		),
-		forwardReasoningSummaries: read("forwardReasoningSummaries", booleanValue),
-		contextModel,
-		contextReasoning: read("contextReasoning", parseOpenAIContextReasoning),
 		taskDelegationModel: read(
 			"taskDelegationModel",
 			normalizeTaskDelegationModel,
 		),
 		taskDelegationReasoning: read(
 			"taskDelegationReasoning",
-			parseOpenAIContextReasoning,
+			parseVoiceContextReasoning,
 		),
 		...(inputDevice ? { inputDevice } : {}),
 		...(outputDevice ? { outputDevice } : {}),
@@ -381,29 +437,6 @@ export function normalizeGrokVoiceSection(
 				} else if (strict) {
 					throw new Error(
 						`${key} must be a device name or empty for system default`,
-					);
-				}
-				break;
-			case "contextModel": {
-				const model = normalizeTextContextModel(supplied);
-				if (model) result.contextModel = model;
-				else if (strict)
-					throw new Error(
-						"Context model must be current, off, or provider/modelId",
-					);
-				break;
-			}
-			case "contextReasoning":
-				if (
-					typeof supplied === "string" &&
-					(GROK_CONTEXT_REASONING_LEVELS as readonly string[]).includes(
-						supplied,
-					)
-				) {
-					result.contextReasoning = supplied as GrokContextReasoning;
-				} else if (strict) {
-					throw new Error(
-						"Context reasoning must be off, minimal, low, medium, high, or xhigh",
 					);
 				}
 				break;
@@ -528,13 +561,6 @@ export function normalizeGeminiVoiceSection(
 				result.voice = voice;
 			else if (strict)
 				throw new Error("Enter a Gemini preset voice name or leave it blank");
-		} else if (key === "contextModel") {
-			const model = normalizeTextContextModel(supplied);
-			if (model) result.contextModel = model;
-			else if (strict)
-				throw new Error(
-					"Context model must be current, off, or provider/modelId",
-				);
 		} else if (key === "languageCode") {
 			const code = geminiLanguageCode(supplied);
 			if (code !== undefined) result.languageCode = code;
@@ -571,6 +597,52 @@ export function normalizeGeminiVoiceSection(
 	return result;
 }
 
+const LEGACY_CONTEXT_KEYS = new Set([
+	"contextModel",
+	"contextReasoning",
+	"forwardReasoningSummaries",
+	"refreshRealtimeAfterCompaction",
+]);
+
+function stripKeys(
+	record: Record<string, unknown> | undefined,
+	keys: ReadonlySet<string>,
+): Record<string, unknown> | undefined {
+	if (!record) return undefined;
+	return Object.fromEntries(
+		Object.entries(record).filter(([key]) => !keys.has(key)),
+	);
+}
+
+function extractLegacyContext(
+	sources: readonly (Record<string, unknown> | undefined)[],
+): Record<string, unknown> | undefined {
+	const extracted: Record<string, unknown> = {};
+	for (const source of sources) {
+		if (!source) continue;
+		if (!("model" in extracted) && Object.hasOwn(source, "contextModel"))
+			extracted["model"] = source["contextModel"];
+		if (
+			!("reasoning" in extracted) &&
+			Object.hasOwn(source, "contextReasoning")
+		)
+			extracted["reasoning"] = source["contextReasoning"];
+		if (
+			!("forwardReasoningSummaries" in extracted) &&
+			Object.hasOwn(source, "forwardReasoningSummaries")
+		)
+			extracted["forwardReasoningSummaries"] =
+				source["forwardReasoningSummaries"];
+		if (
+			!("refreshAfterCompaction" in extracted) &&
+			Object.hasOwn(source, "refreshRealtimeAfterCompaction")
+		)
+			extracted["refreshAfterCompaction"] =
+				source["refreshRealtimeAfterCompaction"];
+	}
+	return Object.keys(extracted).length > 0 ? extracted : undefined;
+}
+
 export function normalizeVoiceConfig(
 	value: unknown,
 	strict = false,
@@ -583,9 +655,11 @@ export function normalizeVoiceConfig(
 	if (strict && value["provider"] !== undefined && !provider) {
 		throw new Error("Voice provider must be openai, grok, or gemini");
 	}
-	// Older Live Voice configs stored LAN settings under openai.lan or grok.port.
+	const effectiveProvider = provider ?? "openai";
+	// Older Live Voice configs stored LAN/context settings inside per-provider sections.
 	const rawOpenai = isRecord(value["openai"]) ? value["openai"] : undefined;
 	const rawGrok = isRecord(value["grok"]) ? value["grok"] : undefined;
+	const rawGemini = isRecord(value["gemini"]) ? value["gemini"] : undefined;
 	const legacyLan =
 		value["lan"] !== undefined
 			? value["lan"]
@@ -594,14 +668,24 @@ export function normalizeVoiceConfig(
 				: rawGrok && "port" in rawGrok && rawGrok["port"] !== undefined
 					? { port: rawGrok["port"] }
 					: undefined;
-	const grokInput =
-		rawGrok && "port" in rawGrok
-			? Object.fromEntries(
-					Object.entries(rawGrok).filter(([key]) => key !== "port"),
-				)
-			: rawGrok;
+	const orderedLegacyContextSources =
+		effectiveProvider === "grok"
+			? [rawGrok, rawOpenai, rawGemini]
+			: effectiveProvider === "gemini"
+				? [rawGemini, rawOpenai, rawGrok]
+				: [rawOpenai, rawGrok, rawGemini];
+	const legacyContext =
+		value["context"] !== undefined
+			? value["context"]
+			: extractLegacyContext(orderedLegacyContextSources);
+	const grokInput = rawGrok
+		? stripKeys(rawGrok, new Set(["port", ...LEGACY_CONTEXT_KEYS]))
+		: value["grok"];
+	const geminiInput = rawGemini
+		? stripKeys(rawGemini, LEGACY_CONTEXT_KEYS)
+		: value["gemini"];
 	return {
-		provider: provider ?? "openai",
+		provider: effectiveProvider,
 		shortcuts:
 			value["shortcuts"] !== undefined
 				? normalizeVoiceShortcuts(
@@ -614,6 +698,14 @@ export function normalizeVoiceConfig(
 			legacyLan !== undefined
 				? normalizeVoiceLanSection(legacyLan, DEFAULT_VOICE_LAN_SECTION, strict)
 				: { ...DEFAULT_VOICE_LAN_SECTION },
+		context:
+			legacyContext !== undefined
+				? normalizeVoiceContextSection(
+						legacyContext,
+						DEFAULT_VOICE_CONTEXT_SECTION,
+						strict,
+					)
+				: { ...DEFAULT_VOICE_CONTEXT_SECTION },
 		openai: normalizeOpenAIVoiceSection(value["openai"], strict),
 		grok:
 			grokInput !== undefined
@@ -624,10 +716,10 @@ export function normalizeVoiceConfig(
 					)
 				: { ...DEFAULT_GROK_VOICE_SECTION },
 		gemini:
-			value["gemini"] === undefined
+			geminiInput === undefined
 				? { ...DEFAULT_GEMINI_VOICE_SECTION }
 				: normalizeGeminiVoiceSection(
-						value["gemini"],
+						geminiInput,
 						DEFAULT_GEMINI_VOICE_SECTION,
 						strict,
 					),
@@ -670,8 +762,8 @@ function stripGlobalOnlyProjectFields(
 
 /**
  * Layer trusted project overrides onto global voice config.
- * Explicit `openai.contextModel: null` overrides a global summary model and
- * automatically disables `refreshRealtimeAfterCompaction`.
+ * Explicit `context.model: "off"` (or legacy `openai.contextModel: null`) overrides
+ * a global summary model and automatically disables `refreshAfterCompaction`.
  */
 export function resolveEffectiveVoiceConfig(
 	globalConfig: VoiceConfig,
@@ -683,21 +775,34 @@ export function resolveEffectiveVoiceConfig(
 		globalConfig as unknown as Record<string, unknown>,
 		safeOverride,
 	);
-	// Preserve explicit null contextModel even if deepMergeRecords encountered an object.
+	// Lift legacy per-provider context overrides into the shared context section.
+	const projectProvider =
+		normalizeVoiceProvider(safeOverride["provider"]) ?? globalConfig.provider;
 	const projectOpenai = isRecord(safeOverride["openai"])
 		? safeOverride["openai"]
 		: undefined;
-	const mergedOpenai = isRecord(merged["openai"])
-		? merged["openai"]
+	const projectGrok = isRecord(safeOverride["grok"])
+		? safeOverride["grok"]
 		: undefined;
-	if (
-		projectOpenai &&
-		mergedOpenai &&
-		Object.hasOwn(projectOpenai, "contextModel") &&
-		(projectOpenai["contextModel"] === null ||
-			projectOpenai["contextModel"] === "off")
-	) {
-		mergedOpenai["contextModel"] = null;
+	const projectGemini = isRecord(safeOverride["gemini"])
+		? safeOverride["gemini"]
+		: undefined;
+	const legacyProjectContext = extractLegacyContext(
+		projectProvider === "grok"
+			? [projectGrok, projectOpenai, projectGemini]
+			: projectProvider === "gemini"
+				? [projectGemini, projectOpenai, projectGrok]
+				: [projectOpenai, projectGrok, projectGemini],
+	);
+	if (legacyProjectContext) {
+		const explicitProjectContext = isRecord(safeOverride["context"])
+			? safeOverride["context"]
+			: undefined;
+		merged["context"] = {
+			...(isRecord(merged["context"]) ? merged["context"] : {}),
+			...legacyProjectContext,
+			...(explicitProjectContext ?? {}),
+		};
 	}
 	return normalizeVoiceConfig(merged, false);
 }

@@ -5,10 +5,11 @@ import type {
 import { isRecord } from "../../shared/handoff-link.ts";
 import { prepareContext } from "../../shared/pcm-context.ts";
 import { Pcm24To16 } from "../../shared/pcm24-to-16.ts";
-import { GEMINI_LIVE_MODEL, type GeminiVoiceSection } from "../../types.ts";
+import { GEMINI_LIVE_MODEL } from "../../types.ts";
 import type { RealtimeAudio } from "../../shared/pcm-audio.ts";
 import {
 	GeminiConversationContext,
+	type GeminiRuntimeConfig,
 	prepareGeminiConversation,
 	type PreparedGeminiConversation,
 } from "./conversation-context.ts";
@@ -47,14 +48,14 @@ export class GeminiConversation {
 	private recoveringWithoutHandle = false;
 	private readonly pi: ExtensionAPI;
 	private readonly ctx: ExtensionContext;
-	private readonly config: GeminiVoiceSection;
+	private readonly config: GeminiRuntimeConfig;
 	private readonly audio: RealtimeAudio;
 	private readonly effects: ConversationEffects;
 
 	constructor(
 		pi: ExtensionAPI,
 		ctx: ExtensionContext,
-		config: GeminiVoiceSection,
+		config: GeminiRuntimeConfig,
 		audio: RealtimeAudio,
 		effects: ConversationEffects,
 	) {
@@ -158,8 +159,13 @@ export class GeminiConversation {
 				);
 				this.callContext.recordSubmission(request);
 				this.pi.appendEntry("voice-pcm-delegation", { id, request });
-				// Pi owns its normal admission and approvals; this does not attest execution.
-				return { submitted: true };
+				// Host owns its normal admission and approvals; this does not attest execution.
+				return {
+					submitted: true,
+					status: "running",
+					instruction:
+						"The task is running asynchronously. Wait for the result update; do not retry, apologize, or claim failure while waiting.",
+				};
 			},
 			onDispatch: () => this.session?.invalidateCheckpoint(),
 			reply: (message) => this.session?.reply(message),
@@ -235,22 +241,7 @@ export class GeminiConversation {
 
 	outcome(text: string): void {
 		if (!this.ready || !text.trim()) return;
-		const fullReply = this.callContext.recordOutcome(text);
-		if (fullReply)
-			this.background("Pi's completed reply, for context:\n" + fullReply);
-		this.publishOutcome();
-		this.hostUpdates.outcome();
-	}
-
-	private publishOutcome(): void {
-		if (this.rotating || this.hangup.active) return;
-		const update = this.callContext.takeContextUpdate();
-		if (!update) return;
-		try {
-			this.session?.send(update);
-		} catch (error) {
-			this.effects.fail(error);
-		}
+		this.hostUpdates.outcome(text);
 	}
 
 	greet(text: string): void {
@@ -295,12 +286,16 @@ export class GeminiConversation {
 			);
 		}
 		this.rotating = false;
-		this.publishOutcome();
 		this.hostUpdates.settled();
 	}
 
 	async compacted(signal: AbortSignal): Promise<void> {
-		if (!this.ready || this.config.contextModel === "off") return;
+		if (
+			!this.ready ||
+			!this.config.context.refreshAfterCompaction ||
+			this.config.context.model === "off"
+		)
+			return;
 		try {
 			const text = await this.summarize(signal);
 			if (!this.ready || signal.aborted || !text) return;
@@ -329,7 +324,10 @@ export class GeminiConversation {
 		return prepareContext(
 			this.pi,
 			this.ctx,
-			{ contextModel: this.config.contextModel, contextReasoning: "high" },
+			{
+				contextModel: this.config.context.model,
+				contextReasoning: this.config.context.reasoning,
+			},
 			signal,
 		);
 	}
@@ -341,13 +339,11 @@ export class GeminiConversation {
 		const cancellation = message["toolCallCancellation"];
 		if (isRecord(cancellation) && Array.isArray(cancellation["ids"]))
 			for (const id of cancellation["ids"])
-				if (typeof id === "string" && this.hangup.cancel(id))
-					this.publishOutcome();
+				if (typeof id === "string") this.hangup.cancel(id);
 	}
 
 	private takeCallerFloor(): void {
 		if (!this.hangup.cancel()) return;
 		this.hostUpdates.callerInterrupted();
-		this.publishOutcome();
 	}
 }

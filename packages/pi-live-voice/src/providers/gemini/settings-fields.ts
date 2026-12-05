@@ -6,11 +6,6 @@ import {
 } from "@earendil-works/pi-tui";
 import { normalizeGeminiVoiceSection } from "../../config/schema.ts";
 import {
-	CONTEXT_OFF,
-	CURRENT_PI_MODEL,
-	textModelPicker,
-} from "../../settings/text-model-picker.ts";
-import {
 	GEMINI_LIVE_MODEL,
 	GEMINI_TRANSCRIBE_MODEL,
 	type GeminiVoiceSection,
@@ -26,11 +21,7 @@ const LANGUAGE_CODES_URL =
 	"https://aistudio.google.com/docs/live-api/capabilities#supported-languages";
 type ChoiceKey = Exclude<
 	keyof GeminiVoiceSection,
-	| "voice"
-	| "contextModel"
-	| "languageCode"
-	| "prefixPaddingMs"
-	| "silenceDurationMs"
+	"voice" | "languageCode" | "prefixPaddingMs" | "silenceDurationMs"
 >;
 
 function buildGeminiFields(
@@ -197,16 +188,6 @@ function buildGeminiFields(
 			],
 			"Which input Gemini includes in your turn.",
 		),
-		{
-			...setting("contextModel", "Context summary model"),
-			tab: "Context",
-			currentValue: gemini.contextModel,
-			submenu: textModelPicker(context, "Context summary model", [
-				CURRENT_PI_MODEL,
-				CONTEXT_OFF,
-			]),
-			apply: apply("contextModel"),
-		},
 	];
 }
 

@@ -47,15 +47,29 @@ function clearAbsentOwnedOptionals(
 	}
 	const openai = isRecord(document["openai"]) ? document["openai"] : undefined;
 	const ownedOpenai = isRecord(owned["openai"]) ? owned["openai"] : undefined;
-	if (!openai || !ownedOpenai) return;
-	// Never delete contextModel — explicit null persists "off".
-	for (const key of ["inputDevice", "outputDevice", "customRustBinariesDir"]) {
-		if (!(key in ownedOpenai)) delete openai[key];
+	if (openai && ownedOpenai) {
+		for (const key of [
+			"inputDevice",
+			"outputDevice",
+			"customRustBinariesDir",
+		]) {
+			if (!(key in ownedOpenai)) delete openai[key];
+		}
+		// Clean up superseded per-provider fields now owned by top-level lan/context.
+		delete openai["lan"];
+		delete openai["contextModel"];
+		delete openai["contextReasoning"];
+		delete openai["forwardReasoningSummaries"];
+		delete openai["refreshRealtimeAfterCompaction"];
 	}
-	// Clean up superseded nested openai.lan from pre-consolidation files on write.
-	delete openai["lan"];
 	const grok = isRecord(document["grok"]) ? document["grok"] : undefined;
-	if (grok) delete grok["port"];
+	if (grok) {
+		delete grok["port"];
+		delete grok["contextModel"];
+		delete grok["contextReasoning"];
+	}
+	const gemini = isRecord(document["gemini"]) ? document["gemini"] : undefined;
+	if (gemini) delete gemini["contextModel"];
 }
 
 export function getVoiceConfigPath(agentDir: string): string {

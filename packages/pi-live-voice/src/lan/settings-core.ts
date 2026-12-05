@@ -1,38 +1,37 @@
 import {
-	normalizeGeminiVoiceSection,
-	normalizeGrokVoiceSection,
-	normalizeOpenAIContextReasoning,
-	normalizeOpenAIContextModel,
-	normalizeOpenAIV3Voice,
-	normalizeVoiceApiProvider,
-	normalizeVoiceProvider,
-} from "../config/schema.ts";
-import {
 	modelReference,
 	normalizeTaskDelegationModel,
 } from "../config/model-reference.ts";
 import {
-	GROK_CONTEXT_REASONING_LEVELS,
+	normalizeGeminiVoiceSection,
+	normalizeGrokVoiceSection,
+	normalizeOpenAIV3Voice,
+	normalizeVoiceApiProvider,
+	normalizeVoiceContextReasoning,
+	normalizeVoiceContextSection,
+	normalizeVoiceProvider,
+} from "../config/schema.ts";
+import { contextModelToOpenAISetting } from "../providers/openai/config-adapter.ts";
+import {
 	GROK_MODELS,
 	GROK_SPEEDS,
 	GROK_VOICES,
 	type GrokVoiceSection,
-	OPENAI_CONTEXT_REASONING_LEVELS,
 	OPENAI_REALTIME_VOICES,
 	OPENAI_V3_VOICES,
 	OPENAI_VOICE_MODELS,
 	type OpenAIVoiceSection,
+	VOICE_CONTEXT_REASONING_LEVELS,
 	VOICE_PROVIDERS,
 	type VoiceConfig,
+	type VoiceContextSection,
 	type VoiceProviderId,
 } from "../types.ts";
 
 const OPENAI_BOOLEAN_SETTINGS = [
 	"webSearch",
 	"autoResumeRealtime",
-	"refreshRealtimeAfterCompaction",
 	"delegationAcknowledgements",
-	"forwardReasoningSummaries",
 ] as const;
 
 export class LanVoiceSettingsError extends Error {}
@@ -50,6 +49,38 @@ export interface UnifiedLanSettingsDependencies {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function splitLegacyContextKeys(body: Record<string, unknown>): {
+	providerBody: Record<string, unknown>;
+	contextPatch: Record<string, unknown>;
+} {
+	const providerBody: Record<string, unknown> = {};
+	const contextPatch: Record<string, unknown> = {};
+	for (const [key, value] of Object.entries(body)) {
+		if (key === "contextModel") contextPatch["model"] = value;
+		else if (key === "contextReasoning") contextPatch["reasoning"] = value;
+		else if (key === "forwardReasoningSummaries")
+			contextPatch["forwardReasoningSummaries"] = value;
+		else if (key === "refreshRealtimeAfterCompaction")
+			contextPatch["refreshAfterCompaction"] = value;
+		else providerBody[key] = value;
+	}
+	return { providerBody, contextPatch };
+}
+
+function applyContextPatch(
+	current: VoiceContextSection,
+	patch: Record<string, unknown>,
+): VoiceContextSection {
+	if (Object.keys(patch).length === 0) return current;
+	try {
+		return normalizeVoiceContextSection(patch, current, true);
+	} catch (error) {
+		throw new LanVoiceSettingsError(
+			error instanceof Error ? error.message : String(error),
+		);
+	}
 }
 
 function applyOpenAIPatch(
@@ -80,29 +111,13 @@ function applyOpenAIPatch(
 			const voice = normalizeOpenAIV3Voice(value);
 			if (!voice) throw new LanVoiceSettingsError("Choose a listed voice");
 			patch[key] = voice;
-		} else if (
-			key === "contextReasoning" ||
-			key === "taskDelegationReasoning"
-		) {
+		} else if (key === "taskDelegationReasoning") {
 			if (
 				typeof value !== "string" ||
-				!(OPENAI_CONTEXT_REASONING_LEVELS as readonly string[]).includes(value)
+				!(VOICE_CONTEXT_REASONING_LEVELS as readonly string[]).includes(value)
 			)
 				throw new LanVoiceSettingsError("Choose a listed reasoning level");
-			patch[key] = normalizeOpenAIContextReasoning(value);
-		} else if (key === "contextModel") {
-			const selected = normalizeOpenAIContextModel(value);
-			if (
-				selected === undefined ||
-				(isRecord(value) &&
-					Object.keys(value).some(
-						(field) => field !== "provider" && field !== "modelId",
-					))
-			)
-				throw new LanVoiceSettingsError(
-					"Choose Default, Off, or a provider/modelId",
-				);
-			patch.contextModel = selected;
+			patch[key] = normalizeVoiceContextReasoning(value);
 		} else if (key === "taskDelegationModel") {
 			const selected = normalizeTaskDelegationModel(value);
 			if (!selected)
@@ -117,11 +132,6 @@ function applyOpenAIPatch(
 				throw new LanVoiceSettingsError("Voice switches must be true or false");
 			patch[booleanKey] = value;
 		}
-	}
-	const nextContextModel =
-		"contextModel" in patch ? patch.contextModel : current.contextModel;
-	if (nextContextModel === null) {
-		patch.refreshRealtimeAfterCompaction = false;
 	}
 	return { ...current, ...patch };
 }
@@ -172,15 +182,21 @@ export function createUnifiedLanSettings(
 		const full = readConfig();
 		const openai = full.openai;
 		const grok = full.grok;
+		const context = full.context;
 		const availableModels = models().toSorted((left, right) =>
 			modelReference(left).localeCompare(modelReference(right)),
 		);
+		const openaiContextModel = contextModelToOpenAISetting(context.model);
 		return {
 			provider: full.provider,
 			providers: VOICE_PROVIDERS,
 			scope: scope(),
 			contextModels: availableModels,
 			webSearchAvailable: hasWebSearch?.() ?? null,
+			context: {
+				config: { ...context },
+				reasoningLevels: VOICE_CONTEXT_REASONING_LEVELS,
+			},
 			openai: {
 				config: {
 					model: openai.model,
@@ -189,8 +205,11 @@ export function createUnifiedLanSettings(
 					realtimeAlternateVoice: openai.realtimeAlternateVoice,
 					v3Voice: openai.v3Voice,
 					v3AlternateVoice: openai.v3AlternateVoice,
-					contextModel: openai.contextModel,
-					contextReasoning: openai.contextReasoning,
+					contextModel: openaiContextModel,
+					contextReasoning: context.reasoning,
+					refreshRealtimeAfterCompaction:
+						openaiContextModel !== null && context.refreshAfterCompaction,
+					forwardReasoningSummaries: context.forwardReasoningSummaries,
 					taskDelegationModel: openai.taskDelegationModel,
 					taskDelegationReasoning: openai.taskDelegationReasoning,
 					...Object.fromEntries(
@@ -200,7 +219,7 @@ export function createUnifiedLanSettings(
 				voices: OPENAI_V3_VOICES,
 				voiceModels: OPENAI_VOICE_MODELS,
 				realtimeVoices: OPENAI_REALTIME_VOICES,
-				contextReasoningLevels: OPENAI_CONTEXT_REASONING_LEVELS,
+				contextReasoningLevels: VOICE_CONTEXT_REASONING_LEVELS,
 			},
 			grok: {
 				config: {
@@ -214,15 +233,23 @@ export function createUnifiedLanSettings(
 					reasoning: grok.reasoning,
 					webSearch: grok.webSearch,
 					autoResume: grok.autoResume,
-					contextModel: grok.contextModel,
-					contextReasoning: grok.contextReasoning,
+					microphone: grok.microphone,
+					speaker: grok.speaker,
+					contextModel: context.model,
+					contextReasoning: context.reasoning,
 				},
 				voices: GROK_VOICES,
 				models: GROK_MODELS,
 				speeds: GROK_SPEEDS,
-				contextReasoningLevels: GROK_CONTEXT_REASONING_LEVELS,
+				contextReasoningLevels: VOICE_CONTEXT_REASONING_LEVELS,
 			},
-			gemini: { config: full.gemini },
+			gemini: {
+				config: {
+					...full.gemini,
+					contextModel: context.model,
+					contextReasoning: context.reasoning,
+				},
+			},
 		};
 	};
 
@@ -232,17 +259,21 @@ export function createUnifiedLanSettings(
 			const current = readConfig();
 			const hasStructuredKeys =
 				"provider" in body ||
+				"context" in body ||
 				VOICE_PROVIDERS.some((provider) => provider in body);
 			let nextProvider: VoiceProviderId = current.provider;
+			let nextContext: VoiceContextSection = current.context;
 			let nextOpenAI = current.openai;
 			let nextGrok = current.grok;
 			let nextGemini = current.gemini;
+			const legacyContextPatch: Record<string, unknown> = {};
 
 			if (hasStructuredKeys) {
 				for (const key of Object.keys(body)) {
 					if (
 						key !== "clientId" &&
 						key !== "provider" &&
+						key !== "context" &&
 						!normalizeVoiceProvider(key)
 					) {
 						throw new LanVoiceSettingsError(`Unknown voice setting: ${key}`);
@@ -259,21 +290,35 @@ export function createUnifiedLanSettings(
 				if ("openai" in body) {
 					if (!isRecord(body["openai"]))
 						throw new LanVoiceSettingsError("Invalid OpenAI voice settings");
-					nextOpenAI = applyOpenAIPatch(current.openai, body["openai"]);
+					const { providerBody, contextPatch } = splitLegacyContextKeys(
+						body["openai"],
+					);
+					Object.assign(legacyContextPatch, contextPatch);
+					nextOpenAI = applyOpenAIPatch(current.openai, providerBody);
 				}
 				if ("grok" in body) {
 					if (!isRecord(body["grok"]))
 						throw new LanVoiceSettingsError("Invalid Grok voice settings");
+					const { providerBody, contextPatch } = splitLegacyContextKeys(
+						body["grok"],
+					);
+					Object.assign(legacyContextPatch, contextPatch);
 					nextGrok = applyGrokPatch(
 						current.grok,
-						body["grok"],
+						providerBody,
 						validateGrokAccess,
 					);
 				}
 				if ("gemini" in body) {
+					if (!isRecord(body["gemini"]))
+						throw new LanVoiceSettingsError("Invalid Gemini voice settings");
+					const { providerBody, contextPatch } = splitLegacyContextKeys(
+						body["gemini"],
+					);
+					Object.assign(legacyContextPatch, contextPatch);
 					try {
 						nextGemini = normalizeGeminiVoiceSection(
-							body["gemini"],
+							providerBody,
 							current.gemini,
 							true,
 						);
@@ -283,14 +328,29 @@ export function createUnifiedLanSettings(
 						);
 					}
 				}
+				if ("context" in body) {
+					if (!isRecord(body["context"]))
+						throw new LanVoiceSettingsError("Invalid voice context settings");
+					nextContext = applyContextPatch(current.context, {
+						...legacyContextPatch,
+						...body["context"],
+					});
+				} else if (Object.keys(legacyContextPatch).length > 0) {
+					nextContext = applyContextPatch(current.context, legacyContextPatch);
+				}
 			} else {
 				// Back-compat: flat OpenAI settings patch from custom web apps.
-				nextOpenAI = applyOpenAIPatch(current.openai, body);
+				const { providerBody, contextPatch } = splitLegacyContextKeys(body);
+				nextOpenAI = applyOpenAIPatch(current.openai, providerBody);
+				if (Object.keys(contextPatch).length > 0) {
+					nextContext = applyContextPatch(current.context, contextPatch);
+				}
 			}
 
 			writeConfig({
 				...current,
 				provider: nextProvider,
+				context: nextContext,
 				openai: nextOpenAI,
 				grok: nextGrok,
 				gemini: nextGemini,

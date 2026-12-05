@@ -16,12 +16,14 @@ export function createGeminiVoiceRuntime(
 	deps: VoiceProviderRuntimeDeps,
 ): VoiceProviderRuntime {
 	const controller = new GeminiController(deps.pi);
-	const getConfig = (ctx: ExtensionContext) =>
-		deps.getEffectiveConfig(ctx).gemini;
+	const getConfig = (ctx?: ExtensionContext) => {
+		const effective = deps.getEffectiveConfig(ctx ?? deps.getContext());
+		return { ...effective.gemini, context: effective.context };
+	};
 	const handoff = new PcmHandoffManager({
 		pi: deps.pi,
 		voice: controller,
-		getConfig: () => deps.getEffectiveConfig(deps.getContext()).gemini,
+		getConfig: () => getConfig(),
 		isBusy: () => controller.preparing,
 		getFallbackContext: deps.getContext,
 	});
@@ -30,7 +32,12 @@ export function createGeminiVoiceRuntime(
 	const output = new GeminiPiOutput();
 	const stopProviderStream = deps.pi.on("provider_stream_event", (event) => {
 		const call = controller.call;
-		if (call) output.providerStream(call.conversation, event);
+		if (call)
+			output.providerStream(
+				call.conversation,
+				event,
+				() => getConfig(call.ctx).context.forwardReasoningSummaries,
+			);
 	});
 	const announcements = new Map<string, string>();
 
@@ -134,15 +141,25 @@ export function createGeminiVoiceRuntime(
 				const message = event["message"];
 				if (isRecord(message) && message["role"] === "assistant") {
 					const reply = message as unknown as AssistantMessage;
-					if (eventName === "message_end") output.end(run.conversation, reply);
-					else {
+					if (eventName === "message_end") {
+						output.end(
+							run.conversation,
+							reply,
+							getConfig(ctx).context.forwardReasoningSummaries,
+						);
+					} else {
 						const update = event["assistantMessageEvent"];
 						if (
 							isRecord(update) &&
 							update["type"] === "thinking_end" &&
 							typeof update["contentIndex"] === "number"
 						)
-							output.summary(run.conversation, reply, update["contentIndex"]);
+							output.summary(
+								run.conversation,
+								reply,
+								update["contentIndex"],
+								getConfig(ctx).context.forwardReasoningSummaries,
+							);
 					}
 				}
 			}

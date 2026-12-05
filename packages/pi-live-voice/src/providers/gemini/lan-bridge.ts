@@ -1,12 +1,12 @@
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { LanVoiceProviderBridge } from "../../lan/bridge.ts";
 import { LanPcmAudio } from "../../lan/pcm-audio.ts";
-import type { GeminiVoiceSection } from "../../types.ts";
-import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { GeminiController } from "./controller.ts";
+import type { GeminiRuntimeConfig } from "./conversation-context.ts";
 
 export function createGeminiLanBridge(
 	controller: GeminiController,
-	getConfig: (ctx: ExtensionContext) => GeminiVoiceSection,
+	getConfig: (ctx: ExtensionContext) => GeminiRuntimeConfig,
 ): LanVoiceProviderBridge {
 	return {
 		provider: "gemini",

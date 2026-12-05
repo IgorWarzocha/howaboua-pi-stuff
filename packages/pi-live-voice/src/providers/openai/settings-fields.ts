@@ -1,14 +1,8 @@
-import { isAbsolute } from "node:path";
 import { CONFIG_DIR_NAME } from "@earendil-works/pi-coding-agent";
-import { DEFAULT_VOICE_LAN_PORT } from "../../config/defaults.ts";
+import { normalizeTaskDelegationModel } from "../../config/model-reference.ts";
 import {
-	modelReference,
-	normalizeTaskDelegationModel,
-	parseModelReference,
-} from "../../config/model-reference.ts";
-import {
-	normalizeOpenAIContextReasoning,
 	normalizeOpenAIV3Voice,
+	normalizeVoiceContextReasoning,
 } from "../../config/schema.ts";
 import { createAudioDevicePicker } from "../../shared/device-picker.ts";
 import {
@@ -16,14 +10,12 @@ import {
 	REALTIME_SYSTEM_PROMPT_BASENAME,
 } from "../../shared/realtime-prompt-paths.ts";
 import {
-	CONTEXT_OFF,
 	CURRENT_PI_MODEL,
 	DEFAULT_MODEL,
 	textModelPicker,
 } from "../../settings/text-model-picker.ts";
 import { collectVoiceTools } from "../../tools.ts";
 import {
-	OPENAI_CONTEXT_REASONING_LEVELS,
 	OPENAI_REALTIME_VOICES,
 	OPENAI_V3_VOICES,
 	OPENAI_VOICE_MODEL_OPTIONS,
@@ -31,6 +23,7 @@ import {
 	type ProviderSettingField,
 	type ProviderSettingsContext,
 	type ProviderSettingsDescriptor,
+	VOICE_CONTEXT_REASONING_LEVELS,
 	type VoiceConfig,
 } from "../../types.ts";
 import { ApiProviderPicker } from "./api-provider-picker.ts";
@@ -225,99 +218,7 @@ export function createOpenAISettingsDescriptor(): ProviderSettingsDescriptor {
 							},
 						]
 					: []),
-				{
-					tab: "Voice",
-					id: "openai-forward-reasoning",
-					label: "Forward reasoning summaries",
-					description:
-						"Share eligible completed tool-use reasoning summaries with the voice assistant.",
-					currentValue: openai.forwardReasoningSummaries ? "on" : "off",
-					values: ["off", "on"],
-					apply: (value, current) => ({
-						...current,
-						openai: {
-							...current.openai,
-							forwardReasoningSummaries: value === "on",
-						},
-					}),
-				},
-				// Context tab
-				{
-					tab: "Context",
-					id: "openai-context-model",
-					label: "Voice context model",
-					description:
-						"Give voice calls a summary of the Pi conversation. Default uses the active Pi model for API Live or Codex default.",
-					currentValue:
-						openai.contextModel === "current"
-							? "Default"
-							: openai.contextModel !== null
-								? modelReference(openai.contextModel)
-								: "Off",
-					submenu: textModelPicker(context, "Context summary model", [
-						{ ...DEFAULT_MODEL, value: "current" },
-						CONTEXT_OFF,
-					]),
-					rebuildOnChange: true,
-					apply: (value, current) => {
-						if (value === "off") {
-							return {
-								...current,
-								openai: {
-									...current.openai,
-									contextModel: null,
-									refreshRealtimeAfterCompaction: false,
-								},
-							};
-						}
-						if (value === "current") {
-							return {
-								...current,
-								openai: { ...current.openai, contextModel: "current" },
-							};
-						}
-						const selected = parseModelReference(value);
-						if (!selected) return undefined;
-						return {
-							...current,
-							openai: {
-								...current.openai,
-								contextModel: selected,
-							},
-						};
-					},
-				},
-				{
-					tab: "Context",
-					id: "openai-context-reasoning",
-					label: "Voice context reasoning",
-					currentValue: openai.contextReasoning,
-					values: [...OPENAI_CONTEXT_REASONING_LEVELS],
-					apply: (value, current) => ({
-						...current,
-						openai: {
-							...current.openai,
-							contextReasoning: normalizeOpenAIContextReasoning(value),
-						},
-					}),
-				},
-				{
-					tab: "Context",
-					id: "openai-refresh-compaction",
-					label: "Refresh voice after compaction",
-					description:
-						"After compaction or window rollover, replace the active call with a fresh context summary. Requires a Voice context model.",
-					currentValue: openai.refreshRealtimeAfterCompaction ? "on" : "off",
-					values: openai.contextModel !== null ? ["off", "on"] : ["off"],
-					apply: (value, current) => ({
-						...current,
-						openai: {
-							...current.openai,
-							refreshRealtimeAfterCompaction:
-								current.openai.contextModel !== null && value === "on",
-						},
-					}),
-				},
+				// Context tab (provider-specific delegation fields)
 				...(kind !== "realtime"
 					? [
 							{
@@ -346,13 +247,13 @@ export function createOpenAISettingsDescriptor(): ProviderSettingsDescriptor {
 								id: "openai-task-delegation-reasoning",
 								label: "Task delegation reasoning",
 								currentValue: openai.taskDelegationReasoning,
-								values: [...OPENAI_CONTEXT_REASONING_LEVELS],
+								values: [...VOICE_CONTEXT_REASONING_LEVELS],
 								apply: (value: string, current: VoiceConfig) => ({
 									...current,
 									openai: {
 										...current.openai,
 										taskDelegationReasoning:
-											normalizeOpenAIContextReasoning(value),
+											normalizeVoiceContextReasoning(value),
 									},
 								}),
 							},
@@ -394,25 +295,10 @@ export function createOpenAISettingsDescriptor(): ProviderSettingsDescriptor {
 				];
 			}
 		},
-		buildDetails(
-			config: VoiceConfig,
-			context: ProviderSettingsContext,
-		): string[] {
+		buildDetails(config: VoiceConfig): string[] {
 			const openai = config.openai;
-			const status = context.getLanStatus();
-			const customPath = config.lan.customWebAppPath;
-			const webApp = config.lan.customWebApp
-				? `custom ${customPath ? (isAbsolute(customPath) ? "global" : "per-directory") : "discovery"}`
-				: "bundled";
 			return [
 				`Audio: input ${openai.inputDevice ?? "system default"} · output ${openai.outputDevice ?? "system default"}`,
-				`Web app: ${webApp} · port ${config.lan.port ?? DEFAULT_VOICE_LAN_PORT} (set lan.port in config)${config.lan.customWebApp ? ` · ${customPath ?? "app discovery JSON"}` : ""}`,
-				...(status.running
-					? [
-							"Control server running · stops when this Pi session changes",
-							...status.urls,
-						]
-					: ["Control server is session-owned · stops with this Pi session"]),
 			];
 		},
 		buildHelpLines(): string[] {

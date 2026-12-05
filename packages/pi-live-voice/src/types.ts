@@ -84,7 +84,7 @@ export const OPENAI_V3_VOICES = [
 ] as const;
 export type OpenAIV3Voice = (typeof OPENAI_V3_VOICES)[number];
 
-export const OPENAI_CONTEXT_REASONING_LEVELS = [
+export const VOICE_CONTEXT_REASONING_LEVELS = [
 	"off",
 	"minimal",
 	"low",
@@ -93,8 +93,16 @@ export const OPENAI_CONTEXT_REASONING_LEVELS = [
 	"xhigh",
 	"max",
 ] as const;
-export type OpenAIContextReasoning =
-	(typeof OPENAI_CONTEXT_REASONING_LEVELS)[number];
+export type VoiceContextReasoning =
+	(typeof VOICE_CONTEXT_REASONING_LEVELS)[number];
+
+export interface VoiceContextSection {
+	/** `"current"` (active Pi model / Codex default), `"off"`, or `"provider/modelId"`. */
+	model: string;
+	reasoning: VoiceContextReasoning;
+	forwardReasoningSummaries: boolean;
+	refreshAfterCompaction: boolean;
+}
 
 export interface VoiceContextModel {
 	provider: string;
@@ -112,14 +120,10 @@ export interface OpenAIVoiceSection {
 	v3Voice: OpenAIV3Voice;
 	v3AlternateVoice: OpenAIV3Voice;
 	autoResumeRealtime: boolean;
-	refreshRealtimeAfterCompaction: boolean;
 	audioSetupCompleted: boolean;
 	delegationAcknowledgements: boolean;
-	forwardReasoningSummaries: boolean;
-	contextModel: OpenAIContextModelSetting;
-	contextReasoning: OpenAIContextReasoning;
 	taskDelegationModel: string;
-	taskDelegationReasoning: OpenAIContextReasoning;
+	taskDelegationReasoning: VoiceContextReasoning;
 	inputDevice?: string | undefined;
 	outputDevice?: string | undefined;
 	customRustBinariesDir?: string | undefined;
@@ -163,17 +167,6 @@ export const GROK_MODELS = [
 
 export const GROK_SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2] as const;
 
-export const GROK_CONTEXT_REASONING_LEVELS = [
-	"off",
-	"minimal",
-	"low",
-	"medium",
-	"high",
-	"xhigh",
-] as const;
-export type GrokContextReasoning =
-	(typeof GROK_CONTEXT_REASONING_LEVELS)[number];
-
 type GrokAccessMode = "oauth" | "api_key";
 type GrokReasoningMode = "high" | "none";
 
@@ -190,8 +183,6 @@ export interface GrokVoiceSection {
 	autoResume: boolean;
 	microphone: string;
 	speaker: string;
-	contextModel: string;
-	contextReasoning: GrokContextReasoning;
 }
 
 export const GEMINI_LIVE_MODEL = "gemini-4-live";
@@ -230,7 +221,6 @@ export const GEMINI_TURN_COVERAGE = [
 export interface GeminiVoiceSection {
 	/** Preset speaker ID. Empty leaves voice selection to Google. */
 	voice: string;
-	contextModel: string;
 	languageCode: string;
 	thinkingLevel: (typeof GEMINI_THINKING_LEVELS)[number];
 	activityDetection: (typeof GEMINI_ACTIVITY_DETECTION)[number];
@@ -246,6 +236,7 @@ export interface VoiceConfig {
 	provider: VoiceProviderId;
 	shortcuts: VoiceShortcutsConfig;
 	lan: VoiceLanSection;
+	context: VoiceContextSection;
 	openai: OpenAIVoiceSection;
 	grok: GrokVoiceSection;
 	gemini: GeminiVoiceSection;

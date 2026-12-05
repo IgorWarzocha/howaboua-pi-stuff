@@ -4,11 +4,11 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { ActiveVoiceGuard } from "../../active-owner.ts";
 import type { PcmHandoffController } from "../../shared/pcm-handoff/controller.ts";
-import type { GeminiVoiceSection } from "../../types.ts";
 import type { RealtimeAudio } from "../../shared/pcm-audio.ts";
 import { resolveGeminiApiKey } from "./auth.ts";
 import { GeminiConversation } from "./conversation.ts";
 import {
+	type GeminiRuntimeConfig,
 	prepareGeminiConversation,
 	type PreparedGeminiConversation,
 } from "./conversation-context.ts";
@@ -40,7 +40,7 @@ interface CallRun extends GeminiModeRun, TransferableCall {
 type Run = CallRun | GeminiDictationRun;
 type PreparedGeminiHandoff = PreparedGeminiConversation & { key: string };
 type HandoffController = PcmHandoffController<
-	GeminiVoiceSection,
+	GeminiRuntimeConfig,
 	PreparedGeminiHandoff
 >;
 type CallStart = Pick<
@@ -53,7 +53,7 @@ type CallStart = Pick<
 	| "onTransferEnded"
 > & {
 	ctx: ExtensionContext;
-	config: GeminiVoiceSection;
+	config: GeminiRuntimeConfig;
 	audio: RealtimeAudio;
 	signal?: AbortSignal;
 	prepared?: PreparedGeminiHandoff;
@@ -137,7 +137,7 @@ export class GeminiController implements HandoffController {
 			onTransferEnded,
 		} = options;
 		const alternateVoice = options.alternateVoice ?? false;
-		const config: GeminiVoiceSection = alternateVoice
+		const config: GeminiRuntimeConfig = alternateVoice
 			? {
 					...options.config,
 					voice: options.config.voice === "Puck" ? "Kore" : "Puck",
@@ -297,7 +297,7 @@ export class GeminiController implements HandoffController {
 
 	async prepareHandoff(
 		ctx: ExtensionContext,
-		config: GeminiVoiceSection,
+		config: GeminiRuntimeConfig,
 		signal: AbortSignal,
 	): Promise<PreparedGeminiHandoff> {
 		signal.throwIfAborted();
@@ -314,7 +314,7 @@ export class GeminiController implements HandoffController {
 
 	async start(
 		ctx: ExtensionContext,
-		config: GeminiVoiceSection,
+		config: GeminiRuntimeConfig,
 		audio: RealtimeAudio,
 		arrival: Parameters<HandoffController["start"]>[3],
 	): Promise<void> {

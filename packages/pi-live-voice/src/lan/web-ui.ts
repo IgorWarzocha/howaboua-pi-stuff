@@ -135,27 +135,21 @@ export function createLanVoiceWebUi(piTheme: Theme): string {
       <p id="settings-scope"></p>
       <form id="settings-form" aria-describedby="settings-status">
         <fieldset id="settings-fields" disabled>
-          <datalist id="openai-context-models"></datalist><datalist id="context-models"></datalist><datalist id="task-models"></datalist>
           <label for="setting-provider">Voice provider</label><select id="setting-provider" name="provider"></select>
           <div class="provider-fields" data-provider-section="openai">
             <label for="setting-model">Voice model</label><select id="setting-model" name="model" aria-describedby="setting-model-requirement"></select>
             <small id="setting-model-requirement"></small>
             <label data-codex-voice for="setting-voice">Primary voice</label><select data-codex-voice id="setting-voice" name="v3Voice"></select>
             <label data-codex-voice for="setting-alternate-voice">Alternate voice</label><select data-codex-voice id="setting-alternate-voice" name="v3AlternateVoice"></select>
-            <label data-task-delegation for="setting-task-delegation-model">Task delegation model</label><input data-task-delegation id="setting-task-delegation-model" name="taskDelegationModel" type="text" list="task-models" autocomplete="off" spellcheck="false">
+            <label data-task-delegation for="setting-task-delegation-model">Task delegation model</label><select data-task-delegation id="setting-task-delegation-model" name="taskDelegationModel"></select>
             <label data-task-delegation for="setting-task-delegation-reasoning">Task delegation reasoning</label><select data-task-delegation id="setting-task-delegation-reasoning" name="taskDelegationReasoning"></select>
             <label data-api-live-voice for="setting-api-provider" hidden>API provider</label><input data-api-live-voice id="setting-api-provider" name="apiProvider" type="text" maxlength="512" autocomplete="off" autocapitalize="none" spellcheck="false" hidden>
             <label data-api-live-voice for="setting-realtime-voice" hidden>Primary voice</label><select data-api-live-voice id="setting-realtime-voice" name="realtimeVoice" hidden></select>
             <label data-api-live-voice for="setting-realtime-alternate-voice" hidden>Alternate voice</label><select data-api-live-voice id="setting-realtime-alternate-voice" name="realtimeAlternateVoice" hidden></select>
             <label data-realtime-voice class="setting-switch" hidden><input type="checkbox" name="webSearch" aria-describedby="setting-web-search-requirement">Realtime web search</label>
             <small data-realtime-voice id="setting-web-search-requirement" hidden>Requires the Web Run extension and its account setup.</small>
-            <label for="setting-context-model">Context summary model</label><input id="setting-context-model" name="contextModel" type="text" list="openai-context-models" autocomplete="off" spellcheck="false">
-            <small>Off starts without a Pi context summary. Models use their own account's pricing or subscription allowance.</small>
-            <label for="setting-context-reasoning">Context summary reasoning</label><select id="setting-context-reasoning" name="contextReasoning"></select>
             <label class="setting-switch"><input type="checkbox" name="autoResumeRealtime">Resume dropped calls automatically</label>
-            <label class="setting-switch"><input type="checkbox" name="refreshRealtimeAfterCompaction">Refresh voice context after compaction</label>
             <label data-codex-voice class="setting-switch"><input type="checkbox" name="delegationAcknowledgements">Acknowledge delegated work</label>
-            <label class="setting-switch"><input type="checkbox" name="forwardReasoningSummaries">Speak Pi reasoning summaries</label>
           </div>
           <div class="provider-fields" data-provider-section="grok" hidden>
             <label for="setting-grok-access">xAI access</label><select id="setting-grok-access" name="grokAccess"></select>
@@ -168,8 +162,6 @@ export function createLanVoiceWebUi(piTheme: Theme): string {
             <label for="setting-grok-reasoning">Reasoning</label><select id="setting-grok-reasoning" name="grokReasoning"></select>
             <label class="setting-switch"><input type="checkbox" name="grokWebSearch">Web search</label>
             <label class="setting-switch"><input type="checkbox" name="grokAutoResume">Resume dropped calls automatically</label>
-            <label for="setting-grok-context-model">Context summary model</label><input id="setting-grok-context-model" name="grokContextModel" type="text" list="context-models" autocomplete="off" spellcheck="false">
-            <label for="setting-grok-context-reasoning">Context summary reasoning</label><select id="setting-grok-context-reasoning" name="grokContextReasoning"></select>
           </div>
           <div class="provider-fields" data-provider-section="gemini" hidden>
             <div class="gemini-field">
@@ -246,10 +238,12 @@ export function createLanVoiceWebUi(piTheme: Theme): string {
                 <option value="TURN_INCLUDES_AUDIO_ACTIVITY_AND_ALL_VIDEO">Audio activity and all video</option>
               </select>
             </div>
-            <div class="gemini-field">
-              <label for="setting-gemini-context">Context summary model</label>
-              <input id="setting-gemini-context" name="geminiContextModel" data-gemini-key="contextModel" type="text" list="context-models" autocomplete="off" spellcheck="false">
-            </div>
+          </div>
+          <div class="provider-fields">
+            <label for="setting-context-model">Context summary model</label><select id="setting-context-model" name="contextModel"></select>
+            <label for="setting-context-reasoning">Context summary reasoning</label><select id="setting-context-reasoning" name="contextReasoning"></select>
+            <label class="setting-switch"><input type="checkbox" name="forwardReasoningSummaries">Speak Pi reasoning summaries</label>
+            <label class="setting-switch"><input type="checkbox" name="refreshAfterCompaction">Refresh voice after compaction</label>
           </div>
           <button id="save-settings" type="submit">Save settings</button>
         </fieldset>

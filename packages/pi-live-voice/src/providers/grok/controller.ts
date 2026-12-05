@@ -76,7 +76,15 @@ export class GrokRealtimeController {
 			);
 		const instructions = loadVoicePrompt(ctx.cwd);
 		const [context, connection] = await Promise.all([
-			prepareContext(this.pi, ctx, config, signal),
+			prepareContext(
+				this.pi,
+				ctx,
+				{
+					contextModel: config.context.model,
+					contextReasoning: config.context.reasoning,
+				},
+				signal,
+			),
 			resolveConnection(ctx, config.model, config.access, signal),
 		]);
 		signal.throwIfAborted();
@@ -229,8 +237,8 @@ export class GrokRealtimeController {
 	stream(message: AssistantMessage): void {
 		this.output.stream(message);
 	}
-	message(message: AssistantMessage): void {
-		this.output.message(message);
+	message(message: AssistantMessage, forwardReasoningSummaries = true): void {
+		this.output.message(message, forwardReasoningSummaries);
 	}
 
 	announce(text: string): void {
@@ -249,12 +257,20 @@ export class GrokRealtimeController {
 	}
 	async compacted(ctx: ExtensionContext): Promise<void> {
 		const call = this.call;
-		if (!call?.announced) return;
+		if (
+			!call?.announced ||
+			!call.config.context.refreshAfterCompaction ||
+			call.config.context.model === "off"
+		)
+			return;
 		try {
 			const summary = await prepareContext(
 				this.pi,
 				ctx,
-				call.config,
+				{
+					contextModel: call.config.context.model,
+					contextReasoning: call.config.context.reasoning,
+				},
 				call.abort.signal,
 			);
 			if (this.call !== call || call.abort.signal.aborted || !summary) return;

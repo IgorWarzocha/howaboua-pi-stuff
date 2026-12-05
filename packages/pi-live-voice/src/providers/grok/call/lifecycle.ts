@@ -98,7 +98,15 @@ export class GrokCall {
 		this.effects.status("summarizing");
 		const context =
 			arrival?.prepared.context ??
-			(await prepareContext(this.pi, ctx, config, abort.signal));
+			(await prepareContext(
+				this.pi,
+				ctx,
+				{
+					contextModel: config.context.model,
+					contextReasoning: config.context.reasoning,
+				},
+				abort.signal,
+			));
 		this.effects.status("connecting");
 		const connection =
 			arrival?.prepared.connection ??
@@ -184,7 +192,10 @@ export class GrokCall {
 			const context = await prepareContext(
 				this.pi,
 				this.ctx,
-				this.config,
+				{
+					contextModel: this.config.context.model,
+					contextReasoning: this.config.context.reasoning,
+				},
 				this.abort.signal,
 			);
 			const connection = await resolveConnection(

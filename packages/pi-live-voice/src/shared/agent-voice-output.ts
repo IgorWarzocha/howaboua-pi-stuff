@@ -36,7 +36,7 @@ export class AgentVoiceOutput {
 				);
 		}
 	}
-	message(message: AssistantMessage): void {
+	message(message: AssistantMessage, forwardReasoningSummaries = true): void {
 		const session = this.currentSession();
 		if (!session) return;
 		const text = message.content
@@ -44,7 +44,11 @@ export class AgentVoiceOutput {
 			.join("\n");
 		const tail = text.slice(this.forwardedText).trim();
 		this.forwardedText = 0;
-		if (!text.trim() && message.stopReason === "toolUse") {
+		if (
+			forwardReasoningSummaries &&
+			!text.trim() &&
+			message.stopReason === "toolUse"
+		) {
 			const summary = completedVoiceReasoningSummary(message);
 			if (summary)
 				session.context(
