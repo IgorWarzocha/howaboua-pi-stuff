@@ -11,20 +11,40 @@ import {
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+const platformByTarget = {
+	"aarch64-apple-darwin": "darwin-arm64",
+	"x86_64-apple-darwin": "darwin-x64",
+	"aarch64-unknown-linux-gnu": "linux-arm64",
+	"x86_64-unknown-linux-gnu": "linux-x64",
+	"aarch64-pc-windows-msvc": "win32-arm64",
+	"x86_64-pc-windows-msvc": "win32-x64",
+};
+
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const source = join(root, "src/providers/grok/audio/rust");
-const executable =
-	process.platform === "win32" ? "grok-audio.exe" : "grok-audio";
-const destination = join(
-	root,
-	"src/providers/grok/audio/bin",
-	`${process.platform}-${process.arch}`,
-);
+const rustTarget = process.env.RUST_TARGET?.trim() || undefined;
+const platformArch = rustTarget
+	? platformByTarget[rustTarget]
+	: `${process.platform}-${process.arch}`;
+if (!platformArch)
+	throw new Error(`Unsupported Grok audio Rust target: ${rustTarget}`);
+const isWindows = platformArch.startsWith("win32-");
+const executable = isWindows ? "grok-audio.exe" : "grok-audio";
+const destination = join(root, "src/providers/grok/audio/bin", platformArch);
 mkdirSync(destination, { recursive: true });
-const result = spawnSync("cargo", ["build", "--release", "--locked"], {
-	cwd: source,
-	stdio: "inherit",
-});
+const result = spawnSync(
+	"cargo",
+	[
+		"build",
+		"--release",
+		"--locked",
+		...(rustTarget ? ["--target", rustTarget] : []),
+	],
+	{
+		cwd: source,
+		stdio: "inherit",
+	},
+);
 if (result.error) throw result.error;
 if (result.status !== 0) process.exit(result.status ?? 1);
 
@@ -38,8 +58,9 @@ function capture(command, args) {
 	if (result.status !== 0) throw new Error(result.stderr);
 	return result.stdout;
 }
-const host = capture("rustc", ["-vV"]).match(/^host: (.+)$/m)?.[1];
-if (!host) throw new Error("Could not identify the Rust host target");
+const targetTriple =
+	rustTarget || capture("rustc", ["-vV"]).match(/^host: (.+)$/m)?.[1];
+if (!targetTriple) throw new Error("Could not identify the Rust target");
 const metadata = JSON.parse(
 	capture("cargo", [
 		"metadata",
@@ -48,7 +69,7 @@ const metadata = JSON.parse(
 		"--format-version",
 		"1",
 		"--filter-platform",
-		host,
+		targetTriple,
 	]),
 );
 const resolved = new Set(metadata.resolve.nodes.map((node) => node.id));
@@ -88,6 +109,9 @@ const notices = dependencies.map((pkg) => {
 });
 writeFileSync(join(destination, "LICENSES.txt"), notices.join("\n\n---\n\n"));
 const binary = join(destination, executable);
-copyFileSync(join(source, "target/release", executable), binary);
-if (process.platform !== "win32") chmodSync(binary, 0o755);
+const builtBinary = rustTarget
+	? join(source, "target", rustTarget, "release", executable)
+	: join(source, "target", "release", executable);
+copyFileSync(builtBinary, binary);
+if (!isWindows) chmodSync(binary, 0o755);
 console.log(`Built ${binary}`);

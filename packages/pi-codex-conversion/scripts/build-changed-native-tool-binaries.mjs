@@ -9,6 +9,7 @@ const tools = [
 		scriptPath: "scripts/build-apply-patch-binary.mjs",
 		roots: [
 			"src/tools/apply-patch/rust/",
+			"src/tools/rust/UPSTREAM.apply-patch",
 			"src/tools/rust/crates/pi-apply-patch-fs/",
 			"src/tools/rust/crates/codex-utils-absolute-path/",
 			"src/tools/rust/crates/codex-utils-path-uri/",
@@ -137,10 +138,6 @@ if (
 
 for (const file of changed) {
 	if (allRoots.some((root) => file === root || file.startsWith(root))) {
-		for (const tool of tools) selected.add(tool.key);
-		continue;
-	}
-	if (file.startsWith("src/tools/rust/")) {
 		for (const tool of tools) selected.add(tool.key);
 		continue;
 	}

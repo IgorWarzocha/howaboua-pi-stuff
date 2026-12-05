@@ -308,22 +308,25 @@ function installRuntimeDependencies(packageRoot, isolatedRoot) {
 			dependencies: externalDependencies,
 		}),
 	);
-	run(
-		"npm",
-		[
-			"install",
-			"--ignore-scripts",
-			"--legacy-peer-deps",
-			"--no-audit",
-			"--no-fund",
-			"--package-lock=false",
-		],
-		{
-			cwd: isolatedRoot,
-			capture: true,
-			env: { npm_config_dry_run: "false", NPM_CONFIG_DRY_RUN: "false" },
-		},
-	);
+	if (Object.keys(externalDependencies).length > 0) {
+		run(
+			"npm",
+			[
+				"install",
+				"--ignore-scripts",
+				"--prefer-offline",
+				"--legacy-peer-deps",
+				"--no-audit",
+				"--no-fund",
+				"--package-lock=false",
+			],
+			{
+				cwd: isolatedRoot,
+				capture: true,
+				env: { npm_config_dry_run: "false", NPM_CONFIG_DRY_RUN: "false" },
+			},
+		);
+	}
 	return [...localDependencies];
 }
 

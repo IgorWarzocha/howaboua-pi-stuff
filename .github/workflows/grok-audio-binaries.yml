@@ -71,8 +71,9 @@ jobs:
             platform_arch: linux-x64
           - os: ubuntu-24.04-arm
             platform_arch: linux-arm64
-          - os: macos-15-intel
+          - os: macos-latest
             platform_arch: darwin-x64
+            rust_target: x86_64-apple-darwin
           - os: macos-latest
             platform_arch: darwin-arm64
           - os: windows-latest
@@ -88,17 +89,34 @@ jobs:
         with:
           node-version-file: .node-version
       - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          target: ${{ matrix.rust_target }}
+          cache-workspaces: packages/pi-live-voice/src/providers/grok/audio/rust
+          cache-key: ${{ matrix.platform_arch }}
       - name: Install Linux audio headers
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - name: Build audio helper
         working-directory: packages/pi-live-voice
+        env:
+          RUST_TARGET: ${{ matrix.rust_target }}
         run: node scripts/build-grok-audio-helper.mjs
       - name: Check audio helper without devices
         timeout-minutes: 1
         shell: bash
         working-directory: packages/pi-live-voice
-        run: src/providers/grok/audio/bin/${{ matrix.platform_arch }}/grok-audio${{ runner.os == 'Windows' && '.exe' || '' }} --check
+        env:
+          RUST_TARGET: ${{ matrix.rust_target }}
+        run: |
+          bin="src/providers/grok/audio/bin/${{ matrix.platform_arch }}/grok-audio${{ runner.os == 'Windows' && '.exe' || '' }}"
+          if [ -n "$RUST_TARGET" ]; then
+            file "$bin" | grep -q 'x86_64'
+            if arch -x86_64 /usr/bin/true 2>/dev/null; then
+              "$bin" --check
+            fi
+          else
+            "$bin" --check
+          fi
       - name: Prepare platform artifact
         shell: bash
         run: |
@@ -122,6 +140,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          filter: blob:none
           ref: ${{ github.ref }}
       - uses: actions/setup-node@v7
         with:

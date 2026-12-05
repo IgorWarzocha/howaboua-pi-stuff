@@ -44,11 +44,16 @@ jobs:
         with:
           node-version-file: .node-version
       - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          cache-workspaces: apps/herdr-voice
+          cache-key: ${{ matrix.bundle }}
       - uses: oven-sh/setup-bun@v2
+        if: matrix.bundle == 'linux-x64'
       - name: Install check dependencies without lifecycle scripts
+        if: matrix.bundle == 'linux-x64'
         run: bun install --frozen-lockfile --ignore-scripts
       - name: Check companion and Pi bridge
-        run: node apps/herdr-voice/check.mjs
+        run: node apps/herdr-voice/check.mjs ${{ matrix.bundle != 'linux-x64' && '--skip-ts' || '' }}
       - name: Build complete native bundle
         run: node apps/herdr-voice/build.mjs
       - name: Check bundled audio without devices

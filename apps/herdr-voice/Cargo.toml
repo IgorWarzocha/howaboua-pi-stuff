@@ -27,5 +27,4 @@ uuid = { version = "=1.29.3", features = ["v4"] }
 
 [profile.release]
 strip = true
-lto = true
-codegen-units = 1
+lto = "thin"

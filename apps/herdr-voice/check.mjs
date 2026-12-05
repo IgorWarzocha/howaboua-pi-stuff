@@ -5,13 +5,22 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(fileURLToPath(import.meta.url));
+const skipTs = process.argv.includes("--skip-ts");
 const checks = [
 	["cargo", ["fmt", "--check"]],
 	["cargo", ["clippy", "--locked", "--all-targets", "--", "-D", "warnings"]],
-	[
-		process.execPath,
-		[join(root, "../../node_modules/tsrs/bin/tsrs"), "-p", "tsconfig.json"],
-	],
+	...(skipTs
+		? []
+		: [
+				[
+					process.execPath,
+					[
+						join(root, "../../node_modules/tsrs/bin/tsrs"),
+						"-p",
+						"tsconfig.json",
+					],
+				],
+			]),
 	...[
 		"build.mjs",
 		"check.mjs",

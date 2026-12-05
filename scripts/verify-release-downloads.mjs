@@ -71,5 +71,5 @@ while (packages.size) {
 	if (performance.now() >= deadline)
 		throw new Error(`npm downloads still unavailable:\n${pending}`);
 	console.log(`Waiting for npm downloads:\n${pending}`);
-	await setTimeout(20_000);
+	await setTimeout(10_000);
 }

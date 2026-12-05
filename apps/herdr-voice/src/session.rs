@@ -199,11 +199,7 @@ impl Playback {
         Ok(())
     }
 
-    async fn clear(
-        &mut self,
-        audio: &mut Audio,
-        transport: Option<&mut Transport>,
-    ) -> Result<()> {
+    async fn clear(&mut self, audio: &mut Audio, transport: Option<&mut Transport>) -> Result<()> {
         let mut cleared = Vec::new();
         if let Some((_, remote)) = self.draining.take() {
             cleared.push(remote);
