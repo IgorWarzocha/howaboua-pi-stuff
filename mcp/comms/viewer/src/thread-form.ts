@@ -91,9 +91,9 @@ export class ThreadForm {
 			case "model-source":
 				return "↑↓ Model   ↵ Select   Esc Cancel";
 			case "models":
-				return `↑↓ Model   ↵ Select   Esc ${this.boardModel ? "Back" : "Cancel"}`;
+				return `↑↓ Model   ↵ Select   Esc ${this.boardModel || this.choice.action === "set_status" ? "Back" : "Cancel"}`;
 			case "comment":
-				return `Ctrl+S ${statusActionLabel(this.choice)}   Esc ${this.model ? "Models" : "Cancel"}`;
+				return `Ctrl+S ${statusActionLabel(this.choice)}   Esc ${this.model || (this.choice.action === "set_status" && this.choice.status !== "open") ? "Models" : "Cancel"}`;
 			case "delete":
 				return "↵ Delete permanently   Esc Cancel";
 			case "saving":
@@ -114,14 +114,24 @@ export class ThreadForm {
 				this.events.changed();
 				return;
 			}
-			if (this.mode.step === "comment" && this.model) {
+			if (
+				this.mode.step === "comment" &&
+				(this.model ||
+					(this.choice.action === "set_status" &&
+						this.choice.status !== "open"))
+			) {
 				this.draft = this.mode.editor.plainText;
-				if (this.model.kind === "board" && this.boardModel)
+				if (!this.model) this.showNoBoardModel();
+				else if (this.model.kind === "board" && this.boardModel)
 					this.showModelSource(this.boardModel);
 				else this.showModels();
 				this.events.changed();
-			} else if (this.mode.step === "models" && this.boardModel) {
-				this.showModelSource(this.boardModel);
+			} else if (
+				this.mode.step === "models" &&
+				(this.boardModel || this.choice.action === "set_status")
+			) {
+				if (this.boardModel) this.showModelSource(this.boardModel);
+				else this.showNoBoardModel();
 				this.events.changed();
 			} else this.events.cancel();
 		} else if (this.mode.step === "models") this.mode.navigate(key);
@@ -189,6 +199,9 @@ export class ThreadForm {
 			if (this.boardModel) {
 				this.showModelSource(this.boardModel);
 				this.events.changed();
+			} else if (this.choice.action === "set_status") {
+				this.showNoBoardModel();
+				this.events.changed();
 			} else await this.loadModels();
 		} catch (error) {
 			if (signal.aborted) return;
@@ -215,6 +228,24 @@ export class ThreadForm {
 		list.focus();
 	}
 
+	private showNoBoardModel(): void {
+		this.reset(statusActionLabel(this.choice));
+		const list = this.view.select([
+			"Close without summary",
+			"Choose a summary model",
+		]);
+		this.mode = { step: "model-source" };
+		list.on(SelectRenderableEvents.ITEM_SELECTED, (index: number) => {
+			if (index === 0) {
+				this.model = undefined;
+				this.showComment();
+				this.events.changed();
+			} else if (index === 1) void this.loadModels();
+		});
+		this.view.setPalette();
+		list.focus();
+	}
+
 	private async loadModels(): Promise<void> {
 		if (this.catalog.length) {
 			this.showModels();
@@ -232,6 +263,7 @@ export class ThreadForm {
 		} catch (error) {
 			if (signal.aborted) return;
 			if (this.boardModel) this.showModelSource(this.boardModel);
+			else if (this.choice.action === "set_status") this.showNoBoardModel();
 			else this.showStatus();
 			this.events.changed(error);
 		}
@@ -317,7 +349,9 @@ export class ThreadForm {
 			statusActionLabel(choice),
 			this.model
 				? "Generating a summary and saving thread status…"
-				: "Reopening thread…",
+				: choice.status === "open"
+					? "Reopening thread…"
+					: "Saving thread status…",
 			(signal) =>
 				setThreadStatus(
 					this.target,

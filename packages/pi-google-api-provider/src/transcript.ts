@@ -123,6 +123,25 @@ export function convertTranscript(
 		compat && "supportsMidConvoSystemMessages" in compat
 			? (compat.supportsMidConvoSystemMessages ?? true)
 			: true;
+	const result = convertWithUpdates(
+		model,
+		context,
+		resolveMedia,
+		supportsUpdates,
+	);
+	if (result) return result;
+	// Gemini Interactions rejects system_input inside a tool-result continuation
+	// (e.g. tool_search adding tools right after a toolResult). Collapse mid-run
+	// system deltas into the leading system_instruction/tools for this request.
+	return convertWithUpdates(model, context, resolveMedia, false)!;
+}
+
+function convertWithUpdates(
+	model: Model<Api>,
+	context: TranscriptContext,
+	resolveMedia: ResolveMedia | undefined,
+	supportsUpdates: boolean,
+) {
 	const transcript = resolveTranscript(context, supportsUpdates);
 	const messages = transformMessages(transcript.messages, model, (id) =>
 		id.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64),
@@ -148,7 +167,7 @@ export function convertTranscript(
 		} else if (message.role === "assistant") {
 			const steps = assistantSteps(message, model);
 			if (!steps.length) continue;
-			flushUser();
+			if (!flushUser()) return undefined;
 			if (!hasUserPrefix && steps.some((step) => step.type === "function_call"))
 				throw new Error(
 					"Gemini Interactions needs the user turn before a retained tool call. Use conversation-only context projection or keep the originating user turn.",
@@ -157,7 +176,11 @@ export function convertTranscript(
 			toolContinuation = false;
 		} else {
 			// transformMessages keeps system messages out of the tool-call/result sequence.
-			if (pending.length || userContent) throw invalidPlacement();
+			if (userContent) throw invalidPlacement();
+			if (pending.length) {
+				if (supportsUpdates) return undefined;
+				throw invalidPlacement();
+			}
 			input.push({
 				type: "function_result",
 				call_id: message.toolCallId,
@@ -171,25 +194,29 @@ export function convertTranscript(
 			toolContinuation = true;
 		}
 	}
-	flushUser();
+	if (!flushUser()) return undefined;
 	return {
 		input,
 		...(system && { system_instruction: sanitizeSurrogates(system) }),
 		...(initialTools.length && { tools: initialTools }),
 	};
 
-	function flushUser() {
+	function flushUser(): boolean {
 		const update = pending.length
 			? convertUpdate(pending, activeTools)
 			: undefined;
 		pending = [];
-		if (toolContinuation && update) throw invalidPlacement();
+		if (toolContinuation && update) {
+			if (supportsUpdates) return false;
+			throw invalidPlacement();
+		}
 		if (update) input.push(update);
 		// A system-only turn following an assistant can use a contentless user_input.
 		if (update || userContent)
 			input.push({ type: "user_input", content: userContent ?? [] });
 		if (userContent?.length) hasUserPrefix = true;
 		userContent = undefined;
+		return true;
 	}
 }
 

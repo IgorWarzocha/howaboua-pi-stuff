@@ -79,12 +79,14 @@ export class GrokSessionPlayback {
 						if (!this.playbackDrains.delete(drain) || this.isClosed()) return;
 						this.onDrained();
 					},
-					(error: unknown) =>
+					(error: unknown) => {
+						if (!this.playbackDrains.delete(drain) || this.isClosed()) return;
 						this.onFailure(
 							error instanceof Error
 								? error
 								: new Error("Voice playback failed"),
-						),
+						);
+					},
 				);
 			}
 		}

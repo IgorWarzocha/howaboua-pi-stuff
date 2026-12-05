@@ -591,9 +591,15 @@ export function normalizeVoiceConfig(
 			? value["lan"]
 			: isRecord(rawOpenai?.["lan"])
 				? rawOpenai["lan"]
-				: rawGrok && optionalPort(rawGrok["port"]) !== undefined
+				: rawGrok && "port" in rawGrok && rawGrok["port"] !== undefined
 					? { port: rawGrok["port"] }
 					: undefined;
+	const grokInput =
+		rawGrok && "port" in rawGrok
+			? Object.fromEntries(
+					Object.entries(rawGrok).filter(([key]) => key !== "port"),
+				)
+			: rawGrok;
 	return {
 		provider: provider ?? "openai",
 		shortcuts:
@@ -610,8 +616,12 @@ export function normalizeVoiceConfig(
 				: { ...DEFAULT_VOICE_LAN_SECTION },
 		openai: normalizeOpenAIVoiceSection(value["openai"], strict),
 		grok:
-			rawGrok !== undefined
-				? normalizeGrokVoiceSection(rawGrok, DEFAULT_GROK_VOICE_SECTION, strict)
+			grokInput !== undefined
+				? normalizeGrokVoiceSection(
+						grokInput,
+						DEFAULT_GROK_VOICE_SECTION,
+						strict,
+					)
 				: { ...DEFAULT_GROK_VOICE_SECTION },
 		gemini:
 			value["gemini"] === undefined

@@ -89,14 +89,10 @@ export function createInteractionsApi(
 
 		const signals = [lifetime];
 		if (options.signal) signals.push(options.signal);
-		let signal = AbortSignal.any(signals);
+		const signal = AbortSignal.any(signals);
 		let response: Response | undefined;
+		let detachActiveAttempt: (() => void) | undefined;
 		try {
-			if (options.timeoutMs !== undefined)
-				signal = AbortSignal.any([
-					signal,
-					AbortSignal.timeout(options.timeoutMs),
-				]);
 			signal.throwIfAborted();
 			if (!options.apiKey)
 				throw new Error(`No API key for provider: ${model.provider}`);
@@ -141,22 +137,57 @@ export function createInteractionsApi(
 								blockImages ? redactInputImages(body) : body,
 							),
 						};
-					const result = await send(
-						`${model.baseUrl.replace(/\/+$/, "")}/interactions`,
-						{
-							method: "POST",
-							headers,
-							body: serialized.body,
-							signal,
-							redirect: "error",
-						},
-					);
-					if (result.ok) return result;
-					const errorBody = await readError(result);
-					throw Object.assign(new Error(errorBody), {
-						status: result.status,
-						headers: result.headers,
-					});
+					// Apply timeoutMs only while waiting for response headers; long
+					// streams must not hit a fixed wall-clock deadline.
+					const attempt = new AbortController();
+					const forwardAbort = () => attempt.abort(signal.reason);
+					if (signal.aborted) forwardAbort();
+					else signal.addEventListener("abort", forwardAbort, { once: true });
+					const detach = () =>
+						signal.removeEventListener("abort", forwardAbort);
+					let timedOut = false;
+					const timer =
+						options.timeoutMs === undefined
+							? undefined
+							: setTimeout(() => {
+									timedOut = true;
+									attempt.abort(
+										new Error("Gemini Interactions request timed out"),
+									);
+								}, options.timeoutMs);
+					let result: Response;
+					try {
+						result = await send(
+							`${model.baseUrl.replace(/\/+$/, "")}/interactions`,
+							{
+								method: "POST",
+								headers,
+								body: serialized.body,
+								signal: attempt.signal,
+								redirect: "error",
+							},
+						);
+					} catch (error) {
+						detach();
+						if (timedOut && !signal.aborted)
+							throw new Error("Gemini Interactions request timed out");
+						throw error;
+					} finally {
+						if (timer !== undefined) clearTimeout(timer);
+					}
+					if (result.ok) {
+						detachActiveAttempt = detach;
+						return result;
+					}
+					try {
+						const errorBody = await readError(result);
+						throw Object.assign(new Error(errorBody), {
+							status: result.status,
+							headers: result.headers,
+						});
+					} finally {
+						detach();
+					}
 				},
 				{
 					...(options.maxRetries === undefined
@@ -196,12 +227,10 @@ export function createInteractionsApi(
 		} catch (error) {
 			output.stopReason =
 				lifetime.aborted || options.signal?.aborted ? "aborted" : "error";
-			output.errorMessage =
-				signal.aborted && output.stopReason !== "aborted"
-					? "Gemini Interactions request timed out"
-					: formatProviderError(normalizeProviderError(error));
+			output.errorMessage = formatProviderError(normalizeProviderError(error));
 			stream.push({ type: "error", reason: output.stopReason, error: output });
 		} finally {
+			detachActiveAttempt?.();
 			stream.end();
 			// Also covers rejection by onResponse before anyone reads the body.
 			if (response?.body && !response.body.locked)

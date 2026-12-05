@@ -103,7 +103,7 @@ export class PiServerBoardClient {
 
 	private async ensureSessionRef(
 		server: BoardServerConfig,
-		boardId: string,
+		boardId: string | undefined,
 		sessionId: string,
 		signal?: AbortSignal,
 	): Promise<string> {
@@ -114,7 +114,7 @@ export class PiServerBoardClient {
 			server,
 			"/api/session-delivery",
 			{
-				board_id: boardId,
+				...(boardId ? { board_id: boardId } : {}),
 				host: "pi",
 				session_id: sessionId,
 			},
@@ -151,7 +151,7 @@ export class PiServerBoardClient {
 				)
 			: params;
 		const sessionRef =
-			targetBoard && action !== undefined && MUTATIONS.has(action)
+			action !== undefined && MUTATIONS.has(action)
 				? await this.ensureSessionRef(server, targetBoard, sessionId, signal)
 				: undefined;
 		return postJson<Record<string, unknown>>(

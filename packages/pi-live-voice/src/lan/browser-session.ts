@@ -93,8 +93,10 @@ export class LanVoiceBrowserSession {
 
 	sendConversationClear(): void {
 		const active = this.state;
-		if (active.type === "active" && active.mode === "conversation")
+		if (active.type === "active" && active.mode === "conversation") {
+			this.playbackDrain.clear();
 			this.connections.sendAudioControl(active.socket, { type: "clear" });
+		}
 	}
 
 	sendDictationPartial(clientId: string, text: string): void {
@@ -143,6 +145,7 @@ export class LanVoiceBrowserSession {
 		this.conversationSpeakerSuppressed = suppressed;
 		const active = this.state;
 		if (active.type === "active" && active.mode === "conversation") {
+			if (suppressed) this.playbackDrain.clear();
 			this.connections.sendAudioControl(active.socket, {
 				type: "speaker_suppressed",
 				suppressed,

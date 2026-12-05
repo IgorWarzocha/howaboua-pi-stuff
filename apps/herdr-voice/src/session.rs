@@ -199,10 +199,25 @@ impl Playback {
         Ok(())
     }
 
-    async fn clear(&mut self, audio: &mut Audio) -> Result<()> {
-        self.draining = None;
-        self.drains.clear();
-        audio.send(b'C', &[]).await
+    async fn clear(
+        &mut self,
+        audio: &mut Audio,
+        transport: Option<&mut Transport>,
+    ) -> Result<()> {
+        let mut cleared = Vec::new();
+        if let Some((_, remote)) = self.draining.take() {
+            cleared.push(remote);
+        }
+        cleared.extend(self.drains.drain(..));
+        audio.send(b'C', &[]).await?;
+        if let Some(transport) = transport {
+            for remote in cleared {
+                transport
+                    .send(json!({"type":"drained","id":remote}))
+                    .await?;
+            }
+        }
+        Ok(())
     }
 
     async fn next_drain(&mut self, audio: &mut Audio) -> Result<()> {
@@ -365,10 +380,10 @@ async fn conversation(
                     transport.send(json!({"type":"mute","muted":muted})).await?;
                 },
                 Some("mute") => playback.mute(value["muted"].as_bool().context("Invalid remote mute state")?, audio, status).await?,
-                Some("clear") => playback.clear(audio).await?,
+                Some("clear") => playback.clear(audio, Some(transport)).await?,
                 Some("speaker_suppressed") => {
                     playback.suppressed = value["suppressed"].as_bool().context("Invalid speaker state")?;
-                    if playback.suppressed { playback.clear(audio).await?; }
+                    if playback.suppressed { playback.clear(audio, Some(transport)).await?; }
                 },
                 Some("drain") => {
                     let id = &value["id"];
@@ -389,7 +404,7 @@ async fn conversation(
                     playback.active = false;
                     playback.input_ready = false;
                     playback.suppressed = true;
-                    playback.clear(audio).await?;
+                    playback.clear(audio, None).await?;
                     audio.set_muted(true).await?;
                     playback.status(status).await;
                     transport.send(json!({"type":"takeover.ack","token":token})).await?;

@@ -50,6 +50,13 @@ async function readJsonBody(
 	req: IncomingMessage,
 	maxBytes = MAX_BODY_BYTES,
 ): Promise<unknown> {
+	const rawType = req.headers["content-type"];
+	const mediaType =
+		typeof rawType === "string"
+			? rawType.split(";", 1)[0]?.trim().toLowerCase()
+			: undefined;
+	if (mediaType !== "application/json")
+		throw new HttpError(415, "Content-Type must be application/json");
 	const chunks: Buffer[] = [];
 	let bytes = 0;
 	// Leave the socket open long enough to respond with 413 on overflow.
@@ -90,6 +97,31 @@ function optionalString(value: unknown, field: string): string | undefined {
 	if (typeof value !== "string" || !value)
 		throw new HttpError(400, `${field} must be a nonempty string`);
 	return value;
+}
+
+function checkRequestOrigin(
+	req: IncomingMessage,
+	requireLoopbackHost: boolean,
+): { status: number; message: string } | undefined {
+	const rawHost = req.headers.host;
+	const hostUrl =
+		typeof rawHost === "string" && rawHost.trim()
+			? URL.parse(`http://${rawHost}`)
+			: null;
+	if (requireLoopbackHost && (!hostUrl || !isLoopbackHost(hostUrl.hostname)))
+		return { status: 403, message: "Invalid Host header" };
+	const rawOrigin = req.headers.origin;
+	if (rawOrigin !== undefined) {
+		const origin = typeof rawOrigin === "string" ? URL.parse(rawOrigin) : null;
+		if (
+			!origin ||
+			!hostUrl ||
+			(origin.protocol !== "http:" && origin.protocol !== "https:") ||
+			origin.host !== hostUrl.host
+		)
+			return { status: 403, message: "Cross-origin request forbidden" };
+	}
+	return undefined;
 }
 
 export async function startCommsHttpServer(config: CommsServerConfig) {
@@ -165,10 +197,17 @@ export async function startCommsHttpServer(config: CommsServerConfig) {
 		]);
 	}
 
+	const requireLoopbackHost = isLoopbackHost(config.host);
+
 	async function handle(
 		req: IncomingMessage,
 		res: ServerResponse,
 	): Promise<void> {
+		const originError = checkRequestOrigin(req, requireLoopbackHost);
+		if (originError) {
+			writeJson(res, originError.status, { error: originError.message });
+			return;
+		}
 		const url = new URL(req.url ?? "/", "http://localhost");
 		if (req.method === "GET" && url.pathname === "/health") {
 			writeJson(res, 200, { ok: true, protocol: PROTOCOL });

@@ -66,12 +66,22 @@ export function registerViewMedia(pi: ExtensionAPI) {
 		sync(event, ctx);
 	}
 
+	function scheduleSync() {
+		if (reconcileQueued) return;
+		reconcileQueued = true;
+		queueMicrotask(() => {
+			reconcileQueued = false;
+			if (context && !closed) sync(undefined, context);
+		});
+	}
+
 	function sync(_event: unknown, ctx: ExtensionContext) {
 		context = ctx;
 		const current = pi.getActiveTools();
+		const allTools = pi.getAllTools();
 		const active =
 			isInteractionsModel(ctx.model) &&
-			pi.getAllTools().some((tool) => tool.name === name);
+			allTools.some((tool) => tool.name === name);
 		const next = current.filter((tool) =>
 			active ? tool !== oldName : tool !== name,
 		);
@@ -82,17 +92,22 @@ export function registerViewMedia(pi: ExtensionAPI) {
 				next.splice(index < 0 ? next.length : index, 0, name);
 		} else if (replacedViewImage) {
 			// PCC's nested image tool belongs to its exec loadout, not to Gemini.
-			if (
-				next.includes("exec") &&
-				next.includes("wait") &&
-				!next.includes(oldName)
-			)
-				next.splice(
-					current.includes(name) ? current.indexOf(name) : next.length,
-					0,
-					oldName,
-				);
-			setReplacement(false);
+			// Keep replacement ownership until PCC's exec/wait loadout is active again
+			// so load-order or intermediate non-PCC switches cannot drop view_image.
+			if (next.includes("exec") && next.includes("wait")) {
+				if (
+					!next.includes(oldName) &&
+					allTools.some((tool) => tool.name === oldName)
+				)
+					next.splice(
+						current.includes(name) ? current.indexOf(name) : next.length,
+						0,
+						oldName,
+					);
+				setReplacement(false);
+			} else if (_event !== undefined) {
+				scheduleSync();
+			}
 		}
 		if (
 			next.length !== current.length ||
@@ -116,13 +131,7 @@ export function registerViewMedia(pi: ExtensionAPI) {
 				return;
 			// PCC can rebuild its loadout after our lifecycle hook. Fix the active
 			// set once Pi finishes applying that loadout, without re-entering it.
-			if (!reconcileQueued) {
-				reconcileQueued = true;
-				queueMicrotask(() => {
-					reconcileQueued = false;
-					if (context && !closed) sync(undefined, context);
-				});
-			}
+			scheduleSync();
 			return { hiddenDeclarations: [oldName] };
 		},
 		execute: async (_id, { path }, signal, _onUpdate, ctx) => {

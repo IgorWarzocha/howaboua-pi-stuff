@@ -82,7 +82,7 @@ class PiLanVoiceProcessor extends AudioWorkletProcessor {
     if (value?.type === 'speaker_suppressed' && typeof value.suppressed === 'boolean') {
       if (this.speakerSuppressed !== value.suppressed) {
         this.speakerSuppressed = value.suppressed;
-        this.resetPlayback();
+        this.clearPlayback();
       }
       return;
     }
@@ -125,11 +125,6 @@ class PiLanVoiceProcessor extends AudioWorkletProcessor {
     this.playbackLength = 0;
     this.playing = false;
     this.playbackPhase = 0;
-  }
-
-  resetPlayback() {
-    this.drain = undefined;
-    this.clearPlayback();
   }
 
   renderPlayback(output) {

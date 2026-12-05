@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
@@ -384,12 +384,30 @@ export class BoardStore {
 		const invocation = postInvocation(scope, params, requestId);
 		return this.transaction(true, () => {
 			this.requireBoard(boardId);
+			const accepted = this.queue.receipt(boardId, invocation.key);
+			if (accepted) {
+				if (accepted.request_hash !== closureRequestHash(invocation.request))
+					throw new Error(
+						"Invocation ID already used for a different Board action",
+					);
+				this.root(boardId, accepted.thread_id);
+				return closureReceiptResult(accepted.thread_id, status);
+			}
 			const posted = this.replayedPost(boardId, params, invocation);
 			if (posted) return posted.value;
 			const { thread_id } = this.resolveRoot(
 				boardId,
 				required(params.thread, "thread"),
 			);
+			const recordReceipt = () => {
+				this.queue.recordReceipt(
+					boardId,
+					invocation.key,
+					thread_id,
+					closureRequestHash(invocation.request),
+				);
+				return closureReceiptResult(thread_id, status);
+			};
 			if (status !== "open" && model) {
 				const closure = {
 					thread_id,
@@ -397,14 +415,14 @@ export class BoardStore {
 					comment: required(params.text, "text"),
 				};
 				this.enqueueClosure(scope, closure, model);
-				return { thread_id, status, queued: true };
+				return recordReceipt();
 			}
 			if (
 				status === "open" &&
 				this.threadStatus(boardId, thread_id).status === "open" &&
 				this.queue.remove(boardId, thread_id)
 			)
-				return { thread_id, status: "open" as const, queue_cancelled: true };
+				return recordReceipt();
 			const { value } = this.publish(scope, params, requestId);
 			serializeBoardResult(value, true);
 			return value;
@@ -413,12 +431,12 @@ export class BoardStore {
 	adminDeleteThread(scope: ArchiveScope, threadId: string, requestId: string) {
 		return this.transaction(true, () => {
 			this.requireBoard(scope.boardId);
-			return deleteThread(
-				this,
-				scope.boardId,
-				threadId,
-				invocationKey(scope, requestId),
-			);
+			const key = invocationKey(scope, requestId);
+			if (this.queue.receipt(scope.boardId, key))
+				throw new Error(
+					"Invocation ID already used for a different Board action",
+				);
+			return deleteThread(this, scope.boardId, threadId, key);
 		});
 	}
 	adminCancelQueue(boardId: string, threadId: string) {
@@ -443,10 +461,39 @@ export class BoardStore {
 		scope: ArchiveScope,
 		closure: ClosureInput,
 		model: SummaryModelSelection,
+		requestId?: string,
 	) {
+		const params = archiveClosureParams(closure);
+		const invocation = requestId
+			? postInvocation(scope, params, requestId)
+			: undefined;
 		return this.transaction(true, () => {
 			this.requireBoard(scope.boardId);
-			return this.enqueueClosure(scope, closure, model);
+			if (invocation) {
+				const accepted = this.queue.receipt(scope.boardId, invocation.key);
+				if (accepted) {
+					if (accepted.request_hash !== closureRequestHash(invocation.request))
+						throw new Error(
+							"Invocation ID already used for a different Board action",
+						);
+					this.root(scope.boardId, accepted.thread_id);
+					return { thread_id: accepted.thread_id, state: "queued" };
+				}
+				if (this.replayedPost(scope.boardId, params, invocation))
+					throw new Error(
+						"Invocation ID already used for a different Board action",
+					);
+			}
+			const queued = this.enqueueClosure(scope, closure, model);
+			if (invocation) {
+				this.queue.recordReceipt(
+					scope.boardId,
+					invocation.key,
+					closure.thread_id,
+					closureRequestHash(invocation.request),
+				);
+			}
+			return queued;
 		});
 	}
 	private enqueueClosure(
@@ -524,6 +571,27 @@ export class BoardStore {
 					}),
 				} satisfies ClosureSnapshot,
 			} as const;
+		});
+	}
+	commitArchiveClosureWithoutSummary(
+		scope: ArchiveScope,
+		closure: ClosureInput,
+		requestId: string,
+	) {
+		const params = archiveClosureParams(closure);
+		return this.transaction(true, () => {
+			this.requireBoard(scope.boardId);
+			const receipt = postInvocation(scope, params, requestId);
+			const replay = this.replayedPost(scope.boardId, params, receipt);
+			if (replay) return replay.value;
+			if (this.queue.status(scope.boardId, closure.thread_id))
+				throw new Error(
+					"Thread has a queued closure. Cancel it before closing immediately.",
+				);
+			this.openClosureVersion(scope.boardId, closure.thread_id);
+			const { value } = this.publish(scope, params, requestId);
+			serializeBoardResult(value, true);
+			return value;
 		});
 	}
 	commitArchiveClosure(
@@ -706,6 +774,10 @@ export class BoardStore {
 		params: BoardParams,
 		{ key, request }: ReturnType<typeof postInvocation>,
 	) {
+		if (this.queue.receipt(board, key))
+			throw new Error(
+				"Invocation ID already used for a different Board action",
+			);
 		if (deletionReceipt(this, board, key))
 			throw new Error(
 				"Invocation ID belongs to a deleted post or thread deletion",
@@ -881,6 +953,16 @@ function postInvocation(
 		),
 	);
 	return { key, request };
+}
+
+function closureRequestHash(request: string) {
+	return createHash("sha256").update(request).digest("hex");
+}
+
+function closureReceiptResult(thread_id: string, status: ThreadStatus) {
+	return status === "open"
+		? { thread_id, status, queue_cancelled: true }
+		: { thread_id, status, queued: true };
 }
 
 /** Create or open a Board archive and ensure the named (or generated) board exists. */

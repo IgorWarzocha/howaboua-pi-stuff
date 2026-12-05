@@ -13,6 +13,9 @@
     "gemini"
   ],
   "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/IgorWarzocha/howaboua-agent-stuff.git",

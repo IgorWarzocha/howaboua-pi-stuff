@@ -62,9 +62,15 @@ export function loadNotesSettings(ctx: ExtensionContext): NotesSettings {
 	const paths = legacySettingsPaths(ctx);
 	if (current["notes"] !== undefined && previous === undefined)
 		return readSettings(path, current["notes"], paths);
+	const rawNotes =
+		current["notes"] === undefined
+			? previous
+			: previous !== undefined && isSettingsObject(current["notes"])
+				? { ...previous, ...current["notes"] }
+				: current["notes"];
 	const settings = readSettings(
 		current["notes"] === undefined ? previousPath : path,
-		current["notes"] === undefined ? previous : current["notes"],
+		rawNotes,
 		paths,
 	);
 	writeSettingsFile(path, {
@@ -111,12 +117,13 @@ function readSettings(
 				taskBoundaryReminder: 0,
 			}
 		);
-	if (
-		!settings ||
-		typeof settings !== "object" ||
-		!("normalCompaction" in settings) ||
-		typeof settings.normalCompaction !== "boolean"
-	)
+	if (!settings || typeof settings !== "object" || Array.isArray(settings))
+		throw new Error(
+			"Invalid notes settings. Save a setting in /notes, then reload Pi.",
+		);
+	const normalCompaction =
+		"normalCompaction" in settings ? settings.normalCompaction : false;
+	if (typeof normalCompaction !== "boolean")
 		throw new Error(
 			"Invalid notes settings. Save a setting in /notes, then reload Pi.",
 		);
@@ -194,7 +201,7 @@ function readSettings(
 		active,
 		storage,
 		modelWhitelist,
-		normalCompaction: settings.normalCompaction,
+		normalCompaction,
 		rankedHistorySearch,
 		noteSaveMarkers:
 			"noteSaveMarkers" in settings

@@ -220,9 +220,13 @@ export class SettingsForm {
 	private async openModelOptions(kind: "models" | "reasoning"): Promise<void> {
 		if (!this.client) return;
 		if (this.catalog) {
-			if (kind === "models") this.showModels(this.catalog);
-			else this.showReasoning(this.catalog);
-			this.events.changed();
+			try {
+				if (kind === "models") this.showModels(this.catalog);
+				else this.showReasoning(this.catalog);
+				this.events.changed();
+			} catch (error) {
+				this.showMenu(error);
+			}
 			return;
 		}
 		const loadAbort = new AbortController();

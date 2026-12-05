@@ -66,6 +66,10 @@ export class LanPlaybackDrain {
 			pending.finish();
 	}
 
+	clear(): void {
+		this.pending?.finish();
+	}
+
 	cancel(): void {
 		this.pending?.finish(new Error("Voice playback owner changed"));
 	}

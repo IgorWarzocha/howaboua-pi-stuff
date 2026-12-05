@@ -248,11 +248,12 @@ export async function executeLocalViewerMutation(
 			const payload = parseObject(body);
 			const boardId =
 				optionalString(payload["board_id"], "board_id") ?? ctx.defaultBoardId;
-			const author =
-				optionalString(payload["author"], "author") ?? ctx.defaultAuthor;
 			const sessionRef =
 				optionalString(payload["session"], "session") ??
 				optionalString(payload["session_ref"], "session_ref");
+			const author =
+				optionalString(payload["author"], "author") ??
+				(sessionRef === undefined ? ctx.defaultAuthor : undefined);
 			const model = optionalString(payload["model"], "model");
 			const surface =
 				payload["surface"] === "mcp" ? ("mcp" as const) : undefined;

@@ -105,7 +105,7 @@ jobs:
         with:
           pattern: codex-tool-binaries-*
           merge-multiple: true
-          path: packages/pi-codex-conversion/src
+          path: packages/pi-codex-conversion/src/tools
       - name: Commit bundled binaries
         env:
           BUILT_SHA: ${{ github.sha }}

@@ -111,6 +111,15 @@ export function internalQueryArguments(
 	if (namespace === "notes") {
 		params["action"] = PUBLIC_TO_INTERNAL_NOTES[action] ?? action;
 		if (
+			action === "read" &&
+			typeof params["path"] === "string" &&
+			!params["path"].startsWith("/") &&
+			typeof params["agent"] === "string" &&
+			params["agent"].startsWith("/")
+		) {
+			params["path"] = `${params["agent"]}/notes/${params["path"]}`;
+		}
+		if (
 			(action === "list" || action === "search") &&
 			typeof params["agent"] === "string" &&
 			params["agent"].startsWith("/")

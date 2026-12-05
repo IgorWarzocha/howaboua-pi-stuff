@@ -370,6 +370,7 @@ export function createCommsClient(options: CommsClientOptions) {
 						comment: operation.comment,
 					},
 					selected,
+					requestId,
 				);
 				onClosureQueued?.(boardId);
 				return result;

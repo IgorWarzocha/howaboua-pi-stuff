@@ -15,6 +15,19 @@ export async function closeArchiveThread(
 	signal?: AbortSignal,
 	claim?: QueueClaim,
 ) {
+	if (!selected) {
+		if (claim) throw new Error("Closing a thread requires a summary model");
+		const writer = new BoardStore(path, true, [], scope.boardId);
+		try {
+			return writer.commitArchiveClosureWithoutSummary(
+				scope,
+				closure,
+				requestId,
+			);
+		} finally {
+			writer.close();
+		}
+	}
 	const reader = new BoardStore(path, false);
 	let prepared: ReturnType<BoardStore["prepareArchiveClosure"]>;
 	try {
@@ -23,7 +36,6 @@ export async function closeArchiveThread(
 		reader.close();
 	}
 	if ("replay" in prepared) return prepared.replay;
-	if (!selected) throw new Error("Closing a thread requires a summary model");
 
 	// No SQLite transaction or connection is kept open while waiting for Pi.
 	const { snapshot } = prepared;
