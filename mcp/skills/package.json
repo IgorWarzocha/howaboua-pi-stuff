@@ -1,6 +1,6 @@
 {
   "name": "@howaboua/better-skills",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Progressive skill discovery over MCP and the command line.",
   "type": "module",
   "license": "MIT",

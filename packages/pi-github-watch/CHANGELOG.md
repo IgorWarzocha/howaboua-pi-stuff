@@ -1,5 +1,9 @@
 # @howaboua/pi-github-watch
 
+## 0.0.11
+
+- Call `github_watch({})` to see usage. The tool no longer accepts `action: "help"`.
+
 ## 0.0.10
 
 - Shortened watch receipts and notifications. Help explains when automatic updates arrive.

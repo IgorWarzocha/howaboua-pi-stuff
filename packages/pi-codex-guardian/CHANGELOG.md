@@ -1,5 +1,9 @@
 # @howaboua/pi-codex-guardian
 
+## 0.0.3
+
+- Count Guardian review tokens in Pi's session totals, including usage reported for unusable reviews. Do not estimate reviewer costs from the chat model's rates.
+
 ## 0.0.2
 
 - Removed custom changelog suppression. Update notices now follow Pi's `collapseChangelog` setting.

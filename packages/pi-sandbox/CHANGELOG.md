@@ -1,5 +1,9 @@
 # @howaboua/pi-sandbox
 
+## 0.1.10
+
+- Call `sandbox({})` for action arguments, YAML configuration, and service and preview options. In Code and Notebook, use `tools.sandbox()`. These empty calls replace the explicit `help`, `help config` and `help services` inputs.
+
 ## 0.1.9
 
 - Sandbox help now states that sandboxes continue after the session exits.

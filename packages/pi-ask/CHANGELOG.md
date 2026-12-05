@@ -1,5 +1,10 @@
 # @howaboua/pi-ask
 
+## 0.0.24
+
+- Use `ask({})` to see usage. The tool no longer advertises or accepts `help: true`.
+- Steered answers use the developer role on supported Pi Codex Provider routes without Pi Codex Conversion installed.
+
 ## 0.0.23
 
 - Shortened Ask replies, steering receipts and invalid-field errors. Errors still list valid fields.

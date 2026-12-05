@@ -1,5 +1,9 @@
 # @howaboua/pi-skill-harness-and-agent-engineering
 
+## 0.0.10
+
+- Agent Tool Design, Prompt Caching, and Harness Checklist now recommend `{}` for deferred tool discovery.
+
 ## 0.0.9
 
 - Updated session diagnosis and prompt-cache guidance to verify the live session, trace the first cache miss, and distinguish cache hits from continuation and prewarm.

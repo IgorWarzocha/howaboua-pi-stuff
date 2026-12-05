@@ -1,5 +1,11 @@
 # @howaboua/pi-skills
 
+## 0.0.29
+
+- Bundled updates:
+
+  - **@howaboua/pi-skill-harness-and-agent-engineering**: Agent Tool Design, Prompt Caching, and Harness Checklist now recommend `{}` for deferred tool discovery.
+
 ## 0.0.28
 
 - Bundled updates:

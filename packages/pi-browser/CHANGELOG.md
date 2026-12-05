@@ -1,5 +1,11 @@
 # @howaboua/pi-browser
 
+## 0.0.18
+
+- Use an empty browser call to discover actions. Explicit help requests are no longer accepted.
+
+  Updated `@howaboua/pi-browser/voice-start` for `@howaboua/pi-live-voice`'s unified LAN page (`#voice`). The optional provider argument accepts OpenAI, Grok and Gemini.
+
 ## 0.0.17
 
 - On Linux, `start` uses the graphical desktop's configured default browser instead of falling back to Chromium. `CDP_BROWSER` still overrides browser selection.

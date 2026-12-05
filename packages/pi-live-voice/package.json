@@ -1,6 +1,6 @@
 {
   "name": "@howaboua/pi-live-voice",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Realtime voice, dictation, and LAN remote control for Pi (OpenAI, Grok, and Gemini)",
   "keywords": [
     "pi-package",
@@ -68,7 +68,7 @@
   },
   "dependencies": {
     "@earendil-works/pi-schema": "1.8.0",
-    "@howaboua/pi-browser": "0.0.17",
+    "@howaboua/pi-browser": "0.0.18",
     "proxy-from-env": "2.1.0",
     "selfsigned": "5.5.0",
     "undici": "8.13.1",

@@ -1,5 +1,9 @@
 # @howaboua/pi-chatgpt-sites
 
+## 0.0.8
+
+- Use `sites({})` to list actions and `sites_documentation({})` to list topics. The old `help` action and topic are no longer accepted. Unknown documentation topics now point to the topic list instead of returning it silently.
+
 ## 0.0.7
 
 - Shortened Sites errors. When deployment fails after saving, the error includes the saved version ID for a deploy-only retry.

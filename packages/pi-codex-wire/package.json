@@ -1,6 +1,6 @@
 {
   "name": "@howaboua/pi-codex-wire",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "Shared Codex extension protocols and developer-message delivery for Pi",
   "type": "module",
   "license": "MIT",
