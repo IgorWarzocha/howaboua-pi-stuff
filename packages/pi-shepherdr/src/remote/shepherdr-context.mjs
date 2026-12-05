@@ -98,9 +98,20 @@ export async function requestContext(path, request, signal) {
 		// A relay can only reach the authenticated owner, which selects its own
 		// saved session. Never interpret a relay path as a checkpoint file.
 	}
+	// Discovery probes check currently live routes and should not wait 30s for a
+	// closed worker's receiver file to appear. Direct calls keep the startup wait.
+	const isDiscoveryProbe =
+		request &&
+		typeof request === "object" &&
+		"operation" in request &&
+		request.operation === "context-resolve";
 	let descriptor;
 	try {
-		descriptor = JSON.parse(await readReceiver(path, signal));
+		descriptor = JSON.parse(
+			await (isDiscoveryProbe
+				? readFile(path, { encoding: "utf8", signal })
+				: readReceiver(path, signal)),
+		);
 	} catch (error) {
 		throw new Error(
 			"Shared context owner is unavailable; resume it and reconnect its machine",

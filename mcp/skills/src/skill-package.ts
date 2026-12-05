@@ -24,25 +24,17 @@ function stripPathPrefix(name: string, prefix: string): string {
 }
 
 function referenceCandidates(name: string, skill: CatalogSkill): string[] {
-	const normalized = normalizedPath(name);
-	const packageRelative = stripPathPrefix(
-		stripPathPrefix(normalized, "./references/"),
-		"references/",
-	);
-	const skillRelative = stripPathPrefix(
-		packageRelative,
-		`${skill.name}/references/`,
-	);
+	const normalized = stripPathPrefix(normalizedPath(name), "./");
+	const skillRelative = stripPathPrefix(normalized, `${skill.name}/`);
+	const packageRelative = stripPathPrefix(skillRelative, "references/");
 	return [
 		...new Set([
-			name,
-			withoutMarkdownSuffix(name),
 			normalized,
 			withoutMarkdownSuffix(normalized),
-			packageRelative,
-			withoutMarkdownSuffix(packageRelative),
 			skillRelative,
 			withoutMarkdownSuffix(skillRelative),
+			packageRelative,
+			withoutMarkdownSuffix(packageRelative),
 		]),
 	];
 }
@@ -58,10 +50,10 @@ function findSkillByName(
 }
 
 function isOwnSkillDocument(name: string, skill: CatalogSkill): boolean {
-	const normalized = normalizedPath(name).toLowerCase();
+	const normalized = stripPathPrefix(normalizedPath(name), "./").toLowerCase();
 	return (
 		normalized === "skill.md" ||
-		normalized === `${skill.name}/skill.md` ||
+		normalized === `${skill.name.toLowerCase()}/skill.md` ||
 		(isAbsolute(name) && resolve(name) === resolve(skill.path))
 	);
 }
@@ -71,15 +63,24 @@ interface SkillSelection {
 	skill: CatalogSkill;
 }
 
-interface ReferenceSelection {
-	kind: "reference";
-	skill: CatalogSkill;
+interface ReferenceEntry {
 	reference: string;
+	qualified: string;
 	path: string;
 }
 
+interface ReferenceSelection extends ReferenceEntry {
+	kind: "reference";
+	skill: CatalogSkill;
+}
+
+interface SkillReferenceIndex {
+	byQualified: Map<string, ReferenceEntry>;
+	byShort: Map<string, ReferenceEntry>;
+}
+
 type ReadSelection = SkillSelection | ReferenceSelection;
-type ReferenceCatalog = Map<CatalogSkill, Map<string, string>>;
+type ReferenceCatalog = Map<CatalogSkill, SkillReferenceIndex>;
 
 function packageFiles(skill: CatalogSkill): string[] {
 	const root = realpathSync(skill.directory);
@@ -138,10 +139,10 @@ function formatSkillPaths(skill: CatalogSkill): string {
 }
 
 function referenceFiles(skill: CatalogSkill): string[] {
-	const root = resolve(skill.directory, "references");
+	const skillPath = resolve(skill.path);
 	return packageFiles(skill).filter(
 		(path) =>
-			isWithin(root, path) &&
+			resolve(path) !== skillPath &&
 			path.toLowerCase().endsWith(".md") &&
 			statSync(path).isFile(),
 	);
@@ -150,38 +151,86 @@ function referenceFiles(skill: CatalogSkill): string[] {
 function referencesForSkill(
 	skill: CatalogSkill,
 	catalog: ReferenceCatalog,
-): Map<string, string> {
+): SkillReferenceIndex {
 	const existing = catalog.get(skill);
 	if (existing) return existing;
-	const root = resolve(skill.directory, "references");
-	const available = new Map(
-		referenceFiles(skill).map((path) => [
-			relative(root, path).replaceAll(sep, "/").replace(/\.md$/i, ""),
-			path,
-		]),
+	const directoryRoot = resolve(skill.directory);
+	const referencesRoot = resolve(skill.directory, "references");
+	const byQualified = new Map<string, ReferenceEntry>();
+	const byShort = new Map<string, ReferenceEntry>();
+	const files = referenceFiles(skill);
+	const inReferences = files.filter((path) => isWithin(referencesRoot, path));
+	const outsideReferences = files.filter(
+		(path) => !isWithin(referencesRoot, path),
 	);
-	catalog.set(skill, available);
-	return available;
+	for (const path of inReferences) {
+		const reference = relative(referencesRoot, path)
+			.replaceAll(sep, "/")
+			.replace(/\.md$/i, "");
+		const entry: ReferenceEntry = {
+			reference,
+			qualified: `references/${reference}`,
+			path,
+		};
+		byQualified.set(entry.qualified, entry);
+		byShort.set(entry.reference, entry);
+	}
+	for (const path of outsideReferences) {
+		const reference = relative(directoryRoot, path)
+			.replaceAll(sep, "/")
+			.replace(/\.md$/i, "");
+		const entry: ReferenceEntry = { reference, qualified: reference, path };
+		byQualified.set(entry.qualified, entry);
+		// Keep references/ precedence when a root Markdown file shares the same shorthand.
+		if (!byShort.has(entry.reference)) byShort.set(entry.reference, entry);
+	}
+	const index = { byQualified, byShort };
+	catalog.set(skill, index);
+	return index;
 }
 
 function findReference(
 	skill: CatalogSkill,
 	name: string,
 	catalog: ReferenceCatalog,
+	preferQualified = false,
 ): ReferenceSelection | undefined {
-	const available = referencesForSkill(skill, catalog);
-	const absoluteReference = isAbsolute(name)
-		? [...available].find(([, path]) => resolve(path) === resolve(name))?.[0]
-		: undefined;
-	const reference =
-		absoluteReference ??
-		referenceCandidates(name, skill).find((candidate) =>
-			available.has(candidate),
+	const { byQualified, byShort } = referencesForSkill(skill, catalog);
+	if (isAbsolute(name)) {
+		const requested = resolve(name);
+		const matched = [...byQualified.values()].find(
+			(entry) => resolve(entry.path) === requested,
 		);
-	const path = reference ? available.get(reference) : undefined;
-	return reference && path
-		? { kind: "reference", skill, reference, path }
-		: undefined;
+		return matched ? { kind: "reference", skill, ...matched } : undefined;
+	}
+	const normalized = stripPathPrefix(normalizedPath(name), "./");
+	const hasSkillPrefix =
+		!preferQualified &&
+		normalized.toLowerCase().startsWith(`${skill.name.toLowerCase()}/`);
+	const skillRelative = hasSkillPrefix
+		? normalized.slice(skill.name.length + 1)
+		: normalized;
+	const exactSkillRelative = withoutMarkdownSuffix(skillRelative);
+	const explicitReferencesPrefix = skillRelative
+		.toLowerCase()
+		.startsWith("references/");
+	if (explicitReferencesPrefix) {
+		const qualified = withoutMarkdownSuffix(
+			`references/${skillRelative.slice("references/".length)}`,
+		);
+		const matched =
+			byQualified.get(exactSkillRelative) ?? byQualified.get(qualified);
+		return matched ? { kind: "reference", skill, ...matched } : undefined;
+	}
+	if (preferQualified || hasSkillPrefix) {
+		const matched = byQualified.get(exactSkillRelative);
+		if (matched) return { kind: "reference", skill, ...matched };
+	}
+	for (const candidate of referenceCandidates(name, skill)) {
+		const matched = byShort.get(candidate) ?? byQualified.get(candidate);
+		if (matched) return { kind: "reference", skill, ...matched };
+	}
+	return undefined;
 }
 
 function unknownReferenceForSkill(name: string, skill: CatalogSkill): never {
@@ -195,19 +244,19 @@ function resolveExplicitSelection(
 	name: string,
 	catalog: ReferenceCatalog,
 ): ReadSelection | undefined {
-	const normalized = normalizedPath(name);
+	const normalized = stripPathPrefix(normalizedPath(name), "./");
+	const lowered = normalized.toLowerCase();
 	for (const skill of skills) {
-		if (normalized.toLowerCase() === `${skill.name}/skill.md`) {
-			return { kind: "skill", skill };
-		}
-		const prefix = `${skill.name}/references/`;
-		if (normalized.toLowerCase().startsWith(prefix)) {
-			const requestedReference = normalized.slice(prefix.length);
-			return (
-				findReference(skill, requestedReference, catalog) ??
-				unknownReferenceForSkill(requestedReference, skill)
-			);
-		}
+		const skillPrefix = `${skill.name.toLowerCase()}/`;
+		if (!lowered.startsWith(skillPrefix)) continue;
+		const requested = normalized.slice(skillPrefix.length);
+		if (requested.toLowerCase() === "skill.md") return { kind: "skill", skill };
+		const matched = findReference(skill, requested, catalog, true);
+		if (matched) return matched;
+		const missingName = requested.toLowerCase().startsWith("references/")
+			? requested.slice("references/".length)
+			: requested;
+		unknownReferenceForSkill(missingName, skill);
 	}
 	if (!isAbsolute(name)) return undefined;
 	const requestedPath = resolve(name);
@@ -241,10 +290,15 @@ function resolveAdditionalSelection(
 ): ReadSelection {
 	const exactSkill = skills.find((skill) => skill.name === name);
 	if (exactSkill) return { kind: "skill", skill: exactSkill };
-	const explicit = resolveExplicitSelection(skills, name, catalog);
-	if (explicit) return explicit;
+	const normalized = stripPathPrefix(normalizedPath(name), "./").toLowerCase();
+	const explicitSkillDoc = skills.find(
+		(skill) => normalized === `${skill.name.toLowerCase()}/skill.md`,
+	);
+	if (explicitSkillDoc) return { kind: "skill", skill: explicitSkillDoc };
 	const local = findReference(selectedSkill, name, catalog);
 	if (local) return local;
+	const explicit = resolveExplicitSelection(skills, name, catalog);
+	if (explicit) return explicit;
 	const references = skills.flatMap((skill) => {
 		const reference = findReference(skill, name, catalog);
 		return reference ? [reference] : [];
@@ -253,10 +307,7 @@ function resolveAdditionalSelection(
 	if (references.length > 1) {
 		throw new Error(
 			`Ambiguous reference "${name}". Use one of: ${references
-				.map(
-					(reference) =>
-						`${reference.skill.name}/references/${reference.reference}`,
-				)
+				.map((reference) => `${reference.skill.name}/${reference.qualified}`)
 				.join(", ")}`,
 		);
 	}
@@ -303,6 +354,13 @@ function formatSelections(selections: ReadSelection[]): SkillReadOutput {
 	const referencesOnly = selections.every(({ kind }) => kind === "reference");
 	const oneSkill =
 		new Set(selections.map(({ skill }) => skill.name)).size === 1;
+	const uniqueShortReferences =
+		referencesOnly &&
+		new Set(
+			selections.map((selection) =>
+				selection.kind === "reference" ? selection.reference : "",
+			),
+		).size === selections.length;
 	const result: SkillReadOutput = { output: "", reads: [] };
 	const sources: string[] = [];
 	for (const selection of selections) {
@@ -318,8 +376,10 @@ function formatSelections(selections: ReadSelection[]): SkillReadOutput {
 				kind === "skill"
 					? skill.name
 					: referencesOnly && oneSkill
-						? selection.reference
-						: `${skill.name}/references/${selection.reference}`;
+						? uniqueShortReferences
+							? selection.reference
+							: selection.qualified
+						: `${skill.name}/${selection.qualified}`;
 			result.output += `--- ${label} ---\n`;
 		}
 		const start = Buffer.byteLength(result.output);

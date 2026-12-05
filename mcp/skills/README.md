@@ -21,7 +21,7 @@ better-skills --root /path/to/skills read code-review
 better-skills --root /path/to/skills read codebase-hygiene testing
 ```
 
-Reference selectors on their own return just the selected Markdown. Use `<skill>/references/<name>` when shorthand is ambiguous. To run independent commands together, quote the whole string, for example `"read code-review; read codebase-hygiene testing"`.
+Reference selectors resolve Markdown files anywhere inside a skill directory — both under `references/` and alongside `SKILL.md` (`references/` takes precedence on shorthand collisions) — and on their own return just the selected Markdown. Use a skill-qualified path such as `<skill>/references/<name>` or `<skill>/<name>` when shorthand is ambiguous. To run independent commands together, quote the whole string, for example `"read code-review; read codebase-hygiene testing"`.
 
 If a result is larger than 48 KiB, the output ends with a continuation command. Keep the original `better-skills --root <directory>` prefix. For multiple commands, quote the command groups together and put `--offset <byte>` after the closing quote.
 

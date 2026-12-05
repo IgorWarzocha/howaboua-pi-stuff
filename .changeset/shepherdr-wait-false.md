@@ -12,3 +12,4 @@
 - Update spawned-agent Board thread checks and task prompts to the `read` action.
 - Fresh workers inherit Codex parent linkage and cache affinity with Pi Codex Provider installed without Pi Codex Conversion.
 - Fixed `agents` spawning from older worker sessions without a saved `/root` identity.
+- Fixed closed workers delaying shared `history` reads between live agents by 30–60 seconds during route discovery.
