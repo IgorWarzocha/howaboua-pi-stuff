@@ -6,7 +6,7 @@ const tools = [
 		key: "apply-patch",
 		packageName: "codex-apply-patch",
 		binName: "apply_patch",
-		script: "build:apply-patch",
+		scriptPath: "scripts/build-apply-patch-binary.mjs",
 		roots: [
 			"src/tools/apply-patch/rust/",
 			"src/tools/rust/crates/pi-apply-patch-fs/",
@@ -19,14 +19,14 @@ const tools = [
 		key: "exec",
 		packageName: "codex-exec-shim",
 		binName: "exec_bridge",
-		script: "build:native-tool",
+		scriptPath: "scripts/build-native-tool-binary.mjs",
 		roots: ["src/tools/exec/rust/", "src/tools/rust/crates/codex-utils-pty/"],
 	},
 	{
 		key: "view-image",
 		packageName: "codex-view-image",
 		binName: "view_image",
-		script: "build:native-tool",
+		scriptPath: "scripts/build-native-tool-binary.mjs",
 		roots: [
 			"src/tools/view-image/rust/",
 			"src/tools/rust/crates/codex-utils-cache/",
@@ -163,9 +163,9 @@ if (selected.size === 0) {
 console.log(`Changed native targets: ${[...selected].join(", ")}`);
 for (const tool of tools) {
 	if (!selected.has(tool.key)) continue;
-	if (tool.script === "build:apply-patch") {
-		run("bun", ["run", tool.script]);
+	if (tool.key === "apply-patch") {
+		run(process.execPath, [tool.scriptPath]);
 	} else {
-		run("bun", ["run", tool.script, tool.packageName, tool.binName]);
+		run(process.execPath, [tool.scriptPath, tool.packageName, tool.binName]);
 	}
 }

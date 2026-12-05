@@ -74,13 +74,12 @@ jobs:
         with:
           node-version-file: .node-version
       - uses: actions-rust-lang/setup-rust-toolchain@v2
-      - uses: oven-sh/setup-bun@v2
       - name: Build bundled tools
         working-directory: packages/pi-codex-conversion
         env:
           CMAKE_POLICY_VERSION_MINIMUM: '3.5'
           CODEX_NATIVE_TARGETS: ${{ needs.plan.outputs.targets }}
-        run: bun run build:changed-native-tools
+        run: node scripts/build-changed-native-tool-binaries.mjs
       - uses: actions/upload-artifact@v7
         with:
           name: codex-tool-binaries-${{ matrix.platform_arch }}
