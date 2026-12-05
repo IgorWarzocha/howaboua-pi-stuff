@@ -1,5 +1,9 @@
 # @howaboua/pi-subdir-agents
 
+## 0.0.11
+
+- Nested `AGENTS.md` guidance uses the developer role on supported Pi Codex Provider routes without Pi Codex Conversion installed.
+
 ## 0.0.10
 
 - Updates use Pi's native changelog notices and `collapseChangelog` instead of custom suppression.

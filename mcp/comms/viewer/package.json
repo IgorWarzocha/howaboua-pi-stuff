@@ -1,6 +1,6 @@
 {
   "name": "@howaboua/comms-viewer",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Terminal viewer for Agent Comms HTTP servers with thread status controls and summary settings",
   "type": "module",
   "license": "MIT",
@@ -20,7 +20,7 @@
     "@opentui/core": "0.9.9"
   },
   "devDependencies": {
-    "@howaboua/agent-comms-core": "0.0.1"
+    "@howaboua/agent-comms-core": "0.0.2"
   },
   "files": [
     "dist",

@@ -1,6 +1,6 @@
 {
   "name": "@howaboua/pi-extensions",
-  "version": "0.0.114",
+  "version": "0.0.115",
   "description": "all Howaboua Pi extensions",
   "type": "module",
   "keywords": [
@@ -13,15 +13,15 @@
     "access": "public"
   },
   "dependencies": {
-    "@howaboua/pi-ask": "0.0.23",
-    "@howaboua/pi-better-skills-tool": "0.0.16",
+    "@howaboua/pi-ask": "0.0.24",
+    "@howaboua/pi-better-skills-tool": "0.0.17",
     "@howaboua/pi-cache-hit-predictor": "0.0.1",
-    "@howaboua/pi-github-watch": "0.0.10",
+    "@howaboua/pi-github-watch": "0.0.11",
     "@howaboua/pi-gpt-switcher": "0.1.7",
-    "@howaboua/pi-live-voice": "0.1.0",
+    "@howaboua/pi-live-voice": "0.1.1",
     "@howaboua/pi-reactions": "0.0.3",
-    "@howaboua/pi-shepherdr": "1.0.6",
-    "@howaboua/pi-suggestions": "0.0.4",
+    "@howaboua/pi-shepherdr": "1.0.7",
+    "@howaboua/pi-suggestions": "0.0.5",
     "@howaboua/pi-unicode-charts": "0.1.6"
   },
   "files": [

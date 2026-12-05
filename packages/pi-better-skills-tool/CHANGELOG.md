@@ -1,5 +1,10 @@
 # @howaboua/pi-better-skills-tool
 
+## 0.0.17
+
+- Call `skills` without arguments to see the catalog and usage. The `help` command is no longer accepted.
+- `skills read` now resolves Markdown files anywhere inside a skill directory (alongside `SKILL.md` as well as `references/`), keeping `references/` precedence and skill-root confinement.
+
 ## 0.0.16
 
 - Shortened the truncated skill output footer to the byte range and continuation command.

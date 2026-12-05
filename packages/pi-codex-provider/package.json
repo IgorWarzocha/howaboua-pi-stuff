@@ -1,6 +1,6 @@
 {
   "name": "@howaboua/pi-codex-provider",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "Codex transport, context compaction and OpenAI controls for Pi",
   "type": "module",
   "license": "MIT",
@@ -75,7 +75,7 @@
   },
   "dependencies": {
     "@earendil-works/pi-schema": "1.8.0",
-    "@howaboua/pi-codex-wire": "0.0.0",
+    "@howaboua/pi-codex-wire": "0.0.1",
     "https-proxy-agent": "9.1.0",
     "openai": "7.66.0",
     "proxy-from-env": "2.1.0",

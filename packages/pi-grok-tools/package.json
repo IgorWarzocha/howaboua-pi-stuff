@@ -1,6 +1,6 @@
 {
   "name": "@howaboua/pi-grok-tools",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "Hosted search and image generation for Pi’s xAI subscription provider",
   "type": "module",
   "license": "MIT",

@@ -1,6 +1,6 @@
----
-"@howaboua/pi-codex-provider": patch
----
+# @howaboua/pi-codex-provider
+
+## 0.0.1
 
 - Initial release with Codex WebSocket continuation, Responses Lite, native Codex V2 compaction (V1 removed), Fast Mode, Daybreak, verbosity, cache diagnostics, agent relationships, and quota tracking.
 - Uses Pi's Codex login and works with stock Pi tools or Pi Codex Conversion's execution modes.

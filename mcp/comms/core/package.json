@@ -1,6 +1,6 @@
 {
   "name": "@howaboua/agent-comms-core",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Shared SQLite archives, schema contracts and client configuration for Agent Comms",
   "type": "module",
   "license": "MIT",
