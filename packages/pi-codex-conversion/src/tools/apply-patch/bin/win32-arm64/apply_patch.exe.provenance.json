@@ -6,7 +6,7 @@
     "inputsSha256": "35c2a982b114384b33a76710de3769327cf191fd761bdf68b202568825f2ae4c"
   },
   "binary": {
-    "sha256": "9b639bfadc29633e1a0816e45e3d1240580309dbdf683f47d2e2cd594631fc9b"
+    "sha256": "6e45a8fe6a459358f98ba4b35ea53aaa120bfe2a1cfb82d3e4a5da59b35d6f96"
   },
   "build": {
     "target": "aarch64-pc-windows-msvc",
