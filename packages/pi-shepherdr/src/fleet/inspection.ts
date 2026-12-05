@@ -15,6 +15,7 @@ import {
 	type MachineSnapshot,
 	resolveMachine,
 } from "./machine.js";
+import { PI_RECONNECT_HINT } from "./reconnect.js";
 
 export function listAgents(
 	runtimes: ReadonlyMap<string, MachineRuntime>,
@@ -47,7 +48,7 @@ export function connectedMachine(
 	}
 	if (runtime.status !== "connected" || !runtime.client || !runtime.monitor) {
 		throw new Error(
-			`Core machine ${JSON.stringify(name)} is ${runtime.status}${runtime.reason ? `: ${runtime.reason}` : ""}; open /herdr → Status to reconnect`,
+			`Core machine ${JSON.stringify(name)} is ${runtime.status}${runtime.reason ? `: ${runtime.reason}` : ""}${runtime.local ? `\n${PI_RECONNECT_HINT}` : ""}`,
 		);
 	}
 	const remote = runtime.client.remote ? runtime.client : undefined;
@@ -144,6 +145,10 @@ export function statusFor(
 		...(runtime.contextRelayError
 			? { contextRelayError: runtime.contextRelayError }
 			: {}),
-		...(runtime.attempting ? { attempting: true } : {}),
+		...((runtime.status === "connecting" &&
+			runtime.connectionAttempt !== undefined) ||
+		runtime.retryingSetup
+			? { attempting: true }
+			: {}),
 	};
 }

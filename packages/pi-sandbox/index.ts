@@ -4,9 +4,9 @@ import { ZodError } from "zod";
 import { run } from "./src/client.ts";
 import {
 	agentActionSchema,
-	HELP,
-	HELP_TOPICS,
 	prepareSandboxInput,
+	sandboxUsage,
+	sandboxUsageHint,
 } from "./src/contracts.ts";
 import { agentError } from "./src/storage.ts";
 
@@ -16,41 +16,34 @@ export default async function sandbox(pi: ExtensionAPI): Promise<void> {
 		label: "Sandbox",
 		description: "Persistent local sandboxes and app previews",
 		parameters: obj({
-			input: opt(str({ description: "help or JSON action" })),
+			input: opt(str({ description: "JSON action object. Omit for usage" })),
 		}),
 		prepareArguments: prepareSandboxInput,
 		async execute(
 			_id: string,
-			{ input = "help" }: { input?: string },
+			{ input }: { input?: string },
 			signal: AbortSignal | undefined,
 			_update: unknown,
 			ctx: { cwd: string },
 		) {
-			let result: unknown;
-			const request = input.trim();
-			if (request === "help") result = HELP;
-			else if (request.startsWith("help ")) {
-				const topic = request.slice(5).trim();
-				if (topic !== "config" && topic !== "services")
-					throw new Error("Use help, help config or help services");
-				result = HELP_TOPICS[topic];
-			} else {
-				let action: unknown;
+			let action: unknown = {};
+			if (input !== undefined) {
 				try {
 					action = JSON.parse(input);
 				} catch {
-					throw new Error("Send help or a JSON action object");
+					throw new Error(`Expected a JSON action object. ${sandboxUsageHint}`);
 				}
-				if (
-					action !== null &&
-					typeof action === "object" &&
-					!Array.isArray(action) &&
-					Object.keys(action).length === 0
-				)
-					return {
-						content: [{ type: "text" as const, text: JSON.stringify(HELP) }],
-						details: {},
-					};
+			}
+
+			let result: unknown;
+			if (
+				action !== null &&
+				typeof action === "object" &&
+				!Array.isArray(action) &&
+				Object.keys(action).length === 0
+			) {
+				result = sandboxUsage;
+			} else {
 				try {
 					result = await run(agentActionSchema.parse(action), ctx.cwd, signal);
 				} catch (error) {
@@ -62,7 +55,7 @@ export default async function sandbox(pi: ExtensionAPI): Promise<void> {
 									(issue) =>
 										`${issue.path.join(".") || "input"}: ${issue.message}`,
 								)
-								.join("; ")}. See help for valid arguments`,
+								.join("; ")}. ${sandboxUsageHint}`,
 						);
 					throw agentError(error);
 				}

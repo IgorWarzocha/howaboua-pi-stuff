@@ -3,9 +3,9 @@ import { fileURLToPath } from "node:url";
 import { VM_BUN_PROCESS_OVERHEAD_MIB, VM_BUN_WATCHDOG_EXIT } from "./limits.ts";
 import type { VmCommand, VmMessage, VmProcessMessage } from "./protocol.ts";
 
-const NEXT_STEP = "Start Pi under Node.js or select Code in /codex settings";
+const NEXT_STEP = "Ask the user to check the runtime configuration.";
 const MEMORY_LIMIT =
-	"VM Code exceeded its process memory budget. Conversation bindings dropped. Next exec starts fresh.";
+	"The JavaScript context exceeded its memory limit. Conversation bindings dropped. Next exec starts fresh.";
 
 export function startBunVmProcess(
 	heapMiB: number,
@@ -65,14 +65,12 @@ export function startBunVmProcess(
 					? new Error(MEMORY_LIMIT)
 					: !ready
 						? new Error(
-								linux
-									? `VM Code could not start a memory-limited Bun process. Requires full Bun, a systemd user session and cgroup v2. ${NEXT_STEP}`
-									: `VM Code could not start its Bun process. Use a full Bun build. ${NEXT_STEP}`,
+								`JavaScript execution could not start in this host environment. ${NEXT_STEP}`,
 								{ cause: fault },
 							)
 						: linux && signal === "SIGKILL" && !stopping && !fault
 							? new Error(
-									"VM Code killed, possibly by its process memory limit. Conversation bindings dropped. Next exec starts fresh.",
+									"The JavaScript context was killed, possibly by its memory limit. Conversation bindings dropped. Next exec starts fresh.",
 								)
 							: undefined,
 			);

@@ -38,8 +38,8 @@ interface Execution {
 }
 
 const STALL =
-	"VM Code stopped a stalled script. Conversation bindings dropped. Next exec starts fresh.";
-const RESET = "VM Code reset and dropped conversation bindings";
+	"The JavaScript context stopped a stalled script. Conversation bindings dropped. Next exec starts fresh.";
+const RESET = "The JavaScript context reset and dropped conversation bindings";
 
 /** One context for the active conversation. Session changes, terminate, stall and memory limits drop it. */
 export class VmCodeClient implements CodeModeExecutionClient {
@@ -62,7 +62,7 @@ export class VmCodeClient implements CodeModeExecutionClient {
 			!["linux", "darwin", "win32"].includes(process.platform)
 		)
 			throw new Error(
-				"VM Code under Bun is available on Linux, macOS and Windows. Start Pi under Node.js or select Code in /codex settings",
+				"JavaScript execution could not start on this platform. Ask the user to check the runtime configuration.",
 			);
 		this.heapMiB = vmHeapMiB(options.maxHeapMiB);
 		this.pressure = new VmMemoryPressure(this.heapMiB);
@@ -96,7 +96,7 @@ export class VmCodeClient implements CodeModeExecutionClient {
 		}
 		if (this.active)
 			throw new Error(
-				"VM Code is still running an exec; wait for it or terminate it",
+				"An exec cell is still running; wait for it or terminate it",
 			);
 		if (/^\/\/\s*@exec:\s*\{\s*"reset"\s*:\s*true\s*\}$/.test(source.trim()))
 			return this.restart();

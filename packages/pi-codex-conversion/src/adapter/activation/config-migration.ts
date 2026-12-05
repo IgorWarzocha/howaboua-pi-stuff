@@ -1,268 +1,172 @@
+import { isRecord } from "./config-document.ts";
 import {
-	DEFAULT_CODEX_CONVERSION_CONFIG,
-	isObject,
-	normalizeCodexVerbosity,
 	normalizeProviderList,
-	normalizeV2UserMessageRetention,
-	type CodexConversionConfig,
-} from "./config.ts";
+	normalizeToolDetailsMode,
+	resolveLegacyToolDetails,
+} from "./config-normalizers.ts";
 import { normalizeExecutionMode } from "./execution-mode.ts";
 import {
 	legacyAllProvidersMode,
 	migrateFlatModelScopeOverrides,
+	normalizeModelScopeOverrides,
+	normalizeModelScopeMode,
 } from "./model-scope.ts";
-import {
-	isRecord,
-	needsConfigUpgrade,
-	removeLegacyBetaFields,
-} from "./config-document.ts";
-import {
-	normalizeToolDetailsMode,
-	resolveLegacyToolDetails,
-} from "./config-normalizers.ts";
 
-export type CompactionMigrationInheritance =
-	CodexConversionConfig["compaction"] & {
-		contextManagement?: unknown;
-		hybridCompaction?: unknown;
-		continuity?: unknown;
+export const TOOLKIT_SCOPE_KEY = "toolkitScope";
+export const TOOLKIT_STATUS_LINE_KEY = "toolkitStatusLine";
+
+export function readLegacyToolkitScope(
+	document: Record<string, unknown>,
+): Record<string, unknown> {
+	const scope = isRecord(document["scope"]) ? document["scope"] : {};
+	const mode =
+		normalizeModelScopeMode(scope["mode"]) ??
+		legacyAllProvidersMode(scope["allProviders"]) ??
+		(typeof document["useOnAllModels"] === "boolean"
+			? document["useOnAllModels"]
+				? "all"
+				: "automatic"
+			: undefined);
+	const rules = scope["modelOverrides"];
+	const providers =
+		scope["additionalProviders"] ??
+		(typeof document["useAdapterProviders"] === "boolean"
+			? document["useAdapterProviders"]
+				? (document["adapterProviders"] ?? [])
+				: []
+			: undefined);
+	return {
+		...(mode !== undefined ? { mode } : {}),
+		...(rules !== undefined
+			? {
+					modelOverrides: Array.isArray(rules)
+						? migrateFlatModelScopeOverrides(rules)
+						: normalizeModelScopeOverrides(rules),
+				}
+			: {}),
+		...(Array.isArray(providers)
+			? { additionalProviders: normalizeProviderList(providers) }
+			: {}),
 	};
+}
 
-const FLAT_KEYS = [
-	"useOnAllModels",
-	"useAdapterProviders",
-	"adapterProviders",
-	"statusLine",
+export function readToolkitScope(
+	document: Record<string, unknown>,
+): Record<string, unknown> {
+	const current = document[TOOLKIT_SCOPE_KEY];
+	if (current === null) return {};
+	return isRecord(current) ? current : readLegacyToolkitScope(document);
+}
+
+export const LEGACY_UI_KEYS = [
 	"backgroundShellWidget",
 	"backgroundShellToggleShortcut",
 	"backgroundShellPrevShortcut",
 	"backgroundShellNextShortcut",
 	"backgroundShellCloseShortcut",
-	"responsesCompaction",
-	"fast",
-	"verbosity",
 ] as const;
 
-export function migrateCodexConversionConfig(
-	value: unknown,
-	inheritedCompaction: CompactionMigrationInheritance = DEFAULT_CODEX_CONVERSION_CONFIG.compaction,
-	inheritedUi?: Record<string, unknown>,
-): unknown {
-	if (!isRecord(value)) return value;
-	const document = needsConfigUpgrade(value)
-		? migrateLegacyConfig(value, inheritedCompaction, inheritedUi)
-		: value;
-	const scope = document["scope"];
-	let migrated = document;
-	if (isRecord(scope)) {
-		const { allProviders: _allProviders, ...rest } = scope;
-		const oldMode = legacyAllProvidersMode(_allProviders);
-		const rules = rest["modelOverrides"];
-		if (oldMode || Array.isArray(rules))
-			migrated = {
-				...migrated,
-				scope: {
-					...(oldMode ? { mode: oldMode } : {}),
-					...rest,
-					...(Array.isArray(rules)
-						? { modelOverrides: migrateFlatModelScopeOverrides(rules) }
-						: {}),
-				},
-			};
-	}
-	if (migrated["executionMode"] === "normal")
-		migrated = { ...migrated, executionMode: "vm" };
-	return migrated;
+export const TOOLKIT_DISPLAY_KEYS = [
+	...LEGACY_UI_KEYS,
+	"toolDetails",
+	"toolRenaming",
+	"toolRendering",
+	"compactTools",
+	"codeModeDetails",
+] as const;
+
+export function readLegacyStatusLine(
+	document: Record<string, unknown>,
+): boolean | undefined {
+	const ui = document["ui"];
+	const statusLine = isRecord(ui) ? ui["statusLine"] : undefined;
+	if (typeof statusLine === "boolean") return statusLine;
+	const flatStatusLine = document["statusLine"];
+	return typeof flatStatusLine === "boolean" ? flatStatusLine : undefined;
 }
 
-function migrateLegacyConfig(
-	value: Record<string, unknown>,
-	inheritedCompaction: CompactionMigrationInheritance,
-	inheritedUi?: Record<string, unknown>,
-): Record<string, unknown> {
-	if (
-		"voiceFeaturesOnly" in value ||
-		normalizeExecutionMode(value["executionMode"]) ||
-		isObject(value["scope"]) ||
-		isObject(value["tools"]) ||
-		isObject(value["ui"]) ||
-		isObject(value["compaction"]) ||
-		isObject(value["notebook"]) ||
-		isObject(value["beta"]) ||
-		isObject(value["openai"])
-	) {
-		const previous = isObject(value["compaction"])
-			? value["compaction"]
-			: undefined;
-		const compaction = previous
-			? migrateCompactionOptions(previous, inheritedCompaction)
-			: undefined;
-		const { voiceFeaturesOnly: _voiceFeaturesOnly, ...withoutVoiceOnly } =
-			value;
-		const document = "voiceFeaturesOnly" in value ? withoutVoiceOnly : value;
-		const ui = isObject(value["ui"]) ? value["ui"] : undefined;
-		const display = ui ? migrateToolDetails(ui, inheritedUi) : undefined;
-		const current =
-			compaction !== previous || display !== ui
-				? {
-						...document,
-						...(compaction !== previous ? { compaction } : {}),
-						...(display !== ui ? { ui: display } : {}),
-					}
-				: document;
-		const beta = isObject(value["beta"]) ? value["beta"] : undefined;
-		if (beta) {
-			const openai = isObject(value["openai"]) ? value["openai"] : {};
-			const mode =
-				value["executionMode"] === "notebook"
-					? "notebook"
-					: normalizeExecutionMode(value["executionMode"]);
-			const retention = normalizeV2UserMessageRetention(
-				beta["v2UserMessageRetention"],
-			);
-			const migrated = {
-				...current,
-				...(mode
-					? { executionMode: mode }
-					: typeof beta["codeMode"] === "boolean"
-						? { executionMode: beta["codeMode"] ? "code" : "vm" }
-						: {}),
-				...(typeof openai["proxyResponsesLite"] !== "boolean" &&
-				typeof beta["responsesLite"] === "boolean"
-					? { openai: { ...openai, proxyResponsesLite: beta["responsesLite"] } }
-					: {}),
-				...(retention && compaction?.["v2UserMessageRetention"] === undefined
-					? { compaction: { ...compaction, v2UserMessageRetention: retention } }
-					: {}),
-			};
-			removeLegacyBetaFields(migrated);
-			return migrated;
-		}
-		return current;
-	}
-	if (!FLAT_KEYS.some((key) => key in value)) return value;
-	const document = { ...value };
-	for (const key of FLAT_KEYS) delete document[key];
-	const scope: Record<string, unknown> = {};
-	if (typeof value["useOnAllModels"] === "boolean")
-		scope["mode"] = value["useOnAllModels"] ? "all" : "automatic";
-	if (typeof value["useAdapterProviders"] === "boolean")
-		scope["additionalProviders"] = value["useAdapterProviders"]
-			? normalizeProviderList(value["adapterProviders"])
-			: [];
-	const ui: Record<string, unknown> = {};
-	for (const key of ["statusLine", "backgroundShellWidget"])
-		if (typeof value[key] === "boolean") ui[key] = value[key];
-	for (const key of FLAT_KEYS)
-		if (
-			key.endsWith("Shortcut") &&
-			typeof value[key] === "string" &&
-			value[key].trim()
-		)
-			ui[key] = value[key].trim();
-	const openai: Record<string, unknown> = {};
-	if ("fast" in value) openai["fast"] = value["fast"];
-	const verbosity = normalizeCodexVerbosity(value["verbosity"]);
-	if (verbosity) openai["verbosity"] = verbosity;
-	if (Object.keys(scope).length) document["scope"] = scope;
-	if (Object.keys(ui).length) document["ui"] = ui;
-	if (Object.keys(openai).length) document["openai"] = openai;
-	if (typeof value["responsesCompaction"] === "boolean")
-		document["compaction"] = {
-			method: value["responsesCompaction"] ? "v2" : "pi",
-		};
-	return document;
-}
-
-function migrateToolDetails(
-	ui: Record<string, unknown>,
+/** Translate only toolkit settings; leave provider and shared legacy values verbatim on disk. */
+export function migrateToolkitSettings(
+	document: Record<string, unknown>,
 	inherited?: Record<string, unknown>,
 ): Record<string, unknown> {
-	if (!("compactTools" in ui || "codeModeDetails" in ui)) return ui;
-	// Translate the old axes only after resolving each scope's explicit overrides.
-	const inheritedMode = normalizeToolDetailsMode(inherited?.["toolDetails"]);
-	const inheritedLegacyCompact = inherited?.["compactTools"];
-	const inheritedLegacyDetails = inherited?.["codeModeDetails"];
-	const useLegacy =
-		!inheritedMode ||
-		((inheritedLegacyCompact !== undefined ||
-			inheritedLegacyDetails !== undefined) &&
-			resolveLegacyToolDetails(
-				inheritedLegacyCompact,
-				inheritedLegacyDetails,
-			) === inheritedMode);
-	const {
-		compactTools = useLegacy
-			? inheritedLegacyCompact
-			: inheritedMode === "minimal"
-				? "minimal"
-				: "off",
-		codeModeDetails = useLegacy
-			? inheritedLegacyDetails
-			: inheritedMode === "preview",
-		...rest
-	} = ui;
-	if (normalizeToolDetailsMode(rest["toolDetails"])) return rest;
+	const ui = isRecord(document["ui"]) ? document["ui"] : {};
+	const display = { ...ui };
+	for (const key of LEGACY_UI_KEYS)
+		if (!(key in display) && key in document) display[key] = document[key];
+	if (
+		!normalizeToolDetailsMode(display["toolDetails"]) &&
+		("compactTools" in ui || "codeModeDetails" in ui)
+	)
+		display["toolDetails"] = migrateToolDetails(ui, inherited?.["ui"]);
+	const beta = document["beta"];
+	const storedMode = document["executionMode"];
+	const mode =
+		storedMode === "notebook"
+			? storedMode
+			: (normalizeExecutionMode(storedMode) ??
+				(isRecord(beta) && typeof beta["codeMode"] === "boolean"
+					? beta["codeMode"]
+						? "code"
+						: "vm"
+					: undefined));
+	// Retain the Deno marker through layering, including for projects not yet
+	// trusted. Never copy a Deno profile into an explicit TS mode.
+	const notebook = document["notebook"];
+	const deno = (mode ?? inherited?.["executionMode"]) === "notebook";
+	const notebookWithoutDenoProfile =
+		deno && isRecord(notebook) && "profile" in notebook
+			? Object.fromEntries(
+					Object.entries(notebook).filter(([key]) => key !== "profile"),
+				)
+			: undefined;
 	return {
-		...rest,
-		toolDetails: resolveLegacyToolDetails(compactTools, codeModeDetails),
+		...document,
+		...(Object.keys(display).length ? { ui: display } : {}),
+		...(mode !== undefined ? { executionMode: mode } : {}),
+		...(notebookWithoutDenoProfile
+			? { notebook: notebookWithoutDenoProfile }
+			: {}),
 	};
 }
 
-function migrateCompactionOptions(
-	value: Record<string, unknown>,
-	inherited: CompactionMigrationInheritance,
+export function projectToolkitSettings(
+	document: Record<string, unknown>,
 ): Record<string, unknown> {
-	if (
-		![
-			"contextManagement",
-			"hybridCompaction",
-			"responsesCompaction",
-			"portableSummary",
-		].some((key) => key in value)
-	)
-		return value;
-	const inheritedNotes =
-		inherited.continuity !== undefined
-			? inherited.continuity === "notes" ||
-				inherited.continuity === "notes-and-compaction"
-			: inherited.contextManagement === "local" ||
-				inherited.contextManagement === "tree" ||
-				inherited.contextManagement === "remote";
-	const mode = value["contextManagement"];
-	const notes =
-		mode === "off"
-			? false
-			: mode === "local" || mode === "tree" || mode === "remote"
-				? true
-				: inheritedNotes;
-	const hybrid =
-		typeof value["hybridCompaction"] === "boolean"
-			? value["hybridCompaction"]
-			: inherited.continuity !== undefined
-				? inherited.continuity === "notes-and-compaction"
-				: inherited.hybridCompaction === true;
-	const { responsesCompaction, portableSummary, ...rest } = value;
-	const native =
-		typeof responsesCompaction === "boolean"
-			? responsesCompaction
-			: !inheritedNotes && inherited.method !== "pi";
-	const portable =
-		typeof portableSummary === "boolean"
-			? portableSummary
-			: inherited.method === "both";
-	const overridesMethod = notes
-		? typeof value["hybridCompaction"] === "boolean" ||
-			(hybrid && typeof portableSummary === "boolean")
-		: typeof responsesCompaction === "boolean" ||
-			typeof portableSummary === "boolean";
-	// Keep continuity fields for their owner; explicit methods override legacy translation.
+	const ui = isRecord(document["ui"]) ? document["ui"] : {};
+	const current = ui[TOOLKIT_STATUS_LINE_KEY];
+	const statusLine =
+		typeof current === "boolean"
+			? current
+			: current === null
+				? undefined
+				: readLegacyStatusLine(document);
+	const { statusLine: _legacyStatus, ...display } = ui;
 	return {
-		...(overridesMethod
-			? {
-					method: (notes ? hybrid : native) ? (portable ? "both" : "v2") : "pi",
-				}
-			: {}),
-		...rest,
+		...document,
+		scope: readToolkitScope(document),
+		ui: { ...display, ...(statusLine !== undefined ? { statusLine } : {}) },
 	};
+}
+
+function migrateToolDetails(ui: Record<string, unknown>, inherited: unknown) {
+	const parent = isRecord(inherited) ? inherited : {};
+	const inheritedMode = normalizeToolDetailsMode(parent["toolDetails"]);
+	const inheritedCompact = parent["compactTools"];
+	const inheritedDetails = parent["codeModeDetails"];
+	const useLegacy =
+		!inheritedMode ||
+		((inheritedCompact !== undefined || inheritedDetails !== undefined) &&
+			resolveLegacyToolDetails(inheritedCompact, inheritedDetails) ===
+				inheritedMode);
+	return resolveLegacyToolDetails(
+		ui["compactTools"] ??
+			(useLegacy
+				? inheritedCompact
+				: inheritedMode === "minimal"
+					? "minimal"
+					: "off"),
+		ui["codeModeDetails"] ??
+			(useLegacy ? inheritedDetails : inheritedMode === "preview"),
+	);
 }

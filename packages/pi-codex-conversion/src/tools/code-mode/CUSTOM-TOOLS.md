@@ -1,4 +1,4 @@
-# Code Mode custom tools
+# Custom exec tools
 
 Read this only to work on custom-tool definitions, not to call them. Do not enable bundled examples unless the user asks.
 
@@ -34,16 +34,17 @@ Optional fields:
 - `output`: reliable result contract; documentation only.
 - `args`: fixed string arguments before model input.
 - `input`: `"arg"` (default) or `"stdin"`.
+- `discovery`: set to `"empty"` if the command returns usage for `{}`. A call without arguments then sends the same JSON as `tools.name({})`.
 - `defer_loading`: defaults to `true`.
 - `yield_time_ms`: non-negative integer controlling how long `exec` initially waits when the source directly invokes this tool. It overrides the `// @exec` value and is not exposed as a model-facing argument. If one cell directly invokes several configured tools, the largest value wins.
 
-Unknown fields and invalid definitions disable only that named tool. The tool remains visible in `exec` and throws its configuration error when called, while valid custom tools and built-in Code Mode tools remain available. An invalid project-local definition still suppresses a same-named global definition rather than silently changing behavior. Invalid JavaScript identifiers and unreadable tool directories, which cannot be represented as named tools, are reported through Pi. Bare commands resolve through `PATH`; relative commands resolve from the TOML directory. JavaScript commands run with Pi's JavaScript runtime. Commands run directly without shell expansion.
+Unknown fields and invalid definitions disable only that named tool. The tool remains visible in `exec` and throws its configuration error when called, while valid custom tools and built-in exec tools remain available. An invalid project-local definition still suppresses a same-named global definition rather than silently changing behavior. Invalid JavaScript identifiers and unreadable tool directories, which cannot be represented as named tools, are reported through Pi. Bare commands resolve through `PATH`; relative commands resolve from the TOML directory. JavaScript commands run with Pi's JavaScript runtime. Commands run directly without shell expansion.
 
 ## Deferred tools
 
 Deferred tools remain callable but add no per-tool provider schema or standing usage. The synchronous `ALL_TOOLS` array includes public tools available to the cell, whether or not they appear in the standing prompt. Print `ALL_TOOLS.map(t => t.name)` for names, or find an entry by name for its full contract, including usage, schema and output metadata.
 
-Set `defer_loading = false` only for stable, frequently used tools. Promotion adds only `usage` to the system prompt; full help remains local.
+Set `defer_loading = false` only for stable, frequently used tools. Promotion adds only `usage` to the system prompt.
 
 ## Bundled examples
 
@@ -63,7 +64,7 @@ For `skills`, Pi must be launched with `--no-skills`. Keep global and repository
 
 ## Execution
 
-Every custom tool resolves to one string. String input passes through unchanged. Object and array input is JSON-encoded for the command. Commands inherit Pi's working directory, environment, permissions, and cancellation signal; the V8 JavaScript cell itself has no Node, filesystem, network, or console access.
+Every custom tool resolves to one string. String input passes through unchanged. Object and array input is JSON-encoded for the command. Commands inherit Pi's working directory, environment, permissions, and cancellation signal. In fresh JavaScript mode, cells have no Node, filesystem, network, or console access.
 
 Successful commands return trimmed stdout, then stderr when stdout is empty, then `(no output)`. Non-zero exits include stderr. Combined output is capped at 50 KiB, and cancellation terminates the delegated process group where supported.
 

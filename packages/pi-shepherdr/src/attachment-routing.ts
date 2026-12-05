@@ -66,18 +66,7 @@ export class AttachmentRouting {
 				params: remapParams(request.params, alias, link.target.agentName),
 			};
 			let result: SharedContextResult;
-			if (link.target.storage === "remote") {
-				if (child.detached?.context && !this.notes.canRead(next))
-					throw new Error(
-						"Detached checkpoints are read-only. Native history unchanged",
-					);
-				result = await this.notes.remote(
-					ctx,
-					child.detached?.context ?? link.targetNotes,
-					next,
-					signal,
-				);
-			} else if (!child.detached?.context) {
+			if (!child.detached?.context) {
 				try {
 					result = (await send(child, {
 						operation: "context",
@@ -133,18 +122,7 @@ export class AttachmentRouting {
 			};
 			const detached = detachment(ctx, owner)?.context;
 			let result: SharedContextResult;
-			if (link.controller.storage === "remote") {
-				if (detached && !this.notes.canRead(next))
-					throw new Error(
-						"Detached checkpoints are read-only. Native history unchanged",
-					);
-				result = await this.notes.remote(
-					ctx,
-					detached ?? link.controllerNotes,
-					next,
-					signal,
-				);
-			} else if (!detached) {
+			if (!detached) {
 				try {
 					result = (await requestContext(
 						owner.upstream,

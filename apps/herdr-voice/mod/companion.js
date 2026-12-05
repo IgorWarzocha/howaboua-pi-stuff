@@ -1,4 +1,5 @@
 import { appHome, readTextFile } from "herdr";
+import { PROVIDERS } from "./state.js";
 
 export async function request(path, body) {
 	let config;
@@ -79,7 +80,9 @@ export function parseStatus(data) {
 		!["idle", "connecting", "listening", "muted", "error"].includes(
 			data.phase,
 		) ||
-		![null, "grok", "gippity", "codex"].includes(data.provider) ||
+		(data.provider !== null &&
+			(typeof data.provider !== "string" ||
+				!Object.hasOwn(PROVIDERS, data.provider))) ||
 		typeof data.muted !== "boolean" ||
 		!nullableString(data.url) ||
 		!validFailure
@@ -126,10 +129,7 @@ export function parsePreparation(data, provider) {
 		typeof data?.terminal !== "string" ||
 		!data.terminal.trim() ||
 		!connect ||
-		!(
-			connect.provider === provider ||
-			(provider === "gippity" && connect.provider === "codex")
-		) ||
+		connect.provider !== provider ||
 		typeof connect.url !== "string" ||
 		!/^https:\/\/[^\s/]+/.test(connect.url) ||
 		["sshHost", "certificate", "microphone", "speaker"].some(

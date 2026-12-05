@@ -1,0 +1,94 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+	readMarkdownPrompt,
+	seedPromptTemplate,
+} from "../../shared/prompt-markdown.ts";
+import {
+	getRealtimeSystemPromptPath,
+	REALTIME_SYSTEM_PROMPT_BASENAME,
+} from "../../shared/realtime-prompt-paths.ts";
+
+const REALTIME_SYSTEM_PROMPT_CHANGELOG_BASENAME =
+	"REALTIME-SYSTEM-PROMPT-CHANGELOG.md";
+
+const CODEX_VOICE_PROMPT_VERSION_PATTERN =
+	/^\ufeff?<!-- codex-voice-prompt-version: (\d+) -->[ \t]*\r?$/gm;
+const PACKAGED_VOICE_DIR = dirname(fileURLToPath(import.meta.url));
+const CONNECTED_PI_RUNTIME_CONTRACT = `## Connected Pi runtime
+
+You have a connected Pi agent with the active session's tools and environment. Delegate requests that require tools or actions or depend on current, external, project, or session facts not already present in the conversation. Keep self-contained conversation and reasoning in voice when no unavailable state or action is required. Never claim tools or host access are unavailable; delegate and use Pi's result.`;
+
+export interface CodexVoiceSystemPromptStatus {
+	created: boolean;
+	schemaVersion?: number;
+	currentSchemaVersion: number;
+	current: boolean;
+}
+
+function getPackagedCodexVoiceSystemPromptPath(): string {
+	return join(PACKAGED_VOICE_DIR, REALTIME_SYSTEM_PROMPT_BASENAME);
+}
+
+export function getCodexVoiceSystemPromptChangelogPath(): string {
+	return join(PACKAGED_VOICE_DIR, REALTIME_SYSTEM_PROMPT_CHANGELOG_BASENAME);
+}
+
+export function prepareCodexVoiceSystemPrompt(
+	promptPath: string = getRealtimeSystemPromptPath(),
+	templatePath: string = getPackagedCodexVoiceSystemPromptPath(),
+): CodexVoiceSystemPromptStatus {
+	const template = readFileSync(templatePath, "utf8");
+	const currentSchemaVersion = readCodexVoicePromptSchemaVersion(template);
+	if (currentSchemaVersion === undefined)
+		throw new Error(
+			`Packaged Codex voice prompt at ${templatePath} must contain exactly one valid schema marker`,
+		);
+	const created = seedPromptTemplate(promptPath, template);
+	const schemaVersion = readCodexVoicePromptSchemaVersion(
+		readFileSync(promptPath, "utf8"),
+	);
+	return {
+		created,
+		...(schemaVersion === undefined ? {} : { schemaVersion }),
+		currentSchemaVersion,
+		current: schemaVersion === currentSchemaVersion,
+	};
+}
+
+export function formatCodexVoicePromptSchemaMismatch(
+	currentSchemaVersion: number,
+	promptPath: string = getRealtimeSystemPromptPath(),
+	changelogPath: string = getCodexVoiceSystemPromptChangelogPath(),
+): string {
+	return [
+		"Realtime system prompt schema mismatch.",
+		`Please ask your agent to read ${changelogPath} and migrate ${promptPath} to schema ${currentSchemaVersion}, while preserving your personal configuration.`,
+		"This extension does not do this automatically to preserve your customisations.",
+	].join("\n");
+}
+
+export function loadCodexVoiceSystemPrompt(
+	promptPath: string = getRealtimeSystemPromptPath(),
+	projectPromptPath?: string,
+): string {
+	const prompt = readMarkdownPrompt(promptPath, "Codex voice prompt", false)!;
+	const connectedPrompt = `${CONNECTED_PI_RUNTIME_CONTRACT}\n\n${prompt}`;
+	if (!projectPromptPath) return connectedPrompt;
+	const projectPrompt = readMarkdownPrompt(
+		projectPromptPath,
+		"Codex voice prompt",
+		true,
+	);
+	return projectPrompt
+		? `${connectedPrompt}\n\n# Project level instructions\n\n${projectPrompt}`
+		: connectedPrompt;
+}
+
+function readCodexVoicePromptSchemaVersion(source: string): number | undefined {
+	const matches = [...source.matchAll(CODEX_VOICE_PROMPT_VERSION_PATTERN)];
+	if (matches.length !== 1) return undefined;
+	const version = Number(matches[0]?.[1]);
+	return Number.isSafeInteger(version) ? version : undefined;
+}

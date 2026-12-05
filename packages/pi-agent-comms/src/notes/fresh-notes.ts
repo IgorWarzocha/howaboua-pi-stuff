@@ -4,7 +4,7 @@ import {
 	type SessionEntry,
 } from "@earendil-works/pi-coding-agent";
 import { NOTE_RECEIPT, type NoteReceipt, noteReceipt } from "./notes.js";
-import { isNoteWrite } from "./query-input.js";
+import { isNoteSave } from "./query-input.js";
 
 export const NESTED_NOTE_OUTCOME = "notes-compaction:nested-write:v1";
 export type NestedNoteOutcome = {
@@ -182,6 +182,7 @@ function noteEvidence(
 			Boolean(
 				receipt &&
 				receipt.origin !== "routed" &&
+				receipt.revision.mode !== "delete" &&
 				receipt.windowId === windowId &&
 				(!runId || receipt.runId === runId),
 			),
@@ -238,6 +239,7 @@ export function lastSavedGroup(
 			if (
 				receipt &&
 				receipt.origin !== "routed" &&
+				receipt.revision.mode !== "delete" &&
 				receipt.windowId === windowId &&
 				receipt.runId === runId
 			)
@@ -268,7 +270,7 @@ function completedWrites(
 ): boolean {
 	if (!receipts.length) return false;
 	const writes = calls.filter(
-		(call) => call.name === "notes" && isNoteWrite(call.arguments),
+		(call) => call.name === "notes" && isNoteSave(call.arguments),
 	);
 	let completedWrite = false;
 	for (const call of writes) {
@@ -365,7 +367,7 @@ function completedWrites(
 						(call) => !outcomes.some((item) => item.callId === call.id),
 					);
 		const untrackedWrites = uncovered.filter(
-			(call) => !call.arguments || isNoteWrite(call.arguments),
+			(call) => !call.arguments || isNoteSave(call.arguments),
 		);
 		// Pi also marks argument omission as incomplete. Notes' start/end ledger
 		// proves write completion even when that bounded record loses arguments or calls.
@@ -380,7 +382,7 @@ function completedWrites(
 		)
 			return false;
 		const nestedWrites = untrackedWrites.filter((call) =>
-			isNoteWrite(call.arguments),
+			isNoteSave(call.arguments),
 		);
 		if (
 			nestedWrites.some((call) => call.status !== "ok") ||

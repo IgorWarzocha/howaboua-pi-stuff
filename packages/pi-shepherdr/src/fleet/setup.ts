@@ -1,6 +1,7 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { CoreConnection } from "../core/backend.js";
 import { errorMessage, type MachineRuntime } from "./machine.js";
+import { PI_RECONNECT_HINT } from "./reconnect.js";
 
 /** Explicitly requested sharing/monitor readiness; fleet supplies current-selection leases. */
 export class FleetSetup {
@@ -63,7 +64,7 @@ export class FleetSetup {
 			if (!isSelected()) return;
 			runtime.contextRelayError = errorMessage(error);
 			ctx.ui.notify(
-				`Context sharing unavailable on ${name}: ${runtime.contextRelayError}\nOpen /herdr → Status to retry sharing.`,
+				`Context sharing unavailable on ${name}: ${runtime.contextRelayError}\n${PI_RECONNECT_HINT}`,
 				"warning",
 			);
 			this.refresh();
@@ -90,22 +91,27 @@ export class FleetSetup {
 		ctx: ExtensionContext | undefined,
 		isCurrent: () => boolean,
 		isRegistered: () => boolean,
-		isSelected: () => boolean,
 	): Promise<void> {
 		const monitor = runtime.monitor;
-		if (!monitor || !ctx || runtime.attempting) return;
-		runtime.attempting = true;
+		if (!monitor || !ctx || runtime.retryingSetup) return;
+		runtime.retryingSetup = true;
 		this.refresh();
 		try {
-			if (runtime.contextRelayError && runtime.client)
+			const client = runtime.client;
+			if (runtime.contextRelayError && client)
 				await this.prepareContextRelay(
 					name,
 					runtime,
-					runtime.client,
+					client,
 					ctx,
-					isSelected,
+					() => isCurrent() && isRegistered() && runtime.client === client,
 				).catch(() => {});
-			if (isCurrent() && isRegistered() && runtime.monitoringIssue)
+			if (
+				isCurrent() &&
+				isRegistered() &&
+				runtime.monitor === monitor &&
+				runtime.monitoringIssue
+			)
 				await monitor.retryMonitoring();
 		} catch (error) {
 			if (isCurrent() && isRegistered() && runtime.monitor === monitor) {
@@ -116,7 +122,7 @@ export class FleetSetup {
 			}
 		} finally {
 			if (isRegistered() && runtime.monitor === monitor)
-				delete runtime.attempting;
+				delete runtime.retryingSetup;
 			this.refresh();
 		}
 	}

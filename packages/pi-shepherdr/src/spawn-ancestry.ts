@@ -14,7 +14,7 @@ export type { SpawnAncestry } from "./ancestry-record.js";
 function rootIdentity(
 	ctx: ExtensionContext,
 	fleet: AgentFleet,
-): NativeSessionIdentity {
+): NativeSessionIdentity | undefined {
 	const ancestry = savedSpawnAncestry(ctx);
 	if (ancestry) return ancestry.root;
 	// Older workers have no machine-qualified root. Optional sharing is not proof.
@@ -35,10 +35,7 @@ function rootIdentity(
 			!!value.parentThreadId
 		);
 	});
-	if (markedWorker(ctx.sessionManager) || legacyParent)
-		throw new Error(
-			"This worker has no saved ancestry; use an exact agent target or resume it from its parent",
-		);
+	if (markedWorker(ctx.sessionManager) || legacyParent) return undefined;
 	const sessionFile = ctx.sessionManager.getSessionFile();
 	if (!sessionFile) throw new Error("Ancestry requires a saved Pi session");
 	return {
@@ -53,18 +50,20 @@ export async function prepareLaunchAncestry(
 	ctx: ExtensionContext,
 	fleet: AgentFleet,
 	signal?: AbortSignal,
-): Promise<SpawnAncestry> {
+): Promise<SpawnAncestry | undefined> {
 	signal?.throwIfAborted();
 	const sessionFile = ctx.sessionManager.getSessionFile();
 	if (!sessionFile)
 		throw new Error("Spawning requires a saved parent Pi session");
+	const root = rootIdentity(ctx, fleet);
+	if (!root) return undefined;
 	return {
 		parent: {
 			machine: fleet.localMachine(),
 			sessionId: ctx.sessionManager.getSessionId(),
 			sessionFile,
 		},
-		root: rootIdentity(ctx, fleet),
+		root,
 	};
 }
 
@@ -75,6 +74,10 @@ export async function resolveAncestryRoot(
 	signal?: AbortSignal,
 ) {
 	const root = rootIdentity(ctx, fleet);
+	if (!root)
+		throw new Error(
+			"/root is unavailable because this worker has no saved root identity; use find for an exact target",
+		);
 	const matches = [];
 	for (const entry of await fleet.snapshots(machine ?? root.machine)) {
 		if (!entry.snapshot) continue;

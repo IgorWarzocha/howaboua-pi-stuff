@@ -13,6 +13,7 @@ const OPENAI_KEYS: &[&str] = &[
     "v3AlternateVoice",
     "contextModel",
     "contextReasoning",
+    "taskDelegationModel",
     "taskDelegationReasoning",
     "webSearch",
     "autoResumeRealtime",
@@ -32,6 +33,19 @@ const GROK_KEYS: &[&str] = &[
     "speed",
     "language",
     "silenceSeconds",
+];
+const GEMINI_KEYS: &[&str] = &[
+    "voice",
+    "contextModel",
+    "languageCode",
+    "thinkingLevel",
+    "activityDetection",
+    "startOfSpeechSensitivity",
+    "endOfSpeechSensitivity",
+    "prefixPaddingMs",
+    "silenceDurationMs",
+    "activityHandling",
+    "turnCoverage",
 ];
 
 #[derive(Clone, Deserialize, Serialize, PartialEq, Eq)]
@@ -99,10 +113,10 @@ pub async fn save(loaded: &Loaded, request: Save) -> Result<Value> {
 }
 
 fn editable(provider: Provider) -> &'static [&'static str] {
-    if provider == Provider::Grok {
-        GROK_KEYS
-    } else {
-        OPENAI_KEYS
+    match provider {
+        Provider::Grok => GROK_KEYS,
+        Provider::Openai => OPENAI_KEYS,
+        Provider::Gemini => GEMINI_KEYS,
     }
 }
 
@@ -135,35 +149,38 @@ fn normalize(loaded: &Loaded, snapshot: Value) -> Result<Value> {
         "The selected host did not return a settings config; update its voice extension",
     )?;
     let keys = editable(provider);
-    ensure!(
-        source.get("model").is_some_and(Value::is_string),
-        "The selected host did not report a voice model; update its voice extension and reload settings"
-    );
+    if provider == Provider::Gemini {
+        ensure!(
+            source.get("voice").is_some_and(Value::is_string)
+                && source.get("contextModel").is_some_and(Value::is_string),
+            "The selected host did not report Gemini settings; update its voice extension and reload settings"
+        );
+    } else {
+        ensure!(
+            source.get("model").is_some_and(Value::is_string),
+            "The selected host did not report a voice model; update its voice extension and reload settings"
+        );
+    }
     let keys: Vec<_> = keys
         .iter()
         .copied()
         .filter(|key| source.contains_key(*key))
         .collect();
-    let mut config: Map<String, Value> = keys
+    let config: Map<String, Value> = keys
         .iter()
         .map(|key| ((*key).to_owned(), source[*key].clone()))
         .collect();
-    if provider != Provider::Grok
-        && let Some(model) = source.get("taskDelegationModel")
-    {
-        config.insert("taskDelegationModel".into(), model.clone());
-    }
-    let names: &[&str] = if provider == Provider::Grok {
-        &["voices", "models", "contextModels", "speeds"]
-    } else {
-        &[
+    let names: &[&str] = match provider {
+        Provider::Grok => &["voices", "models", "contextModels", "speeds"],
+        Provider::Gemini => &["contextModels"],
+        Provider::Openai => &[
             "voices",
             "voiceModels",
             "realtimeVoices",
             "contextModels",
             "contextReasoningLevels",
             "webSearchAvailable",
-        ]
+        ],
     };
     let mut catalogs: Map<String, Value> = names
         .iter()
@@ -192,7 +209,11 @@ fn normalize(loaded: &Loaded, snapshot: Value) -> Result<Value> {
         "semantics": {
             "persistence": "Saved globally on the selected host; project overrides remain unchanged",
             "runtime": "Saving does not restart a running call. Start a new call to use the saved settings. Project overrides still take precedence.",
-            "unsupported": if provider == Provider::Grok { json!(["instructions", "vad"]) } else { json!(["speed", "instructions", "vad"]) },
+            "unsupported": match provider {
+                Provider::Grok => json!(["instructions", "vad"]),
+                Provider::Gemini => json!(["speed", "instructions"]),
+                Provider::Openai => json!(["speed", "instructions", "vad"]),
+            },
         },
     }))
 }

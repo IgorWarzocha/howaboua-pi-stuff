@@ -86,15 +86,9 @@ function discover() {
 
 async function settings() {
 	const request = JSON.parse(process.argv[1]);
-	const names = {
-		codex: "@howaboua/pi-codex-conversion",
-		gippity: "@howaboua/pi-gippity-control",
-		grok: "@howaboua/pi-grok-realtime",
-	};
-	const name = Object.hasOwn(names, request.provider)
-		? names[request.provider]
-		: undefined;
-	if (!name) throw new Error("Choose a supported voice extension");
+	if (!["openai", "grok", "gemini"].includes(request.provider))
+		throw new Error("Choose a supported voice provider");
+	const name = "@howaboua/pi-live-voice";
 	const { agentDir, models, packageRoots } = discover();
 	const roots = new Set();
 	for (const root of packageRoots) {
@@ -149,6 +143,7 @@ async function settings() {
 	const result = await hostSettings({
 		agentDir,
 		models,
+		provider: request.provider,
 		...(request.patch
 			? { patch: request.patch, identity: request.identity }
 			: {}),

@@ -1,9 +1,0 @@
-- Current Pi runs local tools, xAI optional native search. No Grok Bot harness/agent relay. `docs/tools.md` contract. Per-call Pi bus collection. Speech interruptions don't undo actions.
-- `credentials.ts` matches active xAI auth. Save checks offline status and `isUsingOAuth`. Start also checks resolved source. Pi cannot select inactive credentials. `apiKey`: bearer access, not login type. No credentials in native/LAN audio.
-- `session/turns.ts` retire/continue, `session/playback.ts` render drains, `call/lifecycle.ts` call/audio replacement. Socket resume retains audio ownership. Controls arbitrate voice/dictation. Idle user kickoff for full preparation.
-- Handoff Stop cancels startup, retains link. Mark audio for preservation before abort. Shutdown closes link. Cancel LAN startup before awaiting queue.
-- xAI VAD cancels interruptions, sometimes no `response.done`. Retire on `speech_started`. Ignore late completion ownership. No second `response.cancel`.
-- Pi updates via Grok Bot seeded function-call/output pair, no system items/prompt mutation. Send full tools, voice/audio config and Pi state.
-- Continue after all results, active responses finish and playback drains. Quiet receipt awaits continuation even if turn spoke. Reconsider after existing post-drain silence interval, not immediately.
-- Disposable offline probes. Separate approval for live voice, mic, LAN, account mint or RPC.
-- Caps on audio, text, context, timeout or settings need concrete Grok Bot provenance. Wire/platform validation separate from product limits. Don't inherit harness limits in task handler.

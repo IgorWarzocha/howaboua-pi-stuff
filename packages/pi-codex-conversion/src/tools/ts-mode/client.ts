@@ -75,15 +75,15 @@ export class TsNotebookClient implements CodeModeExecutionClient {
 			)
 		)
 			throw new Error(
-				`TS Notebook is unavailable on ${process.platform}/${process.arch}. Choose Code. TS Notebook supports Linux and macOS x64/arm64, and Windows x64.`,
+				`TypeScript notebook execution is unavailable on ${process.platform}/${process.arch}. Ask the user to check the runtime configuration.`,
 			);
 		if (process.versions["bun"])
 			throw new Error(
-				"TS Notebook requires a Node.js Pi host. Start Pi with Node.js or choose Code.",
+				"TypeScript notebook execution cannot start in this host runtime. Ask the user to check the runtime configuration.",
 			);
 		if (!Number.isSafeInteger(options.maxHeapMiB) || options.maxHeapMiB < 128)
 			throw new Error(
-				"TS Notebook requires at least 128 MiB. Increase notebook.maxHeapMiB before selecting TS Notebook. Half is reserved for live execution and half for up to four isolated cells.",
+				"TypeScript notebook execution needs a larger memory limit. Ask the user to increase the notebook memory limit.",
 			);
 		this.options = options;
 		this.delegate = new CodeModeDelegateRuntime(
@@ -144,7 +144,7 @@ export class TsNotebookClient implements CodeModeExecutionClient {
 		const isolated = parsed.isolated === true;
 		if (!isolated && this.kernel.unavailable)
 			throw new Error(
-				"TS kernel stopped. Restore the last durable checkpoint with notebook restart. Live-only values and later changes are lost.",
+				"Notebook session stopped. Restore the last durable checkpoint with notebook restart. Live-only values and later changes are lost.",
 			);
 		this.latestTools = tools;
 		const cell = new RuntimeCell({
@@ -390,7 +390,7 @@ export class TsNotebookClient implements CodeModeExecutionClient {
 					cell.emit([
 						{
 							type: "input_text",
-							text: `Isolated result saved as ${name}. Live notebook unchanged. Loading the candidate replaces the live kernel and discards live-only values and later changes.`,
+							text: `Isolated result saved as ${name}. Live notebook unchanged. Loading the candidate replaces the live session and discards live-only values and later changes.`,
 						},
 					]);
 					return;
@@ -441,7 +441,7 @@ export class TsNotebookClient implements CodeModeExecutionClient {
 		} catch (error) {
 			const recovery =
 				execution.worker || (!execution.isolated && this.kernel.unavailable)
-					? `${execution.isolated ? "Isolated state was not adopted." : this.kernel.unavailable ? "Live kernel stopped. Live-only values and changes since the last durable checkpoint lost. Restore it with notebook restart." : "Earlier live mutations may remain; no rollback occurred. Continue inspecting the live notebook, or restart from its last durable checkpoint."} Tool and file effects were not rolled back.`
+					? `${execution.isolated ? "Isolated state was not adopted." : this.kernel.unavailable ? "Notebook session stopped. Live-only values and changes since the last durable checkpoint lost. Restore it with notebook restart." : "Earlier live mutations may remain; no rollback occurred. Continue inspecting the live notebook, or restart from its last durable checkpoint."} Tool and file effects were not rolled back.`
 					: "Cell did not execute. No tool calls or file writes. Fix the error and retry.";
 			cell.errorText = `${error instanceof Error ? error.message : String(error)}\n${recovery}`;
 		} finally {
@@ -465,7 +465,7 @@ export class TsNotebookClient implements CodeModeExecutionClient {
 	): Promise<PortableCapture> {
 		if (this.kernel.unavailable)
 			throw new Error(
-				"The TS live kernel stopped; use notebook restart to restore the last durable checkpoint",
+				"The live notebook session stopped; use notebook restart to restore the last durable checkpoint",
 			);
 		if (!this.kernel.hasWorker && !bindings)
 			return { state: this.durable, skipped: [] };

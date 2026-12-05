@@ -9,9 +9,8 @@ export function layoutWidth(width) {
 	return width / layoutScale();
 }
 export function icon(name, size = 15) {
-	return svg("mods/proactive/icons/" + name + ".svg")
-		.size(size)
-		.flex_none();
+	const folder = name === "settings" ? "workspace-chrome" : "proactive/icons";
+	return svg(`mods/${folder}/${name}.svg`).size(size).flex_none();
 }
 export function iconButton(
 	id,

@@ -126,6 +126,6 @@ export function parseSingleJsonLine<T>(stdout: string, label: string): T {
 		.split("\n")
 		.findLast((line) => line.trimStart().startsWith("{"));
 	if (!jsonLine)
-		throw new Error(`${label} did not return structured JSON output`);
+		throw new Error(`${label} failed due to an internal tool error`);
 	return JSON.parse(jsonLine) as T;
 }

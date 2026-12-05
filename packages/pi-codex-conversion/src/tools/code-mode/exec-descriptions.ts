@@ -3,7 +3,7 @@ const JS_CELL_DESCRIPTION =
 
 export const EXEC_DESCRIPTION = `${JS_CELL_DESCRIPTION}
 Optional // @exec: {"yield_time_ms": 10000, "max_output_tokens": 1000}; defaults=30000ms/10000tokens
-Bare values discarded; globals: tools, image, generatedImage, store, load, exit, setTimeout, clearTimeout, ALL_TOOLS; content(value)→emit MCP text/images in order; text(value)→print serialized output; notify(value)→emit; both→undefined`;
+Bare values discarded; globals: tools, image, generatedImage, store, load, exit, setTimeout, clearTimeout, ALL_TOOLS; content(value)→emit MCP text/images in order; text(value)→print serialized output; notify(value)→emit; all→undefined`;
 
 export const ISOLATED_EXEC_GUIDANCE =
 	'Concurrent isolated: // @exec: {"isolated":true}; last checkpoint; shared vars unchanged';

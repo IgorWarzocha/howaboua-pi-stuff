@@ -42,14 +42,17 @@ export class CoreRemoteTransport {
 	private readonly socketPath: string;
 	private readonly machine: CoreMachine;
 	private readonly onNotice: (message: string) => void;
+	private readonly onLoss: (error: Error) => void;
 	constructor(
 		socketPath: string,
 		machine: CoreMachine,
 		onNotice: (message: string) => void = () => {},
+		onLoss: (error: Error) => void = () => {},
 	) {
 		this.socketPath = socketPath;
 		this.machine = machine;
 		this.onNotice = onNotice;
+		this.onLoss = onLoss;
 		this.relay = new ContextRelay(
 			(message) => this.send(message),
 			() => !!this.ended,
@@ -294,7 +297,10 @@ export class CoreRemoteTransport {
 				if (this.route && relayOwners.get(this.route) === this)
 					relayOwners.delete(this.route);
 			});
-		if (error) this.relayFailure?.(error);
+		if (error) {
+			this.onLoss(error);
+			this.relayFailure?.(error);
+		}
 		return this.closing;
 	}
 }

@@ -6,8 +6,8 @@ import type {
 	SharedContextRequest,
 	SharedContextResult,
 } from "@howaboua/pi-agent-comms/context-sharing";
-import { attachmentOwner, attachmentRoutes } from "./attachment-protocol.js";
 import type { AgentBoard } from "./board/host.js";
+import { discoverCodexAgentRelationships } from "@howaboua/pi-codex-wire/agent-relationship";
 import type { AgentFleet } from "./fleet/index.js";
 import { connectNotesContextSharing } from "./notes-discovery.js";
 import {
@@ -26,37 +26,12 @@ export async function registerSharedAgentContext(
 	const connection = connectNotesContextSharing(pi, () => {
 		if (started) connectRoutes();
 	});
-	let relationships:
-		| ReturnType<
-				(typeof import("@howaboua/pi-codex-conversion/agent-relationship"))["connectCodexAgentRelationships"]
-		  >
-		| undefined;
-	try {
-		const relationshipApi =
-			await import("@howaboua/pi-codex-conversion/agent-relationship");
-		relationships = relationshipApi.connectCodexAgentRelationships(pi);
-	} catch (error) {
-		const failure = error as { code?: string; message?: string };
-		if (
-			!(
-				(failure.code === "ERR_MODULE_NOT_FOUND" ||
-					failure.code === "MODULE_NOT_FOUND" ||
-					failure.code === "ERR_PACKAGE_PATH_NOT_EXPORTED") &&
-				failure.message?.includes("pi-codex-conversion")
-			)
-		)
-			throw error;
-	}
 	const notes = () =>
 		connection?.service?.registerSavedSessionLoader
 			? connection.service
 			: undefined;
-	const shared = new SharedAgentContext(
-		pi,
-		fleet,
-		notes,
-		board,
-		() => relationships?.service,
+	const shared = new SharedAgentContext(pi, fleet, notes, board, () =>
+		discoverCodexAgentRelationships(pi),
 	);
 	let close: (() => Promise<void>) | undefined;
 	let unregister: (() => void) | undefined;
@@ -90,29 +65,17 @@ export async function registerSharedAgentContext(
 			savedContextLoader(fleet),
 		);
 		unregister = notes()?.registerRouter(
-			Object.assign(
-				async (
-					context: ExtensionContext,
-					request: SharedContextRequest,
-					signal?: AbortSignal,
-				) => {
-					return shared.handle(
-						context,
-						{ operation: "context", request, visited: [] },
-						signal,
-					) as Promise<SharedContextResult>;
-				},
-				{
-					requiresRemoteScope: (context: ExtensionContext) =>
-						attachmentOwner(context)?.context?.controller.storage ===
-							"remote" ||
-						attachmentRoutes(context).some(
-							(route) =>
-								route.phase === "ready" &&
-								route.plan.context?.target.storage === "remote",
-						),
-				},
-			),
+			async (
+				context: ExtensionContext,
+				request: SharedContextRequest,
+				signal?: AbortSignal,
+			) => {
+				return shared.handle(
+					context,
+					{ operation: "context", request, visited: [] },
+					signal,
+				) as Promise<SharedContextResult>;
+			},
 		);
 	};
 	pi.on("session_start", async () => {
@@ -131,7 +94,6 @@ export async function registerSharedAgentContext(
 		unregisterSaved?.();
 		await close?.();
 		connection?.dispose();
-		relationships?.dispose();
 	});
 	fleet.setContextRelay(
 		(ctx, request, signal) => shared.handle(ctx, request, signal),

@@ -1,0 +1,122 @@
+name: Build OpenAI voice binaries
+
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths:
+      - 'packages/pi-live-voice/src/providers/openai/rust/**'
+      - 'packages/pi-live-voice/scripts/build-openai-voice-helper.mjs'
+      - '.github/workflows/openai-voice-binaries.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: ${{ matrix.platform_arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Preserve the glibc baseline of the shipped Linux binaries.
+          - os: ubuntu-24.04
+            platform_arch: linux-x64
+          - os: ubuntu-24.04-arm
+            platform_arch: linux-arm64
+          - os: macos-latest
+            platform_arch: darwin-x64
+            rust_target: x86_64-apple-darwin
+          - os: macos-latest
+            platform_arch: darwin-arm64
+          - os: windows-latest
+            platform_arch: win32-x64
+          - os: windows-11-arm
+            platform_arch: win32-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          target: ${{ matrix.rust_target }}
+          cache-workspaces: packages/pi-live-voice/src/providers/openai/rust
+          cache-key: ${{ matrix.platform_arch }}
+      - name: Install Linux audio headers
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      - name: Build OpenAI voice helper
+        working-directory: packages/pi-live-voice
+        env:
+          CMAKE_POLICY_VERSION_MINIMUM: '3.5'
+          RUST_TARGET: ${{ matrix.rust_target }}
+        run: node scripts/build-openai-voice-helper.mjs
+      - name: Prepare platform artifact
+        shell: bash
+        run: |
+          mkdir -p voice-artifact/${{ matrix.platform_arch }}
+          cp packages/pi-live-voice/src/providers/openai/bin/${{ matrix.platform_arch }}/pi-codex-voice${{ runner.os == 'Windows' && '.exe' || '' }} voice-artifact/${{ matrix.platform_arch }}/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: openai-voice-${{ matrix.platform_arch }}
+          path: voice-artifact/
+          if-no-files-found: error
+
+  bundle:
+    name: Commit bundled binaries
+    needs: build
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          ref: ${{ github.ref }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: openai-voice-*
+          merge-multiple: true
+          path: packages/pi-live-voice/src/providers/openai/bin
+      - name: Commit bundled binaries
+        env:
+          BUILT_SHA: ${{ github.sha }}
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: |
+          check_fresh() {
+            if ! git merge-base --is-ancestor "$BUILT_SHA" "$1"; then
+              echo "::error::Branch history changed during the voice build; rerun on the current head."
+              exit 1
+            fi
+            if ! git diff --quiet "$BUILT_SHA" "$1" -- packages/pi-live-voice/src/providers/openai/rust packages/pi-live-voice/scripts/build-openai-voice-helper.mjs; then
+              echo "::error::Voice helper sources changed during the build; refusing to bundle stale binaries."
+              exit 1
+            fi
+          }
+          check_fresh HEAD
+          find packages/pi-live-voice/src/providers/openai/bin -type f -name pi-codex-voice -exec chmod 755 {} +
+          git add packages/pi-live-voice/src/providers/openai/bin
+          if git diff --cached --quiet; then
+            echo "No bundled binary changes."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Bundle OpenAI voice binaries"
+          for attempt in 1 2 3 4; do
+            if git push origin "HEAD:$BRANCH_NAME"; then
+              exit 0
+            fi
+            git fetch origin "$BRANCH_NAME"
+            check_fresh FETCH_HEAD
+            git rebase FETCH_HEAD
+          done
+          echo "::error::Failed to push bundled OpenAI voice binaries after concurrent updates."
+          exit 1

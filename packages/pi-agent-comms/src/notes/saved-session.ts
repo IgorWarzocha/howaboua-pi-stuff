@@ -48,9 +48,7 @@ export function validateSavedNotesSession(value: unknown): SavedNotesSession {
 	for (const entry of [...value.entries, ...value.branch]) {
 		if (
 			entry.type === "custom" &&
-			(!("customType" in entry) ||
-				typeof entry.customType !== "string" ||
-				!("data" in entry))
+			(!("customType" in entry) || typeof entry.customType !== "string")
 		)
 			throw new Error("Invalid saved session custom record");
 		if (
@@ -61,7 +59,7 @@ export function validateSavedNotesSession(value: unknown): SavedNotesSession {
 		)
 			throw new Error("Invalid saved session message record");
 	}
-	// The same persisted entry envelope is accepted by the Node reader. Feature readers
-	// validate their own custom data, including ownership and note receipts.
+	// Pi custom entries may omit data. Feature readers validate their own payloads,
+	// including ownership and note receipts.
 	return value as SavedNotesSession;
 }

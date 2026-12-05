@@ -5,7 +5,7 @@ import type {
 import { compile } from "@earendil-works/pi-schema";
 import { type JsonObject, validateToolArguments } from "@earendil-works/pi-ai";
 import { runCodeModeToolWithHooks } from "../../tools/code-mode/nested-tool-completion.ts";
-import { opaqueToolOutputsFromDetails } from "../../providers/openai-responses/native-items.ts";
+import { opaqueToolOutputsFromDetails } from "../../tools/code-mode/protected-output.ts";
 import type {
 	ProgrammaticCodeModeToolDefinition,
 	CodeModeToolIdentity,

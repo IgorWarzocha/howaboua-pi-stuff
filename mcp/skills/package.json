@@ -1,0 +1,57 @@
+{
+  "name": "@howaboua/better-skills",
+  "version": "0.0.1",
+  "description": "Progressive skill discovery over MCP and the command line.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/IgorWarzocha/howaboua-agent-stuff.git",
+    "directory": "mcp/skills"
+  },
+  "files": [
+    "dist",
+    "src/catalog.ts",
+    "src/discovery.ts",
+    "src/skill-document.ts",
+    "src/skill-package.ts",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "bin": {
+    "better-skills": "./dist/cli.js"
+  },
+  "exports": {
+    "./catalog": {
+      "types": "./src/catalog.ts",
+      "bun": "./src/catalog.ts",
+      "default": "./dist/catalog.js"
+    },
+    "./discovery": {
+      "types": "./src/discovery.ts",
+      "bun": "./src/discovery.ts",
+      "default": "./dist/discovery.js"
+    }
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check": "bun run lint && bun run typecheck",
+    "lint": "bun run format:check && oxlint --type-aware",
+    "typecheck": "tsrs --noEmit",
+    "prepack": "bun run check && bun run build",
+    "pack:dry": "npm pack --dry-run",
+    "format:check": "oxfmt --check '**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,json,jsonc,json5,css}' '!dist/**'"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@earendil-works/pi-schema": "1.8.0",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "yaml": "2.9.1"
+  }
+}

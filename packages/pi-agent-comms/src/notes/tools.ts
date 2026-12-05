@@ -114,7 +114,7 @@ export function createTools(
 		{
 			name: "history",
 			label: "history",
-			description: "Search past chat",
+			description: "Search or read past conversation. {}→actions+args",
 			parameters: HISTORY_SCHEMA,
 			prepareArguments(args) {
 				return prepareHistoryArguments(args);

@@ -13,7 +13,6 @@ import { START_PLACEMENTS } from "./launch.js";
 import { loadAgentProfileBlocking } from "./profiles.js";
 
 const ACTIONS = [
-	"help",
 	"list",
 	"find",
 	"focus",
@@ -30,7 +29,6 @@ const SHARING_OPERATIONS = ["attach", "detach"] as const;
 const SHARING_SCOPES = ["context", "board", "both"] as const;
 
 const ACTION_FIELDS: Record<(typeof ACTIONS)[number], ReadonlySet<string>> = {
-	help: new Set(["action", "commands", "target", "machine"]),
 	list: new Set(["action", "machine"]),
 	find: new Set(["action", "machine", "query", "status"]),
 	focus: new Set(["action", "machine", "target", "voice", "handoff"]),
@@ -54,19 +52,18 @@ const ACTION_FIELDS: Record<(typeof ACTIONS)[number], ReadonlySet<string>> = {
 	read: new Set(["action", "machine", "target", "source", "lines"]),
 	reply: new Set(["action", "machine", "target", "extension", "id", "message"]),
 };
+const targetFields = { target: opt(str()), machine: opt(str()) };
+const commandsFlag = { ...lit(true), type: "boolean" } as const;
+const AgentCommands = obj({ ...targetFields, commands: commandsFlag });
+const checkAgentCommands = compile(AgentCommands).check;
 const AgentsRequest = obj({
 	action: {
 		...oneOf(ACTIONS),
 		type: "string",
 	},
-	commands: opt({
-		...lit(true),
-		type: "boolean",
-	}),
-	machine: opt(str()),
+	...targetFields,
 	voice: opt(bool()),
 	handoff: opt(str()),
-	target: opt(str()),
 	agent_type: opt(str()),
 	name: opt(
 		str({
@@ -82,7 +79,7 @@ const AgentsRequest = obj({
 	cwd: opt(str()),
 	message: opt(str()),
 	task: opt(str()),
-	wait: opt({ ...lit(true), type: "boolean" }),
+	wait: opt(bool()),
 	base: opt(str({ description: "Review base branch" })),
 	blocking: opt(
 		bool({
@@ -115,12 +112,8 @@ export const AgentsParameters = {
 				...oneOf(ACTIONS),
 				type: "string",
 			}),
-			commands: opt({
-				...lit(true),
-				type: "boolean",
-			}),
-			target: opt(str()),
-			machine: opt(str()),
+			commands: opt(commandsFlag),
+			...targetFields,
 		},
 		{ open: true },
 	),
@@ -138,6 +131,10 @@ export type AgentsParams = AgentRequest &
 		| { action: Exclude<AgentRequest["action"], "watch" | "sharing"> }
 	);
 export type AgentsToolParams = Static<typeof AgentsParameters>;
+export type AgentsToolRequest =
+	| (AgentsParams & { commands?: never })
+	| (Static<typeof AgentCommands> & { action?: never })
+	| { action?: never; commands?: never; target?: never; machine?: never };
 
 export function requiredAgentField(
 	value: string | undefined,
@@ -147,40 +144,55 @@ export function requiredAgentField(
 	return value.trim();
 }
 
-export function parseAgentsRequest(input: unknown): AgentsParams {
-	if (input === undefined) return { action: "help" };
+export function parseAgentsRequest(input: unknown): AgentsToolRequest {
+	if (input === undefined) return {};
 	let value = input;
 	if (typeof input === "string") {
 		const text = input.trim();
 		if (!text)
-			throw new Error('agents request must be "help" or a JSON object');
-		if (text === "help") return { action: "help" };
+			throw new Error("agents request must be a JSON object; {}→actions+args");
 		try {
 			value = JSON.parse(text);
 		} catch (error) {
 			throw new Error(
-				`agents request must be "help" or valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+				`agents request must be valid JSON: ${error instanceof Error ? error.message : String(error)}`,
 			);
 		}
 	}
 	if (typeof value !== "object" || value === null || Array.isArray(value)) {
 		throw new Error("agents request must be a JSON object");
 	}
-	if (Object.keys(value).length === 0) return { action: "help" };
-	let request = value as Record<string, unknown>;
-	if (!("action" in request) && request["commands"] === true)
-		request = { ...request, action: "help" };
+	if (Object.keys(value).length === 0) return {};
+	const request = value as Record<string, unknown>;
+	if (!("action" in request)) {
+		if (request["commands"] === true) {
+			if (!checkAgentCommands(request))
+				throw new Error(
+					"Invalid command discovery request; use commands:true with optional target and machine",
+				);
+			if ("machine" in request && !("target" in request))
+				throw new Error(
+					"machine requires target for command discovery; omit both for this session",
+				);
+			return request;
+		}
+		throw new Error(
+			"action is required." +
+				("target" in request && ("message" in request || "task" in request)
+					? ' To send a message or task, use action: "send".'
+					: "") +
+				" {}→actions+args.",
+		);
+	}
 	const action = request["action"];
 	if (typeof action !== "string" || !Object.hasOwn(ACTION_FIELDS, action)) {
-		throw new Error(
-			"Unknown agents action. Call agents with {} for current actions and fields",
-		);
+		throw new Error("Unknown agents action; {}→actions+args");
 	}
 	const fields = ACTION_FIELDS[action as (typeof ACTIONS)[number]];
 	const unknown = Object.keys(request).filter((key) => !fields.has(key));
 	if (unknown.length > 0) {
 		throw new Error(
-			`Unknown ${action} field(s): ${unknown.join(", ")}. Call agents with {} for valid fields`,
+			`Unknown ${action} args: ${unknown.join(", ")}; {}→actions+args`,
 		);
 	}
 	if (action === "send") {
@@ -188,8 +200,6 @@ export function parseAgentsRequest(input: unknown): AgentsParams {
 			throw new Error("send requires exactly one of message or task");
 		if ("wait" in request && !("task" in request))
 			throw new Error("wait requires task");
-		if ("wait" in request && request["wait"] !== true)
-			throw new Error("Use wait: true to wait for the task, or omit wait");
 	}
 	if (action === "watch" && typeof request["enabled"] !== "boolean")
 		throw new Error("watch requires enabled: true or false");
@@ -202,16 +212,6 @@ export function parseAgentsRequest(input: unknown): AgentsParams {
 	)
 		throw new Error(
 			"sharing requires operation: attach or detach, and scope: context, board or both",
-		);
-	if (
-		action === "help" &&
-		request["commands"] !== true &&
-		("target" in request || "machine" in request)
-	)
-		throw new Error("target and machine require commands:true for help");
-	if (action === "help" && "machine" in request && !("target" in request))
-		throw new Error(
-			"machine requires target for command discovery; omit both for this session",
 		);
 	if (action === "reply") {
 		for (const field of ["extension", "id", "target"]) {
@@ -229,9 +229,7 @@ export function parseAgentsRequest(input: unknown): AgentsParams {
 		throw new Error(`read source must be one of: ${READ_SOURCES.join(", ")}`);
 	}
 	if (!checkAgentsRequest(request)) {
-		throw new Error(
-			`invalid ${action} request; call agents help for its contract`,
-		);
+		throw new Error(`invalid ${action} request; {}→actions+args`);
 	}
 	return request as AgentsParams;
 }

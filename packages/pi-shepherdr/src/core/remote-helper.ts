@@ -58,6 +58,7 @@ async function sources() {
 		helper,
 		core,
 		contextHost,
+		savedHistoryTransfer,
 		peer,
 		session,
 		watch,
@@ -72,6 +73,7 @@ async function sources() {
 		read("./remote-service.mjs"),
 		read("./helper-core.mjs"),
 		read("./helper-context.mjs"),
+		read("./saved-history-transfer.mjs"),
 		read("../remote/shepherdr-peer.mjs"),
 		read("../remote/shepherdr-session.mjs"),
 		read("../remote/shepherdr-session-watch.mjs"),
@@ -107,7 +109,12 @@ async function sources() {
 		modules: {
 			...(savedSession ? { savedSession } : {}),
 			...(savedSessionIndex ? { savedSessionIndex } : {}),
-			helper: moduleUrl(helper),
+			helper: moduleUrl(
+				helper.replace(
+					'"./saved-history-transfer.mjs"',
+					JSON.stringify(moduleUrl(savedHistoryTransfer)),
+				),
+			),
 			core: moduleUrl(core),
 			contextHost: moduleUrl(contextHost),
 			peer: peerUrl,

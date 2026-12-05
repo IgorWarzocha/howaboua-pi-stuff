@@ -5,7 +5,7 @@ description: "Read for changes to Pi prompt assembly, tool activation, or Codex 
 
 Discover and load an applicable general prompt caching skill before cache-sensitive work.
 
-Run live Codex cache experiments over WebSockets with PCC's current request construction and connection lifecycle. Verify the actual transport and report fallback separately. Use SSE only for explicit SSE or fallback investigations, never as a substitute for WebSocket evidence.
+Run live Codex cache experiments over WebSockets with Pi Codex Provider's current request construction and connection lifecycle. Verify the actual transport and report fallback separately. Use SSE only for explicit SSE or fallback investigations, never as a substitute for WebSocket evidence.
 
 For a reported miss or suspicious model, prewarm, keepalive, replay, or compaction transition, also load an applicable agent-session diagnostics skill and read `references/cache-investigation.md`.
 

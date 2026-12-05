@@ -6,14 +6,17 @@ import {
 import {
 	Key,
 	matchesKey,
+	type SettingItem,
 	SettingsList,
 	truncateToWidth,
 	wrapTextWithAnsi,
 } from "@earendil-works/pi-tui";
 import {
+	type BoardMode,
 	type BoardScope,
 	readBoardSummaryConfig,
 	resolveBoardSummaryModel,
+	resolvePiBoardServer,
 	writeBoardSummarySelection,
 } from "../config.js";
 import { requestBoardConsolidation } from "../consolidation.js";
@@ -21,6 +24,18 @@ import { binding } from "../identity.js";
 import type { BoardRuntime } from "../runtime/coordinator.js";
 
 type Action = { id: string; value: string } | "close" | "notes";
+
+const modeLabels: Record<BoardMode, string> = {
+	off: "Off",
+	on: "Native Pi",
+	server: "Server",
+};
+
+function labelToMode(value: string): BoardMode {
+	if (value === "Native Pi") return "on";
+	if (value === "Server") return "server";
+	return "off";
+}
 
 export async function openBoardSettings(
 	pi: ExtensionAPI,
@@ -33,59 +48,68 @@ export async function openBoardSettings(
 		return;
 	}
 	let scope: BoardScope = "session";
-	let selected = "enabled";
+	let selected = "mode";
 	const sessionId = ctx.sessionManager.getSessionId();
 	while (true) {
 		try {
+			const mode = board.mode(ctx);
 			const config = readBoardSummaryConfig(ctx.cwd);
+			const items: SettingItem[] = [
+				{
+					id: "mode",
+					label: "Mode",
+					description:
+						"Off, Native Pi (local SQLite owner), or Server (shared HTTP Board server).",
+					currentValue: modeLabels[mode],
+					values: ["Off", "Native Pi", "Server"],
+				},
+				{
+					id: "scope",
+					label: "Scope",
+					description: "Where the next Mode change applies.",
+					currentValue: scope,
+					values: ["session", "folder", "global"],
+				},
+			];
+			if (mode === "on") {
+				items.push(
+					{
+						id: "automatic",
+						label: "Automatic summaries",
+						description:
+							"Summarise threads when they are closed. Applies globally and uses model quota.",
+						currentValue: config.automatic ? "on" : "off",
+						values: ["off", "on"],
+					},
+					{
+						id: "model",
+						label: "Summary model",
+						description:
+							"Choose Luna or set a custom model in the global Board config.",
+						currentValue: config.selection === "luna" ? "Luna" : "Custom",
+						values: ["Luna", "Custom"],
+					},
+					{
+						id: "consolidate",
+						label: "Consolidate one-off threads",
+						description:
+							"Ask this session’s agent to move related single-post threads into existing threads without closing threads or deleting posts. Run from the idle root session.",
+						currentValue: "select…",
+						values: ["select…", "run…"],
+					},
+				);
+			}
+			items.push({
+				id: "viewer",
+				label: mode === "server" ? "Open web viewer" : "Open viewer",
+				currentValue: "select…",
+				values: ["select…", "open…"],
+			});
+
 			const action = await ctx.ui.custom<Action>((tui, theme, _kb, done) => {
 				const list = new SettingsList(
-					[
-						{
-							id: "enabled",
-							label: "Enabled",
-							currentValue: board.enabled(ctx) ? "On" : "Off",
-							values: ["Off", "On"],
-						},
-						{
-							id: "scope",
-							label: "Scope",
-							description: "Where the next Enabled change applies.",
-							currentValue: scope,
-							values: ["session", "folder", "global"],
-						},
-						{
-							id: "automatic",
-							label: "Automatic summaries",
-							description:
-								"Summarise threads when they are closed. Applies globally and uses model quota.",
-							currentValue: config.automatic ? "on" : "off",
-							values: ["off", "on"],
-						},
-						{
-							id: "model",
-							label: "Summary model",
-							description:
-								"Choose Luna or set a custom model in the global Board config.",
-							currentValue: config.selection === "luna" ? "Luna" : "Custom",
-							values: ["Luna", "Custom"],
-						},
-						{
-							id: "consolidate",
-							label: "Consolidate one-off threads",
-							description:
-								"Ask this session’s agent to move related single-post threads into existing threads without closing threads or deleting posts. Run from the idle root session.",
-							currentValue: "select…",
-							values: ["select…", "run…"],
-						},
-						{
-							id: "viewer",
-							label: "Open viewer",
-							currentValue: "select…",
-							values: ["select…", "open…"],
-						},
-					],
-					6,
+					items,
+					items.length,
 					getSettingsListTheme(),
 					(id, value) => done({ id, value }),
 					() => done("close"),
@@ -145,8 +169,8 @@ export async function openBoardSettings(
 			}
 			if (binding(ctx).upstream)
 				throw new Error("Change Board settings in the owning root session");
-			if (action.id === "enabled")
-				await board.setSetting(ctx, scope, action.value === "On");
+			if (action.id === "mode")
+				await board.setMode(ctx, scope, labelToMode(action.value));
 			else if (action.id === "automatic")
 				board.setAutomaticSummaries(ctx, action.value === "on");
 			else if (action.id === "model") {
@@ -173,6 +197,24 @@ export async function openBoardSettings(
 				requestBoardConsolidation(pi, ctx);
 				return;
 			} else if (action.id === "viewer") {
+				if (mode === "server") {
+					const server = resolvePiBoardServer(ctx.sessionManager.getCwd());
+					if (!server)
+						throw new Error(
+							"Comms server is not configured. Run `agent-comms setup`.",
+						);
+					const fragment = new URLSearchParams();
+					if (server.token) fragment.set("view", server.token);
+					if (server.boardId) fragment.set("board", server.boardId);
+					const hash = fragment.toString();
+					const { openBoardUrl } = await import("../viewer/index.js");
+					await openBoardUrl(
+						pi,
+						ctx,
+						`${server.url}/${hash ? `#${hash}` : ""}`,
+					);
+					continue;
+				}
 				const { openBoardViewer } = await import("../viewer/index.js");
 				await openBoardViewer(pi, ctx, (context, sessionName) => {
 					const own = binding(context);

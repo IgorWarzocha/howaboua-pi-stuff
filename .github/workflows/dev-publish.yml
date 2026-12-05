@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
-          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
       - uses: oven-sh/setup-bun@v2
       - name: Validate preview target
         run: node scripts/prepare-preview-release.mjs
@@ -35,7 +35,6 @@ jobs:
       - name: Publish selected package only
         working-directory: ${{ steps.preview.outputs.directory }}
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           PREVIEW_TAG: ${{ steps.preview.outputs.tag }}
         # Preserve the package's prepublishOnly/prepack checks and build hooks.
         run: npm publish --tag "$PREVIEW_TAG" --provenance --access public
@@ -43,7 +42,12 @@ jobs:
         env:
           PACKAGE_NAME: ${{ steps.preview.outputs.name }}
           PACKAGE_VERSION: ${{ steps.preview.outputs.version }}
+          PACKAGE_DIRECTORY: ${{ steps.preview.outputs.directory }}
           PREVIEW_TAG: ${{ steps.preview.outputs.tag }}
         run: |
           echo "Published $PACKAGE_NAME@$PACKAGE_VERSION under @$PREVIEW_TAG" >> "$GITHUB_STEP_SUMMARY"
-          echo "Install: pi install npm:$PACKAGE_NAME@$PREVIEW_TAG" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$PACKAGE_DIRECTORY" == mcp/* ]]; then
+            echo "[Package README]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/$GITHUB_SHA/$PACKAGE_DIRECTORY)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Install: pi install npm:$PACKAGE_NAME@$PREVIEW_TAG" >> "$GITHUB_STEP_SUMMARY"
+          fi

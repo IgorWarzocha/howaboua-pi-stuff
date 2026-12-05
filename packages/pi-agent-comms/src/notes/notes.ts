@@ -3,6 +3,7 @@ import type {
 	ExtensionContext,
 	SessionEntry,
 } from "@earendil-works/pi-coding-agent";
+import { minuteTimestamp } from "../timestamps.js";
 import { isContextAgentName } from "./agent-identity.js";
 import type { NoteSnapshotData } from "./bridge.js";
 import { canonicalPath } from "./note-query.js";
@@ -11,7 +12,6 @@ import { type NoteRevision, NotesStore, type SessionRef } from "./store.js";
 export { normalizeNoteParams, readNotes } from "./note-query.js";
 
 export const NOTE_RECEIPT = "notes-compaction:note:v1";
-export const CACHE_RECEIPT = "notes-compaction:cache:v1";
 export interface NoteReceipt {
 	protocol: 1;
 	sessionId: string;
@@ -27,23 +27,6 @@ export function sessionRef(ctx: ExtensionContext): SessionRef {
 		id: ctx.sessionManager.getSessionId(),
 		file: ctx.sessionManager.getSessionFile(),
 	};
-}
-
-export function sourceSessionIds(ctx: ExtensionContext): string[] {
-	const ids = new Set([ctx.sessionManager.getSessionId()]);
-	for (const entry of ctx.sessionManager.getBranch())
-		if (
-			entry.type === "custom" &&
-			entry.customType === CACHE_RECEIPT &&
-			entry.data &&
-			typeof entry.data === "object" &&
-			"protocol" in entry.data &&
-			entry.data.protocol === 1 &&
-			"sessionId" in entry.data &&
-			typeof entry.data.sessionId === "string"
-		)
-			ids.add(entry.data.sessionId);
-	return [...ids];
 }
 
 export function noteReceipt(data: unknown): NoteReceipt | undefined {
@@ -66,7 +49,7 @@ export function noteReceipt(data: unknown): NoteReceipt | undefined {
 		typeof revision.id !== "string" ||
 		typeof revision.path !== "string" ||
 		typeof revision.text !== "string" ||
-		!["replace", "append"].includes(revision.mode) ||
+		!["replace", "append", "delete"].includes(revision.mode) ||
 		!Number.isFinite(revision.createdAt) ||
 		!Number.isFinite(revision.updatedAt)
 	)
@@ -75,7 +58,6 @@ export function noteReceipt(data: unknown): NoteReceipt | undefined {
 }
 
 function relativeLegacyPath(path: string): string {
-	// Legacy canonical paths use the first notes component as the agent-root boundary.
 	const components = path.split("/");
 	const boundary = components.indexOf("notes");
 	return components[0] === "" &&
@@ -95,27 +77,25 @@ function snapshotNotes(data: unknown, id: string): NoteRevision[] | undefined {
 		!Array.isArray(data.files)
 	)
 		return;
-	const result: NoteRevision[] = [];
+	const notes: NoteRevision[] = [];
 	for (const file of data.files) {
 		if (
 			!file ||
 			typeof file !== "object" ||
 			typeof file.path !== "string" ||
-			typeof file.text !== "string" ||
-			!Number.isFinite(file.createdAt) ||
-			!Number.isFinite(file.updatedAt)
+			typeof file.text !== "string"
 		)
-			return;
-		result.push({
+			continue;
+		notes.push({
 			id,
 			path: relativeLegacyPath(file.path),
 			text: file.text,
 			mode: file.operation === "local_append_overlay" ? "append" : "replace",
-			createdAt: file.createdAt,
-			updatedAt: file.updatedAt,
+			createdAt: typeof file.createdAt === "number" ? file.createdAt : 0,
+			updatedAt: typeof file.updatedAt === "number" ? file.updatedAt : 0,
 		});
 	}
-	return result;
+	return notes;
 }
 
 /** Only selected-branch receipts choose visible revisions. Sibling writes never leak. */
@@ -145,9 +125,9 @@ export function collectNotes(
 				throw new Error(
 					"A saved note could not be read. Open an intact session branch to recover it.",
 				);
-			// A fork carries the receipt even when its source session was explicitly pruned.
 			const revision = store.read(receipt.revision.id) ?? receipt.revision;
-			notes.set(revision.path, revision);
+			if (revision.mode === "delete") notes.delete(revision.path);
+			else notes.set(revision.path, revision);
 		} else if (entry.customType === "codex-context-note") {
 			const data = entry.data as
 				| {
@@ -207,14 +187,10 @@ export function exportNotesSnapshot(
 				text: note.text,
 				createdAt: note.createdAt,
 				updatedAt: note.updatedAt,
-				operation:
-					note.mode === "append" ? "local_append_overlay" : "local_replacement",
+				operation: "local_replacement" as const,
 			})),
 	};
-	if (
-		snapshot.files.some((file) => Buffer.byteLength(file.text) > 1_000_000) ||
-		Buffer.byteLength(JSON.stringify(snapshot)) > 10_000_000
-	)
+	if (Buffer.byteLength(JSON.stringify(snapshot)) > 10_000_000)
 		throw new Error(
 			"Notes snapshot exceeds the retained checkpoint size limit",
 		);
@@ -226,54 +202,30 @@ export function noteHints(
 	ctx: ExtensionContext,
 	agent: string,
 ): string {
-	const notes = [
+	const paths = [
 		...collectNotes(store, ctx.sessionManager.getBranch()).values(),
 	]
 		.sort((a, b) => b.updatedAt - a.updatedAt)
+		.slice(0, 5)
 		.map((note) => `${agent}/notes/${note.path}`);
-	const paths = [
-		...new Set([...notes, ...store.cachedPaths(sourceSessionIds(ctx))]),
-	].slice(0, 5);
 	return paths.length
 		? `Recent notes in virtual filesystem: ${paths.join(", ")}`.slice(0, 4000)
 		: "";
 }
 
-export function writeNote(
+export function appendNoteReceipt(
 	pi: ExtensionAPI,
 	store: NotesStore,
-	params: Record<string, unknown>,
 	ctx: ExtensionContext,
-	agent: string,
+	root: string,
+	note: Omit<NoteRevision, "id">,
 	windowId: string,
 	runId: string,
 	routed = false,
-): Record<string, unknown> {
-	const notes = collectNotes(store, ctx.sessionManager.getBranch());
-	const action = params["action"];
-	const root = `${agent}/notes/`;
-	const path = params["path"] as string;
-	const text = params["text"];
-	if (typeof text !== "string")
-		throw new Error(`notes ${action} requires text`);
-	const previous = notes.get(path);
-	const next =
-		action === "append_to_file" ? (previous?.text ?? "") + text : text;
-	if (Buffer.byteLength(next) > 1_000_000)
-		throw new Error("Note file exceeds the 1,000,000-byte limit");
-	const now = Date.now();
-	// Append never pretends to decode a remote base. The remote fragment remains separate.
-	const mode =
-		action === "write_file" ? "replace" : (previous?.mode ?? "append");
+): void {
 	let revision: NoteRevision;
 	try {
-		revision = store.write(sessionRef(ctx), {
-			path,
-			text: next,
-			mode,
-			createdAt: previous?.createdAt ?? now,
-			updatedAt: now,
-		});
+		revision = store.write(sessionRef(ctx), note);
 	} catch {
 		throw new Error(
 			"Note not saved. Branch unchanged. Retry when local storage is available.",
@@ -290,10 +242,100 @@ export function writeNote(
 		} satisfies NoteReceipt);
 	} catch {
 		throw new Error(
-			`Stored ${root}${path} but did not attach it to this session. Reread before retrying.`,
+			`Stored ${root}${note.path} but did not attach it to this session. Reread before retrying.`,
 		);
 	}
-	return {
-		file: { path: `${root}${path}` },
-	};
+}
+
+function appendNoteText(previous: string | undefined, chunk: string): string {
+	if (!previous) return chunk;
+	return !previous.endsWith("\n") && chunk && !chunk.startsWith("\n")
+		? `${previous}\n${chunk}`
+		: `${previous}${chunk}`;
+}
+
+export function planNoteMutation(
+	notes: ReadonlyMap<string, NoteRevision>,
+	params: Record<string, unknown>,
+	agent: string,
+): { result: Record<string, unknown>; revision?: Omit<NoteRevision, "id"> } {
+	const action = String(params["action"] ?? "");
+	const root = `${agent}/notes/`;
+	const path = params["path"] as string;
+	const canonical = `${root}${path}`;
+	const now = Date.now();
+	const previous = notes.get(path);
+
+	const append = action === "append_to_file" || action === "append";
+	if (action === "write_file" || action === "write" || append) {
+		const content = params["content"];
+		if (typeof content !== "string")
+			throw new Error(`notes ${append ? "append" : "write"} requires content`);
+		const updated = append ? appendNoteText(previous?.text, content) : content;
+		const bytes = Buffer.byteLength(updated, "utf8");
+		return {
+			result: {
+				path: canonical,
+				agent,
+				updated_at: minuteTimestamp(now),
+				bytes,
+				...(!previous ? { created: true } : {}),
+			},
+			revision: {
+				path,
+				text: updated,
+				mode: "replace",
+				createdAt: previous?.createdAt ?? now,
+				updatedAt: now,
+			},
+		};
+	}
+
+	if (action === "delete_file" || action === "delete") {
+		return {
+			result: { path: canonical, deleted: previous !== undefined },
+			...(previous
+				? {
+						revision: {
+							path,
+							text: "",
+							mode: "delete",
+							createdAt: previous.createdAt,
+							updatedAt: now,
+						},
+					}
+				: {}),
+		};
+	}
+
+	throw new Error(`Unsupported notes mutation ${action}`);
+}
+
+export function mutateLocalNote(
+	pi: ExtensionAPI,
+	store: NotesStore,
+	params: Record<string, unknown>,
+	ctx: ExtensionContext,
+	agent: string,
+	windowId: string,
+	runId: string,
+	routed = false,
+): Record<string, unknown> {
+	const { result, revision } = planNoteMutation(
+		collectNotes(store, ctx.sessionManager.getBranch()),
+		params,
+		agent,
+	);
+	if (revision)
+		appendNoteReceipt(
+			pi,
+			store,
+			ctx,
+			`${agent}/notes/`,
+			revision,
+			windowId,
+			runId,
+			routed,
+		);
+	return result;
 }

@@ -1,0 +1,9 @@
+- Codex transport, compaction, provider controls and diagnostics. Standalone. Optional toolkit collaboration over Pi events only; no toolkit imports. Agent Comms owns Notes/history/window.
+- Preserve native semantics, cache and continuation. Compare current stock Pi and OpenAI Codex; SDK sync or cache noise alone does not justify drift. Record consequential differences in `UPSTREAM_SYNC.md`.
+- Before npm/publish/release/merge, compare `src/providers/openai-codex-custom-provider.ts` to stock `openai-codex-responses`: request, transport, headers, reasoning, tier, retries, termination and touched behaviour.
+- Codex reference: read-only `~/Frameworks/codex/codex-rs/`. Check pin, HEAD and relevant history before adopting changes from `core/src/client*.rs`, `core/src/compact_remote_v2*.rs`, `codex-api/src/{endpoint,sse}/responses*`, `responses-api-proxy/` or `models-manager/models.json`.
+- Identity by backend. Renamed/proxied `openai-codex-responses` retains Codex transport, Fast Mode and account isolation. Env proxies preserve ChatGPT contracts; explicit `openai-responses` passthrough follows declared backend capabilities.
+- Healthy initial WebSocket attempt. Retryable connection failure → ≤3 fresh WS retries/5 min → request-local SSE/separate 5 min. 426, advertised send-limit rejection or pre-text 1009 → immediate session-wide SSE. No size-close replay after output.
+- `server_is_overloaded` and `slow_down`: one three-minute WS/SSE budget. Honour HTTP and streamed advice on monotonic deadlines. Beyond budget → fail across fallback.
+- Native V2 only for OpenAI Codex or configured compatible passthrough, with raw Responses output items. Keep developer carriers chronological; do not move them into the standing prompt.
+- `vendor/js-tiktoken/`: selected encodings from the npm tarball pinned in `UPSTREAM`. No native install hook.

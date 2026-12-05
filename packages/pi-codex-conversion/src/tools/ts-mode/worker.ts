@@ -571,7 +571,7 @@ async function run(input: TsWorkerInput): Promise<void> {
 			);
 			if (serialize(capture.state).byteLength > input.maxStateBytes)
 				throw new Error(
-					"TS checkpoint exceeds the storage budget; retain less data or increase the heap budget",
+					"Notebook checkpoint exceeds the storage limit; release large bindings or retain less data before checkpointing",
 				);
 			send({
 				kind: "live-done",
@@ -710,7 +710,7 @@ async function run(input: TsWorkerInput): Promise<void> {
 	);
 	if (serialize(candidate).byteLength > input.maxStateBytes)
 		throw new Error(
-			"TS retained state exceeds the session storage budget; retain less data or increase the heap budget",
+			"Notebook retained state exceeds the storage limit; release large bindings or retain less data",
 		);
 	send({ kind: "done", state: candidate });
 }

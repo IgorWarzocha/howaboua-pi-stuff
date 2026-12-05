@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - 'packages/**'
+      - 'mcp/**'
       - '.changeset/**'
       - 'scripts/**'
       - 'package.json'
@@ -33,22 +34,23 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          filter: blob:none
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
-          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
       - uses: oven-sh/setup-bun@v2
       - name: Require the latest released Pi SDK
         run: node scripts/pi-sdk-policy.mjs --latest
       # npm provides its bundled node-gyp before Bun starts native install hooks.
       - run: npm run install:ci
-      # Sandbox's optional Code integration and other package checks import Codex dist.
-      - name: Build Codex Conversion for workspace consumers
-        run: bun run --cwd packages/pi-codex-conversion build
+      # The root prepare already builds the Codex workspaces during install.
+      - name: Build Agent Comms Core
+        run: bun run --cwd mcp/comms/core build
       - name: Verify the packed Pi Sandbox extension loads in isolation
         run: node scripts/verify-pi-extension-artifact.mjs packages/pi-sandbox
       - name: Verify bundled Grok audio binaries
-        run: node packages/pi-grok-realtime/scripts/plan-audio-binaries.mjs --check
+        run: node packages/pi-live-voice/scripts/plan-grok-audio-binaries.mjs --check
       - name: Bootstrap aggregate package changesets
         run: bun run changeset:aggregates --bootstrap
       - name: Changesets release
@@ -59,8 +61,6 @@ jobs:
           publish-script: bun run release
           version-script: bun run version-packages
           create-github-releases: true
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
       - name: Verify npm downloads
         if: steps.changesets.outputs.has-changesets == 'false'
         run: node scripts/verify-release-downloads.mjs

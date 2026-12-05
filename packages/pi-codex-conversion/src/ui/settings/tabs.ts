@@ -1,11 +1,7 @@
 export const SETTINGS_TABS = [
 	{ id: "adapter", label: "General" },
-	{ id: "context", label: "Context" },
 	{ id: "tools", label: "Tools" },
-	{ id: "openai", label: "OpenAI" },
 	{ id: "display", label: "Display" },
-	{ id: "voice", label: "Voice" },
-	{ id: "usage", label: "Usage" },
 	{ id: "about", label: "About" },
 ] as const;
 

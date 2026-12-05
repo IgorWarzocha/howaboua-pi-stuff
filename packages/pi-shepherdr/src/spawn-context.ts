@@ -4,8 +4,8 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import type { ContextSharingService } from "@howaboua/pi-agent-comms/context-sharing";
-import type { CodexAgentRelationshipService } from "@howaboua/pi-codex-conversion/agent-relationship";
 import { nativeAgentName } from "./agent-identity.js";
+import type { CodexAgentRelationshipService } from "@howaboua/pi-codex-wire/agent-relationship";
 import { sessionPath } from "./core/agents.js";
 import type { ConnectedMachine } from "./fleet/index.js";
 import { sessionContextPath } from "./remote/shepherdr-context.mjs";
@@ -84,13 +84,14 @@ export class SpawnContext {
 					throw new Error("Controller session changed during spawn");
 				if (value === null)
 					return {
-						warning: "Worker relationship needs Codex Conversion on the target",
+						warning:
+							"Worker relationship requires Pi Codex Provider or Pi Codex Conversion on the target",
 					};
 				// Older targets preserve linkage but do not recognise cache affinity.
 				if (cacheAffinityId && isDeepStrictEqual(value, linkage))
 					return {
 						warning:
-							"No shared cache routing. Update Codex Conversion on the target",
+							"No shared cache routing. Update the target's Codex extension",
 					};
 				if (!isDeepStrictEqual(value, relationship))
 					throw new Error(

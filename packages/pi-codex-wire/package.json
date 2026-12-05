@@ -1,0 +1,64 @@
+{
+  "name": "@howaboua/pi-codex-wire",
+  "version": "0.0.0",
+  "description": "Shared Codex extension protocols and developer-message delivery for Pi",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/IgorWarzocha/howaboua-agent-stuff.git",
+    "directory": "packages/pi-codex-wire"
+  },
+  "exports": {
+    "./agent-relationship": {
+      "types": "./dist/agent-relationship.d.ts",
+      "default": "./dist/agent-relationship.js"
+    },
+    "./compaction": {
+      "types": "./dist/compaction.d.ts",
+      "default": "./dist/compaction.js"
+    },
+    "./developer-carriers": {
+      "types": "./dist/developer-carriers.d.ts",
+      "default": "./dist/developer-carriers.js"
+    },
+    "./developer-delivery": {
+      "types": "./dist/developer-delivery.d.ts",
+      "default": "./dist/developer-delivery.js"
+    },
+    "./developer-history": {
+      "types": "./dist/developer-history.d.ts",
+      "default": "./dist/developer-history.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "node -e \"const fs=require('node:fs'); fs.rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+    "check": "bun run lint && bun run typecheck",
+    "lint": "oxfmt --check 'src/**/*.ts' '*.json' && oxlint --type-aware",
+    "typecheck": "tsrs --noEmit",
+    "prepack": "bun run build"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-agent-core": ">=1.8.0",
+    "@earendil-works/pi-ai": ">=1.8.0",
+    "@earendil-works/pi-coding-agent": ">=1.8.0"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-agent-core": "1.8.0",
+    "@earendil-works/pi-ai": "1.8.0",
+    "@earendil-works/pi-coding-agent": "1.8.0",
+    "@types/node": "26.6.11",
+    "tsrs": "7.1.0-beta.tsrs7",
+    "typescript": "7.0.2"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -25,15 +25,15 @@ function describeProfiles(profiles: Map<string, AgentProfile>) {
 	);
 }
 
-export async function agentsHelp(
+export async function describeAgentsActions(
 	boardAvailable = false,
 ): Promise<Record<string, unknown>> {
 	const profiles = await loadAgentProfiles();
 	return {
+		request: "action:<name>; {}→actions+args",
 		commands:
 			"commands:true lists slash commands+descriptions; target with optional machine→another session",
 		actions: {
-			help: "",
 			list: "machine?",
 			find: "query? status? machine?",
 			focus:
@@ -41,7 +41,7 @@ export async function agentsHelp(
 			spawn:
 				"agent_type label message name? machine? placement? workspace? cwd? base? blocking?" +
 				(boardAvailable ? " board_thread_id?" : ""),
-			send: "target message|task wait?: true (task only) machine?",
+			send: "target message|task wait?: boolean (task only) machine?",
 			watch: "target enabled: true|false machine?",
 			sharing: boardAvailable
 				? "target operation: attach|detach scope: context|board|both machine?"
@@ -55,6 +55,8 @@ export async function agentsHelp(
 				"MUST use extension report/read template via reply, not send. Returns on acceptance without waiting for resumed work",
 			machine:
 				"Use list id or unique label; local or omitted→current host; list/find omitted→all",
+			reconnect:
+				"A selected remote reattaches when Core is connected. If login is required, ask the user to follow the hc machine login instruction. For a manual refresh, ask them to type /herdr in the controller Pi session and select Status → Refresh and reconnect.",
 			target:
 				"target=agent session reference or terminal address; /root=live spawn root",
 			resume:
@@ -169,7 +171,6 @@ export async function listFleetAgents(
 		await Promise.all(
 			machines.map(async (machine) => {
 				if (!machine.snapshot) return [];
-				const runtime = fleet.connected(machine.id);
 				return (
 					await Promise.all(
 						machine.snapshot.agents
@@ -188,7 +189,7 @@ export async function listFleetAgents(
 								);
 								try {
 									result["agent"] = await nativeAgentName(
-										runtime.client,
+										fleet.connected(machine.id).client,
 										agent,
 									);
 								} catch {

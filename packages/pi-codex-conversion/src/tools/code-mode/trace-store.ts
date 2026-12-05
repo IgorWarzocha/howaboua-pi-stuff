@@ -28,6 +28,10 @@ export class CodeModeTraceStore {
 		this.droppedCounts.delete(cellId);
 	}
 
+	retained(cellId: string): readonly RuntimeToolTrace[] {
+		return this.traces.get(cellId) ?? [];
+	}
+
 	start(
 		cellId: string,
 		id: string,

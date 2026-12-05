@@ -9,7 +9,7 @@ import {
 	notify,
 } from "herdr";
 
-export const PROVIDERS = { grok: "Grok", gippity: "OpenAI" };
+export const PROVIDERS = { grok: "Grok", openai: "OpenAI", gemini: "Gemini" };
 const strings = [
 	"microphone",
 	"speaker",
@@ -19,12 +19,15 @@ const strings = [
 	"terminal",
 ];
 
+function normalizeProvider(provider) {
+	if (provider === "gippity" || provider === "codex") return "openai";
+	return Object.hasOwn(PROVIDERS, provider) ? provider : "grok";
+}
+
 export function connection(legacy = null) {
 	const saved = shared("voice.connection") ?? legacy ?? {};
 	const value = {
-		provider: Object.hasOwn(PROVIDERS, saved.provider)
-			? saved.provider
-			: "grok",
+		provider: normalizeProvider(saved.provider),
 	};
 	for (const key of strings)
 		value[key] = typeof saved[key] === "string" ? saved[key] : "";

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
 	type Api,
+	type AssistantMessage,
 	getSupportedThinkingLevels,
 	type Message,
 	type Model,
@@ -57,6 +58,7 @@ export class Predictions {
 		selection: NonNullable<SuggestionConfig["model"]>,
 		snapshot: ConversationSnapshot,
 		signal: AbortSignal,
+		onUsage: (message: AssistantMessage) => void,
 		useChatModelAsFallback = false,
 		onFallback: (model: Model<Api> | undefined) => void = () => {},
 	): Promise<{ text: string; commit(): void } | undefined> {
@@ -83,6 +85,7 @@ export class Predictions {
 					snapshot,
 					instructions,
 					signal,
+					onUsage,
 				);
 				if (result && !signal.aborted) onFallback(undefined);
 				return result;
@@ -133,6 +136,7 @@ export class Predictions {
 			snapshot,
 			instructions,
 			signal,
+			onUsage,
 		);
 	}
 
@@ -143,6 +147,7 @@ export class Predictions {
 		snapshot: ConversationSnapshot,
 		instructions: string,
 		signal: AbortSignal,
+		onUsage: (message: AssistantMessage) => void,
 	): Promise<{ text: string; commit(): void } | undefined> {
 		if (signal.aborted) return undefined;
 		const previous = this.session;
@@ -193,6 +198,7 @@ export class Predictions {
 					throw new RequestFailed();
 				}
 			})();
+			onUsage(reply);
 			if (signal.aborted) return undefined;
 			if (reply.stopReason === "error") throw new RequestFailed();
 			if (reply.stopReason === "aborted")

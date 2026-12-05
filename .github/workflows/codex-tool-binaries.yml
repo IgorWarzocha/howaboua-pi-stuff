@@ -9,13 +9,9 @@ on:
       - 'packages/pi-codex-conversion/src/tools/rust/**'
       - 'packages/pi-codex-conversion/src/tools/Cargo.toml'
       - 'packages/pi-codex-conversion/src/tools/Cargo.lock'
-      - 'packages/pi-codex-conversion/src/voice/rust/**'
       - 'packages/pi-codex-conversion/scripts/build-apply-patch-binary.mjs'
       - 'packages/pi-codex-conversion/scripts/build-changed-native-tool-binaries.mjs'
       - 'packages/pi-codex-conversion/scripts/build-native-tool-binary.mjs'
-      - 'packages/pi-codex-conversion/scripts/build-voice-helper.mjs'
-      - 'packages/pi-gippity-control/src/voice/rust/**'
-      - 'packages/pi-gippity-control/scripts/build-voice-helper.mjs'
       - '.github/workflows/codex-tool-binaries.yml'
 
 concurrency:
@@ -35,6 +31,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          filter: blob:none
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -61,8 +58,9 @@ jobs:
             platform_arch: linux-x64
           - os: ubuntu-24.04-arm
             platform_arch: linux-arm64
-          - os: macos-15-intel
+          - os: macos-latest
             platform_arch: darwin-x64
+            rust_target: x86_64-apple-darwin
           - os: macos-latest
             platform_arch: darwin-arm64
           - os: windows-latest
@@ -73,24 +71,22 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
       - uses: actions-rust-lang/setup-rust-toolchain@v2
-      - uses: oven-sh/setup-bun@v2
-      - name: Install Linux audio headers
-        if: runner.os == 'Linux' && contains(fromJSON(needs.plan.outputs.targets), 'voice')
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+        with:
+          target: ${{ matrix.rust_target }}
+          cache-workspaces: packages/pi-codex-conversion/src/tools
+          cache-key: ${{ matrix.platform_arch }}
       - name: Build bundled tools
         working-directory: packages/pi-codex-conversion
         env:
           CMAKE_POLICY_VERSION_MINIMUM: '3.5'
           CODEX_NATIVE_TARGETS: ${{ needs.plan.outputs.targets }}
-        run: |
-          git diff --no-index --quiet -- src/voice/rust ../pi-gippity-control/src/voice/rust
-          git diff --no-index --quiet -- scripts/build-voice-helper.mjs ../pi-gippity-control/scripts/build-voice-helper.mjs
-          bun run build:changed-native-tools
+          RUST_TARGET: ${{ matrix.rust_target }}
+        run: node scripts/build-changed-native-tool-binaries.mjs
       - uses: actions/upload-artifact@v7
         with:
           name: codex-tool-binaries-${{ matrix.platform_arch }}
@@ -98,7 +94,6 @@ jobs:
             packages/pi-codex-conversion/src/tools/apply-patch/bin/${{ matrix.platform_arch }}/
             packages/pi-codex-conversion/src/tools/view-image/bin/${{ matrix.platform_arch }}/
             packages/pi-codex-conversion/src/tools/exec/bin/${{ matrix.platform_arch }}/
-            packages/pi-codex-conversion/src/voice/bin/${{ matrix.platform_arch }}/
 
   bundle:
     name: Commit bundled binaries
@@ -108,6 +103,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          filter: blob:none
           ref: ${{ github.ref }}
       - uses: actions/setup-node@v7
         with:
@@ -116,32 +112,40 @@ jobs:
         with:
           pattern: codex-tool-binaries-*
           merge-multiple: true
-          path: packages/pi-codex-conversion/src
+          path: packages/pi-codex-conversion/src/tools
       - name: Commit bundled binaries
         env:
           BUILT_SHA: ${{ github.sha }}
           BRANCH_NAME: ${{ github.ref_name }}
         run: |
-          if ! git merge-base --is-ancestor "$BUILT_SHA" HEAD; then
-            echo "::error::Branch history changed during the native build; rerun on the current head."
-            exit 1
-          fi
-          targets=$(cd packages/pi-codex-conversion && BASE_SHA="$BUILT_SHA" HEAD_SHA=HEAD node scripts/build-changed-native-tool-binaries.mjs --list)
-          if [ "$targets" != '[]' ]; then
-            echo "::error::Native sources changed during the build; refusing to bundle stale binaries."
-            exit 1
-          fi
+          check_fresh() {
+            if ! git merge-base --is-ancestor "$BUILT_SHA" "$1"; then
+              echo "::error::Branch history changed during the native build; rerun on the current head."
+              exit 1
+            fi
+            targets=$(cd packages/pi-codex-conversion && BASE_SHA="$BUILT_SHA" HEAD_SHA="$1" node scripts/build-changed-native-tool-binaries.mjs --list)
+            if [ "$targets" != '[]' ]; then
+              echo "::error::Native sources changed during the build; refusing to bundle stale binaries."
+              exit 1
+            fi
+          }
+          check_fresh HEAD
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          find packages/pi-codex-conversion/src/tools packages/pi-codex-conversion/src/voice/bin -path '*/bin/*' -type f ! -name '*.exe' ! -name '*.provenance.json' -exec chmod 755 {} +
-          rm -rf packages/pi-gippity-control/src/voice/bin
-          cp -a packages/pi-codex-conversion/src/voice/bin packages/pi-gippity-control/src/voice/bin
+          find packages/pi-codex-conversion/src/tools -path '*/bin/*' -type f ! -name '*.exe' ! -name '*.provenance.json' -exec chmod 755 {} +
           git add packages/pi-codex-conversion/src/tools/*/bin
-          git add packages/pi-codex-conversion/src/voice/bin
-          git add packages/pi-gippity-control/src/voice/bin
           if git diff --cached --quiet; then
             echo "No bundled binary changes."
             exit 0
           fi
           git commit -m "Bundle Codex tool binaries"
-          git push origin "HEAD:$BRANCH_NAME"
+          for attempt in 1 2 3 4; do
+            if git push origin "HEAD:$BRANCH_NAME"; then
+              exit 0
+            fi
+            git fetch origin "$BRANCH_NAME"
+            check_fresh FETCH_HEAD
+            git rebase FETCH_HEAD
+          done
+          echo "::error::Failed to push bundled Codex tool binaries after concurrent updates."
+          exit 1

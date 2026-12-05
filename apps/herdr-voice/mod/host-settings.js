@@ -1,10 +1,19 @@
 import { div } from "gpui-kit";
-import { v_flex, h_flex, InputState, Input, Checkbox } from "gpui-base";
+import { v_flex, h_flex, InputState, Checkbox } from "gpui-base";
 import { theme, machines, shared, setShared } from "herdr";
 import { request } from "./companion.js";
-import { connection, targets } from "./state.js";
+import { connection, PROVIDERS, targets } from "./state.js";
+import { ModelChoice, readModelReference } from "./model-choice.js";
 import { Choice } from "./select.js";
-import { textButton, icon } from "./ui.js";
+import { inputField, textButton, icon } from "./ui.js";
+import {
+	automaticOnly,
+	geminiLabels,
+	geminiPatchValue,
+	geminiPlaceholders,
+	renderGeminiSettings,
+	validGeminiValue,
+} from "./gemini-settings.js";
 
 const labels = {
 	model: "Voice model",
@@ -17,6 +26,7 @@ const labels = {
 	apiProvider: "Pi API provider",
 	contextModel: "Context summary model",
 	contextReasoning: "Summary reasoning",
+	taskDelegationModel: "Task rewrite model",
 	taskDelegationReasoning: "Task reasoning",
 	reasoning: "Voice reasoning",
 	speed: "Speech speed",
@@ -28,28 +38,36 @@ const labels = {
 	refreshRealtimeAfterCompaction: "Refresh voice after compaction",
 	delegationAcknowledgements: "Acknowledge delegated tasks",
 	forwardReasoningSummaries: "Forward reasoning summaries",
+	...geminiLabels,
 };
-const textKeys = ["apiProvider", "speed", "language", "silenceSeconds"];
+const textKeys = [
+	"apiProvider",
+	"speed",
+	"language",
+	"silenceSeconds",
+	...Object.keys(geminiPlaceholders),
+];
 const equal = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const providers = {
-	codex: "PCC Voice",
-	gippity: "Gippity Voice",
-	grok: "Grok",
-};
+const isPiModelKey = (key) =>
+	key === "contextModel" || key === "taskDelegationModel";
+const rewritesTasks = (model) =>
+	model === "codex-live-1.1" || model === "api-live-1.1";
 const sameTarget = (a, b) =>
 	a && b && a.provider === b.provider && a.machine === b.machine;
 
 export function hostTarget() {
 	const saved = shared("voice.settingsTarget");
-	if (
-		saved &&
-		Object.hasOwn(providers, saved.provider) &&
-		(saved.machine === null || typeof saved.machine === "string")
-	)
-		return { provider: saved.provider, machine: saved.machine };
+	if (saved && (saved.machine === null || typeof saved.machine === "string")) {
+		const provider =
+			saved.provider === "codex" || saved.provider === "gippity"
+				? "openai"
+				: saved.provider;
+		if (Object.hasOwn(PROVIDERS, provider))
+			return { provider, machine: saved.machine };
+	}
 	const form = connection();
 	return {
-		provider: form.provider === "grok" ? "grok" : "codex",
+		provider: form.provider,
 		machine: targets().machine,
 	};
 }
@@ -79,15 +97,16 @@ function parseSnapshot(data, target) {
 	}
 	for (const key of data.editableKeys) {
 		const value = data.config[key];
-		if (key === "contextModel" && data.provider !== "grok") {
-			if (
-				value !== null &&
-				(!object(value) ||
-					typeof value.provider !== "string" ||
-					typeof value.modelId !== "string")
-			)
-				throw new Error("The host returned an invalid context model.");
-		} else if (!["string", "boolean", "number"].includes(typeof value)) {
+		if (isPiModelKey(key)) {
+			if (readModelReference(key, data) === null)
+				throw new Error(
+					"The host returned an invalid value for " + labels[key] + ".",
+				);
+		} else if (
+			target.provider === "gemini"
+				? !validGeminiValue(key, value)
+				: !["string", "boolean", "number"].includes(typeof value)
+		) {
 			throw new Error(
 				"The host returned an invalid value for " + labels[key] + ".",
 			);
@@ -104,24 +123,27 @@ export class HostSettings {
 		this.error = this.message = null;
 		this.choices = {};
 		this.inputs = {};
+		this.models = {};
+		const changed = (cx) => {
+			this.message = null;
+			cx.notify();
+		};
 		for (const [key, label] of Object.entries(labels)) {
-			this.choices[key] = new Choice("voice-host-" + key, label, cx);
+			if (isPiModelKey(key))
+				this.models[key] = new ModelChoice(key, label, cx, changed);
+			else this.choices[key] = new Choice("voice-host-" + key, label, cx);
 		}
 		for (const key of textKeys) {
-			const state = InputState.new();
+			const placeholder = geminiPlaceholders[key];
+			const state = InputState.new(placeholder ? { placeholder } : undefined);
 			state.on("change", (_e, cx) => {
 				this.draft[key] = state.value();
-				this.message = null;
-				cx.notify();
+				changed(cx);
 			});
 			this.inputs[key] = state;
 		}
 		this.machineChoice = new Choice("voice-settings-machine", "Host", cx);
-		this.providerChoice = new Choice(
-			"voice-settings-provider",
-			"Extension",
-			cx,
-		);
+		this.providerChoice = new Choice("voice-settings-provider", "Provider", cx);
 		// Pin the initial host; changing pane focus must not change a settings editor.
 		setShared("voice.settingsTarget", hostTarget());
 		this.transfer(cx);
@@ -164,8 +186,23 @@ export class HostSettings {
 	patch() {
 		if (!this.loaded) return {};
 		const patch = {};
+		const gemini = this.loaded.provider === "gemini";
 		for (const key of this.loaded.editableKeys) {
-			let value = this.draft[key];
+			if (
+				(key === "taskDelegationModel" || key === "taskDelegationReasoning") &&
+				!rewritesTasks(this.draft.model)
+			)
+				continue;
+			if (
+				gemini &&
+				this.draft.activityDetection === "manual" &&
+				automaticOnly(key)
+			)
+				continue;
+			let value = isPiModelKey(key)
+				? this.models[key].value()
+				: this.draft[key];
+			if (gemini) value = geminiPatchValue(key, value);
 			if (key === "speed" || key === "silenceSeconds") {
 				value = String(value).trim() === "" ? NaN : Number(value);
 				if (
@@ -229,6 +266,9 @@ export class HostSettings {
 				if (sameTarget(target, hostTarget())) {
 					this.loaded = data;
 					this.draft = { ...data.config };
+					for (const key of data.editableKeys) {
+						if (isPiModelKey(key)) this.models[key].load(data);
+					}
 					for (const key of textKeys)
 						this.inputs[key].set_value(String(data.config[key] ?? ""));
 					this.message = save
@@ -256,10 +296,11 @@ export class HostSettings {
 			this.message = null;
 			cx.notify();
 		};
-		const options = (key, catalog, values = this.loaded.catalogs[catalog]) => {
+		const options = (key, values) => {
 			if (!Array.isArray(values)) return [];
 			const modelLabels = {
 				"codex-live-1.1": "Codex Live (OAuth)",
+				"api-live-1.1": "GPT Live 1.1 (API)",
 				"realtime-2.1": "GPT Realtime 2.1 (API)",
 				"realtime-2.1-mini": "GPT Realtime 2.1 Mini (API)",
 			};
@@ -275,9 +316,8 @@ export class HostSettings {
 							: String(value),
 				}));
 		};
-		const choice = (key, catalog, values) => {
+		const renderChoice = (key, list) => {
 			if (!data.editableKeys.includes(key)) return div();
-			const list = options(key, catalog, values);
 			if (!list.some((option) => equal(option.value, this.draft[key])))
 				list.push({ value: this.draft[key], label: String(this.draft[key]) });
 			return this.choices[key].render(
@@ -287,26 +327,14 @@ export class HostSettings {
 				locked,
 			);
 		};
-		const field = (key) =>
+		const choice = (key, catalog) =>
+			renderChoice(key, options(key, data.catalogs[catalog]));
+		const field = (key, label = labels[key]) =>
 			!data.editableKeys.includes(key)
 				? div()
-				: v_flex()
-						.w_full()
-						.gap(5)
-						.child(div().text_size(12).text_color(t.muted).child(labels[key]))
-						.child(
-							Input.new(this.inputs[key])
-								.accessibility_label(labels[key])
-								.disabled(locked)
-								.w_full()
-								.h(32)
-								.px(8)
-								.rounded(6)
-								.border_1()
-								.border_color(t.border)
-								.bg(t.background)
-								.text_color(t.foreground),
-						);
+				: inputField(this.inputs[key], label, locked);
+		const modelChoice = (key) =>
+			data.editableKeys.includes(key) ? this.models[key].render(locked) : div();
 		const check = (key) =>
 			Checkbox.new("voice-host-" + key)
 				.accessibility_label(labels[key])
@@ -339,43 +367,6 @@ export class HostSettings {
 						)
 						.child(div().child(labels[key])),
 				);
-		const context = () => {
-			if (!data.editableKeys.includes("contextModel")) return div();
-			const value = this.draft.contextModel;
-			if (data.provider === "grok")
-				return choice("contextModel", "contextModels");
-			const models = Array.isArray(data.catalogs.contextModels)
-				? data.catalogs.contextModels
-				: [];
-			const list = [
-				{ value: "null", label: "Off" },
-				...models
-					.filter(
-						(model) =>
-							model &&
-							typeof model.provider === "string" &&
-							typeof model.modelId === "string",
-					)
-					.map((model) => ({
-						value: JSON.stringify(model),
-						label: model.provider + "/" + model.modelId,
-					})),
-			];
-			if (
-				value &&
-				!list.some((option) => option.value === JSON.stringify(value))
-			)
-				list.push({
-					value: JSON.stringify(value),
-					label: value.provider + "/" + value.modelId,
-				});
-			return this.choices.contextModel.render(
-				list,
-				JSON.stringify(value),
-				(next, cx) => set("contextModel", JSON.parse(next), cx),
-				locked,
-			);
-		};
 		const section = (label) => div().pt(6).font_semibold().child(label);
 		const row = (...fields) =>
 			h_flex()
@@ -387,6 +378,27 @@ export class HostSettings {
 					fields.map((field) => v_flex().flex_1().min_w(160).child(field)),
 				);
 		const codex = data && this.draft.model === "codex-live-1.1";
+		const voiceFields = () => {
+			if (data.provider === "gemini")
+				return renderGeminiSettings({
+					editable: (key) => data.editableKeys.includes(key),
+					draft: this.draft,
+					field,
+					choice: renderChoice,
+					row,
+				});
+			if (data.provider === "grok")
+				return row(
+					choice("voice", "voices"),
+					choice("alternateVoice", "voices"),
+				);
+			return codex
+				? row(choice("v3Voice", "voices"), choice("v3AlternateVoice", "voices"))
+				: row(
+						choice("realtimeVoice", "realtimeVoices"),
+						choice("realtimeAlternateVoice", "realtimeVoices"),
+					);
+		};
 		return v_flex()
 			.w_full()
 			.gap(8)
@@ -401,7 +413,7 @@ export class HostSettings {
 							.min_w(0)
 							.child(
 								this.providerChoice.render(
-									Object.entries(providers).map(([value, label]) => ({
+									Object.entries(PROVIDERS).map(([value, label]) => ({
 										value,
 										label,
 									})),
@@ -428,13 +440,15 @@ export class HostSettings {
 							.text_color(t.muted)
 							.child(data.scope + " settings · next call"),
 					)
-					.child(
-						choice(
-							"model",
-							data.provider === "grok" ? "models" : "voiceModels",
+					.when(data.provider !== "gemini", (el) =>
+						el.child(
+							choice(
+								"model",
+								data.provider === "grok" ? "models" : "voiceModels",
+							),
 						),
 					)
-					.when(data.provider !== "grok" && !codex, (el) =>
+					.when(data.provider === "openai" && !codex, (el) =>
 						el
 							.child(field("apiProvider"))
 							.child(
@@ -444,26 +458,7 @@ export class HostSettings {
 									.child("API usage is billed separately."),
 							),
 					)
-					.child(
-						row(
-							choice(
-								data.provider === "grok"
-									? "voice"
-									: codex
-										? "v3Voice"
-										: "realtimeVoice",
-								data.provider === "grok" || codex ? "voices" : "realtimeVoices",
-							),
-							choice(
-								data.provider === "grok"
-									? "alternateVoice"
-									: codex
-										? "v3AlternateVoice"
-										: "realtimeAlternateVoice",
-								data.provider === "grok" || codex ? "voices" : "realtimeVoices",
-							),
-						),
-					)
+					.child(voiceFields())
 					.when(data.provider === "grok", (el) =>
 						el
 							.child(
@@ -472,36 +467,34 @@ export class HostSettings {
 							.child(field("language"))
 							.child(field("silenceSeconds")),
 					)
-					.child(section("Pi context"))
-					.child(context())
-					.child(
-						row(
-							choice("contextReasoning", "contextReasoningLevels"),
-							...(codex
-								? [choice("taskDelegationReasoning", "contextReasoningLevels")]
-								: []),
-						),
+					.when(data.provider !== "gemini", (el) =>
+						el.child(section("Pi context")),
 					)
-					.when(Boolean(codex), (el) =>
-						el.child(
-							div()
-								.text_color(t.muted)
-								.child("Task model: " + data.config.taskDelegationModel),
-						),
+					.child(modelChoice("contextModel"))
+					.when(data.provider !== "gemini", (el) =>
+						el.child(choice("contextReasoning", "contextReasoningLevels")),
 					)
-					.child(section("Behaviour"))
-					.child(
-						v_flex()
-							.w_full()
-							.children(
-								data.editableKeys
-									.filter(
-										(key) =>
-											typeof this.draft[key] === "boolean" &&
-											(key !== "webSearch" || !codex),
-									)
-									.map(check),
+					.when(rewritesTasks(this.draft.model), (el) =>
+						el
+							.child(modelChoice("taskDelegationModel"))
+							.child(
+								choice("taskDelegationReasoning", "contextReasoningLevels"),
 							),
+					)
+					.when(data.provider !== "gemini", (el) =>
+						el.child(section("Behaviour")).child(
+							v_flex()
+								.w_full()
+								.children(
+									data.editableKeys
+										.filter(
+											(key) =>
+												typeof this.draft[key] === "boolean" &&
+												(key !== "webSearch" || !codex),
+										)
+										.map(check),
+								),
+						),
 					)
 					.when(data.catalogs.webSearchAvailable === false && !codex, (el) =>
 						el.child(

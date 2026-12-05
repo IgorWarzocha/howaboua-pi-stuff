@@ -50,7 +50,8 @@ export function createPiCodeModeBridge(pi: ExtensionAPI): {
 						promptGuidelines: metadata?.promptGuidelines,
 						kind: "function",
 						deferLoading: true,
-						discoverWhenDeferred: true,
+						discoverWhenDeferred:
+							!mcp || loadout.getExposure(tool.name) === "direct",
 						...(mcp ? { discovery: "server" as const } : {}),
 						executionPipeline: "pi",
 						propagateTermination: true,

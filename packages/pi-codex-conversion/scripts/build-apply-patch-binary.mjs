@@ -103,9 +103,19 @@ function commandOutput(command, args) {
 	return result.stdout.trim();
 }
 
-function buildProvenance(sourceRoot, binary, platformArch) {
+function platformArchForTarget(rustTarget) {
+	if (!rustTarget) return `${process.platform}-${process.arch}`;
+	const entry = Object.entries(applyPatchPlatforms).find(
+		([, triple]) => triple === rustTarget,
+	);
+	if (!entry)
+		throw new Error(`Unsupported apply_patch Rust target: ${rustTarget}`);
+	return entry[0];
+}
+
+function buildProvenance(sourceRoot, binary, platformArch, rustTarget) {
 	const rustc = commandOutput("rustc", ["--version", "--verbose"]);
-	const target = rustc.match(/^host: (\S+)$/m)?.[1];
+	const target = rustTarget || rustc.match(/^host: (\S+)$/m)?.[1];
 	if (!target)
 		throw new Error(
 			"Cannot determine the Rust target from `rustc --version --verbose`",
@@ -131,18 +141,27 @@ function main() {
 	const sourceRoot = resolve(
 		process.env.APPLY_PATCH_SOURCE_DIR ?? process.argv[2] ?? "src/tools",
 	);
-	const platform = process.platform;
-	const arch = process.arch;
-	const platformArch = `${platform}-${arch}`;
+	const rustTarget = process.env.RUST_TARGET?.trim() || undefined;
+	const platformArch = platformArchForTarget(rustTarget);
 	if (!applyPatchPlatforms[platformArch])
 		throw new Error(`Unsupported apply_patch build platform: ${platformArch}`);
-	const exe = platform === "win32" ? "apply_patch.exe" : "apply_patch";
+	const isWindows = platformArch.startsWith("win32-");
+	const exe = isWindows ? "apply_patch.exe" : "apply_patch";
 	const outDir = resolve("src", "tools", "apply-patch", "bin", platformArch);
-	const source = join(sourceRoot, "target", "release", exe);
+	const source = rustTarget
+		? join(sourceRoot, "target", rustTarget, "release", exe)
+		: join(sourceRoot, "target", "release", exe);
 
 	const cargo = spawnSync(
 		"cargo",
-		["build", "--release", "--locked", "-p", "codex-apply-patch"],
+		[
+			"build",
+			"--release",
+			"--locked",
+			...(rustTarget ? ["--target", rustTarget] : []),
+			"-p",
+			"codex-apply-patch",
+		],
 		{ cwd: sourceRoot, stdio: "inherit", env: process.env },
 	);
 	if (cargo.status !== 0) process.exit(cargo.status ?? 1);
@@ -153,11 +172,11 @@ function main() {
 	mkdirSync(outDir, { recursive: true });
 	const dest = join(outDir, basename(source));
 	copyFileSync(source, dest);
-	if (platform !== "win32") chmodSync(dest, 0o755);
+	if (!isWindows) chmodSync(dest, 0o755);
 	const provenance = `${dest}.provenance.json`;
 	writeFileSync(
 		provenance,
-		`${JSON.stringify(buildProvenance(sourceRoot, dest, platformArch), null, 2)}\n`,
+		`${JSON.stringify(buildProvenance(sourceRoot, dest, platformArch, rustTarget), null, 2)}\n`,
 	);
 	console.log(`Wrote ${dest} and ${provenance}`);
 }

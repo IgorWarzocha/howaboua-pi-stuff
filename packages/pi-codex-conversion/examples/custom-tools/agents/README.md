@@ -1,6 +1,6 @@
 # Agents
 
-Use when the user wants persistent explorer or reviewer agents in Herdr panels. Start with `await tools.agents("help")` to inspect the fixed profiles and available actions.
+Use when the user wants persistent explorer or reviewer agents in Herdr panels. Call `await tools.agents()` to inspect the fixed profiles and available actions.
 
 Give a spawned agent only its concrete task and inaccessible context. Explorer and reviewer profiles are read-only. Reuse an explorer only for the same investigation. Keep reviewers independent.
 

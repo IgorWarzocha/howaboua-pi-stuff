@@ -1,5 +1,8 @@
 import { type MachineRuntime, resolveMachine } from "./machine.js";
 
+export const PI_RECONNECT_HINT =
+	"Type /herdr in the controller Pi session, open Status, then select Refresh and reconnect.";
+
 /** Explicit reconnect selection and user receipts; never schedules autonomous reconnects. */
 export function connectMachines(
 	runtimes: ReadonlyMap<string, MachineRuntime>,
@@ -17,7 +20,7 @@ export function connectMachines(
 			runtime.status === "connected" &&
 			(runtime.monitoringIssue || runtime.contextRelayError)
 		) {
-			if (runtime.attempting)
+			if (runtime.retryingSetup)
 				return `Already retrying connection setup on ${target}`;
 			void retrySetup(target, runtime);
 			return `Retrying connection setup on ${target}`;
@@ -28,7 +31,7 @@ export function connectMachines(
 		if (runtime.status === "connected") {
 			return `${target} is already connected`;
 		}
-		if (runtime.attempting || runtime.status === "connecting") {
+		if (runtime.connectionAttempt) {
 			return `${target} is already connecting`;
 		}
 		void connectMachine(target);
@@ -39,13 +42,15 @@ export function connectMachines(
 		([, runtime]) =>
 			runtime.status === "connected" &&
 			(runtime.monitoringIssue || runtime.contextRelayError) &&
-			!runtime.attempting,
+			!runtime.retryingSetup,
 	);
 	for (const [name, runtime] of retries) void retrySetup(name, runtime);
 	const names = [...runtimes.entries()]
 		.filter(
 			([, runtime]) =>
-				!runtime.local && runtime.status !== "connected" && !runtime.attempting,
+				!runtime.local &&
+				runtime.status !== "connected" &&
+				!runtime.connectionAttempt,
 		)
 		.map(([name]) => name);
 	for (const name of names) {
@@ -68,7 +73,11 @@ export function connectMachines(
 		return "No remote machines are configured";
 	}
 	const connecting = remotes
-		.filter(([, runtime]) => runtime.attempting)
+		.filter(
+			([, runtime]) =>
+				runtime.status !== "connected" &&
+				runtime.connectionAttempt !== undefined,
+		)
 		.map(([name]) => name);
 	return connecting.length > 0
 		? `Already connecting to ${connecting.join(", ")}`

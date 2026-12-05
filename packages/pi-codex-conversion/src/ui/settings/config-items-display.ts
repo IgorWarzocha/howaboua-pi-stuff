@@ -10,23 +10,23 @@ export function buildDisplaySettings(
 	return [
 		toggle(
 			"statusLine",
-			"Statusline",
+			"Status line",
 			config.ui.statusLine,
 			(enabled, current) => ({
 				...current,
 				ui: { ...current.ui, statusLine: enabled },
 			}),
-			"Show the adapter mode, context settings and available Codex usage information in Pi's status area.",
+			"Show the active execution mode in Pi's status bar.",
 		),
 		toggle(
 			"toolRenaming",
-			"Tool naming",
+			"Custom tool labels",
 			config.ui.toolRenaming,
 			(enabled, current) => ({
 				...current,
 				ui: { ...current.ui, toolRenaming: enabled },
 			}),
-			"Use custom labels and output for shell commands and image viewing. Does not rename tools for the agent.",
+			"Show cleaner labels and formatting for shell and image tools in the UI. Tool names sent to the model stay unchanged.",
 		),
 		setting(
 			{
@@ -35,7 +35,7 @@ export function buildDisplaySettings(
 				currentValue: config.ui.toolDetails,
 				values: ["minimal", "compact", "preview"],
 				description:
-					"Folded view: Minimal keeps nested calls and patch summaries. Compact adds a cell output preview. Preview also shows source and patch diffs. Expand for full details in any mode.",
+					"Collapsed view: Minimal shows tool calls and patch summaries. Compact adds short output previews. Preview also shows code and diffs. Press Ctrl+O to expand any item.",
 			},
 			(value, current) => ({
 				...current,

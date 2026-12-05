@@ -1,9 +1,10 @@
 import type {
 	AgentToolResult,
 	ExtensionAPI,
-	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
+import { annotateDeveloperMessage } from "../developer-message-metadata.js";
 import type { NotesActivation } from "./activation.js";
+import { registerNotesCompactionProtocol } from "./compaction-protocol.js";
 import type { NotesLifecycle } from "./lifecycle.js";
 import {
 	HISTORY_USAGE,
@@ -21,6 +22,7 @@ export async function registerNotesToolIntegrations(
 	registration: ReturnType<typeof createTools>,
 ) {
 	const { tools, requestContext } = registration;
+	lifecycle.prepareReminder = annotateDeveloperMessage;
 	let refreshNested = () => {};
 	try {
 		const { adaptToolForCodeMode, registerCodeModeExtensionTools } =
@@ -71,7 +73,7 @@ export async function registerNotesToolIntegrations(
 						.filter((tool) => tool.name === "notes" || tool.name === "history")
 						.map((tool) => ({
 							...adaptToolForCodeMode(tool, {
-								discovery: "help",
+								inputOptional: true,
 								usage: tool.name === "notes" ? NOTES_USAGE : HISTORY_USAGE,
 								opaqueResult: tool.name === "notes",
 								...(tool.name === "history"
@@ -89,9 +91,6 @@ export async function registerNotesToolIntegrations(
 		);
 		refreshNested = registration.refresh;
 		pi.on("session_shutdown", () => registration.unregister());
-		const { withCodexDeveloperMessageDetails } =
-			await import("@howaboua/pi-codex-conversion/developer-messages");
-		lifecycle.prepareReminder = withCodexDeveloperMessageDetails;
 	} catch (error) {
 		if (!optionalPccMissing(error)) throw error;
 	}
@@ -110,31 +109,20 @@ function historyResultValue(result: AgentToolResult<unknown>): unknown {
 	return { content: result.content };
 }
 
-export async function registerNotesCompactionIntegration(
+export function registerNotesCompactionIntegration(
 	pi: ExtensionAPI,
 	activation: NotesActivation,
 	lifecycle: NotesLifecycle,
 	checkpoints: WindowCheckpoints,
 ) {
-	let prepareProviderWindow:
-		| ((ctx: ExtensionContext) => Promise<void>)
-		| undefined;
-	const prepareCompaction = (
-		event: import("@earendil-works/pi-coding-agent").SessionBeforeCompactEvent,
-		ctx: ExtensionContext,
-	) =>
-		activation.available
-			? (checkpoints.prepare(event, ctx) ?? lifecycle.beforeCompact(event, ctx))
-			: undefined;
-	try {
-		const {
-			registerCompactionPreparation,
-			registerContextBranchProjection,
-			prepareContextWindow,
-		} = await import("@howaboua/pi-codex-conversion/compaction");
-		prepareProviderWindow = (ctx) => prepareContextWindow(pi, ctx);
-		const registration = registerCompactionPreparation(pi, prepareCompaction);
-		const stopProjection = registerContextBranchProjection(pi, (entries, ctx) =>
+	return registerNotesCompactionProtocol(
+		pi,
+		(event, ctx) =>
+			activation.available
+				? (checkpoints.prepare(event, ctx) ??
+					lifecycle.beforeCompact(event, ctx))
+				: undefined,
+		(entries, ctx) =>
 			activation.available
 				? projectTreeHandoffBranch(
 						lifecycle.windows.projectBranch(
@@ -145,19 +133,10 @@ export async function registerNotesCompactionIntegration(
 						),
 					)
 				: entries,
-		);
-		pi.on("session_shutdown", stopProjection);
-		pi.on("session_before_compact", registration.prepare);
-		pi.on("session_shutdown", () => registration.dispose());
-	} catch (error) {
-		if (!optionalPccMissing(error)) throw error;
-		pi.on("session_before_compact", prepareCompaction);
-	}
-
-	return prepareProviderWindow;
+	);
 }
 
-export function optionalPccMissing(error: unknown): boolean {
+function optionalPccMissing(error: unknown): boolean {
 	return (
 		error instanceof Error &&
 		"code" in error &&

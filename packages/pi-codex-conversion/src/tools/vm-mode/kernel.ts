@@ -164,12 +164,10 @@ export class VmKernel {
 			);
 			const json = result === undefined ? "" : JSON.stringify(result);
 			if (typeof json !== "string")
-				throw new Error(
-					"This tool result cannot be represented as JSON in VM Code",
-				);
+				throw new Error("This tool result cannot be represented as JSON");
 			if (json.length > VM_RESULT_MAX)
 				throw new Error(
-					"Tool result exceeds the VM Code limit; request less data",
+					"Tool result exceeds the size limit; request less data",
 				);
 			reply = { kind: "reply", run: message.run, id: message.id, json };
 		} catch (error) {
@@ -224,11 +222,11 @@ function startNodeVmWorker(
 function workerFailure(error?: Error): Error {
 	return error && /out of memory|memory limit/i.test(error.message)
 		? new Error(
-				"VM Code hit its memory limit and dropped conversation bindings. The next exec starts fresh",
+				"The JavaScript context hit its memory limit and dropped conversation bindings. The next exec starts fresh",
 				{ cause: error },
 			)
 		: new Error(
-				"VM Code stopped and dropped conversation bindings. The next exec starts fresh",
+				"The JavaScript context stopped and dropped conversation bindings. The next exec starts fresh",
 				{ cause: error },
 			);
 }

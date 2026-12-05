@@ -1,6 +1,6 @@
 # Notes
 
-Keep working across fresh context windows with local checkpoint notes, searchable session history and optional remote notes lookup. Works with any Pi model.
+Keep working across fresh context windows with persistent notes (local Pi SQLite or shared `@howaboua/agent-comms` server) and searchable session history. Works with any Pi model.
 
 Part of [Pi Agent Comms](../README.md).
 
@@ -14,23 +14,13 @@ pi install npm:@howaboua/pi-agent-comms
 
 Reload Pi, then ask the agent to save a checkpoint and start a new context window. It can read those notes and search earlier session history to continue.
 
-Pi Codex Conversion is optional. Compatible releases add Code Mode, Notebook and encrypted remote delivery without taking over Notes tools or policy. Run `/notes` to check activation and available capabilities. Extension authors can read the [integration contract](../PCC-INTEGRATION.md).
+Pi Codex Conversion is optional. Compatible releases add Code Mode and Notebook tool wrappers and developer-role delivery without taking over Notes policy. Run `/notes` to configure activation, **Notes storage** (`local` or `server`), and rollover options.
 
 ## Notes and windows
 
-The agent keeps the familiar `notes`, `history`, `new_context` and `get_context_remaining` tools. Notes use virtual paths. Relative paths belong to the current agent. History searches the selected Pi session branch, including earlier windows. It does not create a second transcript archive.
+The agent keeps the `notes`, `history`, `new_context` and `get_context_remaining` tools. `notes` exposes 6 actions (`list`, `read`, `search`, `write`, `append`, `delete`); `history` exposes `list`, `read` and `search`. Reads return whole entries up to server byte budgets and continue with opaque `cursor` tokens. Search is case-insensitive on `notes` and supports optional BM25 **Ranked history search** on retired user and assistant messages.
 
-History uses case-sensitive substring search by default. Turn on **Ranked history search** in `/notes` to search earlier context in the current session with BM25. Ranked search matches all query words, ignoring case, accents and word order. Set `recent_first: true` to put the newest matches first. Arguments and result IDs are unchanged. Notes search remains a case-sensitive substring search.
-
-Ranked search is off by default. It indexes user messages and visible assistant replies left behind by rollover or compaction. Ongoing context, tool calls, tool outputs and internal reasoning stay unindexed. Indexing runs off the UI thread and processes newly eligible entries without repeatedly hashing unchanged history. The first search may wait for indexing to finish. It does not scan other saved sessions. The SQLite index stores terms rather than another transcript. Branch and window filters still control which entries can be returned. JSONL remains the source of truth.
-
-Explicit searches of tool history, a window containing live context or another agent's history use literal substring matching. Search results identify the matching mode. Listing and reading history still includes the full transcript, including ongoing context and tool activity.
-
-Previously shared local notes and history remain readable from accessible saved sessions after the other agent closes or Shepherdr is removed. Notes follows saved family relationships and attachment aliases without requiring PCC or a live parent. Reads use the other session's selected branch and preserve its history IDs. When only a retained attachment snapshot is available, notes identify it as detached or potentially stale. Snapshots do not contain history. Cross-agent writes still require live routing.
-
-With Shepherdr, live sharing and cross-machine saved-session reads require its coordinated Agent Comms update in all participating sessions. Older Shepherdr releases import the former Notes package and must be updated before removing it. Saved reads require access to the saved Pi JSONL session, locally or through the host's saved-session transport. Saved reads do not replace hybrid lookup or its encrypted cache with local-only results. History uses Pi JSONL, never remote notes or cached responses.
-
-In Code Mode and Notebook, plaintext notes and history return ordinary JavaScript values. Encrypted notes return delivery receipts instead of exposing their contents to JavaScript.
+When **Notes storage** is set to `server` (in `/notes` or via `/notes storage server`), `notes` reads and writes go to the configured `@howaboua/agent-comms` HTTP server under `/<Pi session ID>/notes/<path>` so Pi, Claude Code, Codex and Antigravity sessions can share notes alongside Board. History and window rollovers remain local to Pi JSONL.
 
 By default, `new_context` starts a fresh window without generating a summary. The agent receives recent note paths, and Pi's saved history remains available for lookup.
 

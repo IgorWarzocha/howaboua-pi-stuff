@@ -76,11 +76,7 @@ impl std::error::Error for StartedTerminal {}
 async fn prepare_inner(request: Prepare, created: &mut Option<String>) -> Result<Prepared> {
     let mut core = Core::open()?;
     let id = uuid::Uuid::new_v4().to_string();
-    let provider = match request.provider {
-        Provider::Grok => "grok",
-        Provider::Gippity => "gippity",
-        Provider::Codex => "codex",
-    };
+    let provider = request.provider.as_str();
     let quickstart = request.terminal.is_none();
     let terminal = match request.terminal {
         Some(terminal) if !terminal.is_empty() => terminal,
@@ -127,6 +123,12 @@ async fn prepare_inner(request: Prepare, created: &mut Option<String>) -> Result
                 .await?,
         )?;
         if pane.labels.get("herdr.voice").map(String::as_str) == Some("1") {
+            // An older bridge dispatches /voice, which may belong to Earendil's extension.
+            if pane.labels.get("herdr.voice.command").map(String::as_str) != Some("live-voice") {
+                bail!(
+                    "This Pi pane has an older voice bridge. Install the current bundle's pi-bridge.ts and run /reload"
+                );
+            }
             break pane;
         }
         if !quickstart {
@@ -180,6 +182,7 @@ async fn prepare_inner(request: Prepare, created: &mut Option<String>) -> Result
     if current.address != pane.address
         || [
             "herdr.voice",
+            "herdr.voice.command",
             "herdr.voice.agent-dir",
             "herdr.voice.session",
         ]
@@ -188,15 +191,8 @@ async fn prepare_inner(request: Prepare, created: &mut Option<String>) -> Result
     {
         bail!("The Pi pane changed during voice startup; select it again");
     }
-    let certificate_dir = match request.provider {
-        Provider::Grok => "grok-lan",
-        Provider::Gippity | Provider::Codex => "lan-voice",
-    };
     let pem = core
-        .read(
-            &on,
-            &format!("{agent_dir}/{certificate_dir}/certificate.pem"),
-        )
+        .read(&on, &format!("{agent_dir}/lan-voice/certificate.pem"))
         .await?;
     native_tls::Certificate::from_pem(pem.as_bytes())
         .context("Pi returned an invalid server certificate")?;

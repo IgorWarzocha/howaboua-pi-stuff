@@ -13,10 +13,10 @@ import { getCodeModePromptCapture } from "../tools/code-mode/execution-prompt.js
 export type PiSystemPromptOptions = NormalizedBuildSystemPromptOptions;
 
 const FOLLOW_THROUGH =
-	"When execution is in scope, run or assign a check for promising findings. Verify existing equivalents in actual use. If evidence is missing, run the smallest useful test. Try uncertain changes reversibly and keep them only if validation supports them.";
+	"Be optimistic, resourceful, and autonomous: assume worthwhile goals are achievable. When the next step is in scope, do it or delegate it instead of merely reporting it. Check promising findings and verify existing equivalents in use. If evidence is missing, run the smallest useful test. Try uncertain changes reversibly and keep them only if validated.";
 const HEAVY_SYSTEM_PROMPT_OVERWRITE_FOLLOW_THROUGH =
-	"Execution in scope: promising finding→own or assign next check. Existing equivalent→verify in use. Evidence missing→smallest useful test. Uncertain change→reversible trial; keep only if validated";
-const HEAVY_SYSTEM_PROMPT_OVERWRITE_PREAMBLE = `Pi with Codex tools\n${HEAVY_SYSTEM_PROMPT_OVERWRITE_FOLLOW_THROUGH}`;
+	"Optimistic, resourceful, autonomous: worthwhile goals are achievable. In scope→do/delegate next step, not just report. Promising finding→check; existing equivalent→verify in use. Missing evidence→smallest useful test. Uncertain change→reversible trial; keep only if validated";
+const HEAVY_SYSTEM_PROMPT_OVERWRITE_PREAMBLE = `Pi assistant\n${HEAVY_SYSTEM_PROMPT_OVERWRITE_FOLLOW_THROUGH}`;
 
 function appendGuidance(prompt: string, guidance: string): string {
 	if (!prompt) return guidance;

@@ -1,0 +1,15 @@
+Google Interactions adapts the following files from Earendil's Pi, v1.7.0,
+commit fb0fe823539f6d04850f6e34748c01f01f212e1f:
+
+  packages/ai/src/providers/google.ts
+  packages/ai/src/api/google-generative-ai.ts
+  packages/ai/src/api/google-shared.ts
+
+https://github.com/earendil-works/pi/tree/v1.7.0/packages/ai
+
+Copyright (c) 2026 Earendil Inc. MIT. The accompanying LICENSE contains the
+upstream notice and terms.
+
+The Interactions adaptation was ported from Pi Durable Components,
+commit e6179fc04fc13523873ad0c8f9397681fa6a0f71, at
+packages/google-interactions.

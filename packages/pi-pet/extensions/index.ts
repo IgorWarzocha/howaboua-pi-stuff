@@ -6,7 +6,7 @@ import { Container, Text } from "@earendil-works/pi-tui";
 import { type PetRuntime, resolvePetRuntime } from "../src/pet-storage.ts";
 import { type PetCatalog, type PetState, parseActionName, parseNote } from "../src/protocol/index.ts";
 import { registerPetDevices } from "./desktop-command.ts";
-import { GIPPITY_REQUIRED_TOOL_MESSAGE, GIPPITY_REQUIRED_USER_MESSAGE } from "./gippity.ts";
+import { LIVE_VOICE_REQUIRED_TOOL_MESSAGE, LIVE_VOICE_REQUIRED_USER_MESSAGE } from "./live-voice.ts";
 import { registerRemoteApp } from "./remote-app.ts";
 
 const PetParameters = obj(
@@ -44,7 +44,7 @@ function registerPetRuntime(pi: ExtensionAPI, runtime: PetRuntime) {
     const requested = parseActionName(action);
     const resolved = catalog.actions[requested] ? requested : catalog.aliases[requested];
     if (!(resolved && catalog.actions[resolved])) {
-      throw new Error(`Unknown pet action ${requested}. pet_show({action:"list"}), then retry.`);
+      throw new Error(`Unknown pet action ${requested}. Call pet_show({}) for available reactions, then retry.`);
     }
     state = {
       schemaVersion: 1,
@@ -64,7 +64,7 @@ function registerPetRuntime(pi: ExtensionAPI, runtime: PetRuntime) {
     promptGuidelines: ["pet_show: sparingly; routine task activity animates automatically"],
     parameters: PetParameters,
     async execute(_toolCallId, params) {
-      if (!checkParameters(params)) throw new Error("Invalid arguments. Help: pet_show({}).");
+      if (!checkParameters(params)) throw new Error("Invalid arguments. Call pet_show({}) for valid arguments.");
       if (params.action === undefined || params.action === "list") {
         const actions = Object.keys(catalog.actions).sort().join(", ");
         const aliases = Object.entries(catalog.aliases)
@@ -82,7 +82,7 @@ function registerPetRuntime(pi: ExtensionAPI, runtime: PetRuntime) {
         };
       }
       if (!registration.available) {
-        throw new Error(GIPPITY_REQUIRED_TOOL_MESSAGE);
+        throw new Error(LIVE_VOICE_REQUIRED_TOOL_MESSAGE);
       }
       const next = setAction(params.action, parseNote(params.note));
       return {
@@ -92,7 +92,7 @@ function registerPetRuntime(pi: ExtensionAPI, runtime: PetRuntime) {
     },
     renderCall(args, theme) {
       const action = checkParameters(args) ? args.action : undefined;
-      return new Text(`${theme.fg("toolTitle", theme.bold("Pet"))} ${theme.fg("muted", action ?? "help")}`, 0, 0);
+      return new Text(`${theme.fg("toolTitle", theme.bold("Pet"))} ${theme.fg("muted", action ?? "discover")}`, 0, 0);
     },
     renderResult(result, _options, theme, renderContext) {
       if (!renderContext.isError) return new Container();
@@ -138,6 +138,6 @@ export default async function piPetExtension(pi: ExtensionAPI): Promise<void> {
     }
     current = registerPetRuntime(pi, resolution.runtime);
     refresh();
-    if (!current.available && ctx.hasUI) ctx.ui.notify(GIPPITY_REQUIRED_USER_MESSAGE, "error");
+    if (!current.available && ctx.hasUI) ctx.ui.notify(LIVE_VOICE_REQUIRED_USER_MESSAGE, "error");
   });
 }

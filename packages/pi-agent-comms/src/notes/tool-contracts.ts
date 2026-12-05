@@ -1,82 +1,62 @@
 import type { AgentToolResult } from "@earendil-works/pi-coding-agent";
 import {
+	NOTES_ACTIONS,
+	NotesNestedParameters,
+	NotesParameters,
+	notesHelp,
+	parseNotesRequest,
+} from "@howaboua/agent-comms-core/notes-contract";
+import {
 	bool,
 	compile,
-	int,
-	nul,
 	obj,
 	oneOf,
 	opt,
 	type Schema,
 	str,
-	union,
 	type Validator,
 } from "@earendil-works/pi-schema";
 import type { LookupQuery } from "./bridge.js";
 import { noteResult } from "./note-result.js";
-import {
-	internalQueryArguments,
-	normalizeQueryInput,
-	NOTES_NESTED_FIELD_ALIASES,
-} from "./query-input.js";
+import { internalQueryArguments, normalizeQueryInput } from "./query-input.js";
 
-const NOTES_ACTIONS = [
-	"help",
-	"list",
-	"read",
-	"search",
-	"append",
-	"write",
-] as const;
-const HISTORY_ACTIONS = [
-	"help",
-	"list_windows",
-	"list",
-	"read",
-	"search",
-] as const;
+const HISTORY_ACTIONS = ["list", "read", "search"] as const;
+const HISTORY_LIST_KINDS = ["items", "windows"] as const;
+const HISTORY_ROLES = ["user", "assistant", "tool", "developer"] as const;
+
 export const NOTES_USAGE = "tools.notes()";
 export const HISTORY_USAGE = "tools.history()";
-export const NOTES_DESCRIPTION = "Virtual filesystem task checkpoints";
+export const NOTES_DESCRIPTION =
+	"Session notes across compactions and peers. {}→actions+args";
 export const NOTES_ROUTING_GUIDELINE =
-	"notes: Access virtual note paths only through notes. MUST NOT store project files or deliverables";
+	"notes: Virtual paths only; save scratchpads, plans, findings. Never store repo deliverables.";
 export const NEW_CONTEXT_DESCRIPTION =
-	"Fresh context. MUST write/append own notes successfully just before calling";
-const STRING = opt(str());
-const INTEGER = opt(int({ minimum: 1 }));
-const LINE = opt(union([int(), nul()]));
-const NOTE_PROPERTIES = {
-	action: opt({ ...oneOf(NOTES_ACTIONS), type: "string" }),
-	path: opt(
-		union([str(), nul()], {
-			description: "Note path for read/write/append; prefix for list/search",
-		}),
-	),
-	text: STRING,
-	query: STRING,
-	start_line: LINE,
-	stop_line: LINE,
-	limit: INTEGER,
-	max_matches_per_file: INTEGER,
-	file_order: opt({ ...oneOf(["ascending", "descending"]), type: "string" }),
-	file_order_by: opt({
-		...oneOf(["name", "created_at", "updated_at"]),
-		type: "string",
-	}),
-	recent_file_first: opt(bool()),
-};
-export const NOTES_SCHEMA = obj(NOTE_PROPERTIES, { open: false });
-export const NOTES_NESTED_SCHEMA = obj(
+	"Start fresh context window. Write or append notes first if preserving active work.";
+
+export const NOTES_SCHEMA = NotesParameters;
+export const NOTES_NESTED_SCHEMA = NotesNestedParameters;
+
+export const HISTORY_SCHEMA = obj(
+	{ action: opt({ ...oneOf(HISTORY_ACTIONS), type: "string" }) },
+	{ open: true },
+);
+
+const HISTORY_VALIDATION_SCHEMA = obj(
 	{
-		...NOTE_PROPERTIES,
-		...Object.fromEntries(
-			Object.entries(NOTES_NESTED_FIELD_ALIASES).map(
-				([name, { canonical }]) => [name, NOTE_PROPERTIES[canonical]],
-			),
-		),
+		action: opt({ ...oneOf(HISTORY_ACTIONS), type: "string" }),
+		of: opt({ ...oneOf(HISTORY_LIST_KINDS), type: "string" }),
+		item_id: opt(str()),
+		window_id: opt(str()),
+		query: opt(str()),
+		role: opt({ ...oneOf(HISTORY_ROLES), type: "string" }),
+		tool_name: opt(str()),
+		agent: opt(str()),
+		recent_first: opt(bool()),
+		cursor: opt(str()),
 	},
 	{ open: false },
 );
+
 const NEW_CONTEXT_SCHEMA = obj(
 	{
 		resume: opt(bool()),
@@ -131,123 +111,106 @@ export function prepareNewContextArguments(input: unknown) {
 		);
 	return args;
 }
-export const HISTORY_SCHEMA = obj(
-	{
-		action: opt({ ...oneOf(HISTORY_ACTIONS), type: "string" }),
-		agent_name: opt(union([str(), nul()])),
-		item_id: opt(str()),
-		window_id: opt(
-			union([str(), nul()], {
-				description: "Required with item_id for read",
-			}),
-		),
-		query: STRING,
-		limit: INTEGER,
-		limit_chars: INTEGER,
-		max_chars_per_item: INTEGER,
-		offset_chars: opt(int({ minimum: 0 })),
-		recent_first: opt(bool()),
-		role: opt(
-			union([
-				{
-					...oneOf(["user", "assistant", "tool", "system", "developer"]),
-					type: "string",
-				},
-				nul(),
-			]),
-		),
-		tool_name: opt(union([str(), nul()])),
-		tool_namespace: opt(union([str(), nul()])),
-	},
-	{ open: false },
-);
 
-const FIELDS: Record<string, readonly string[]> = {
-	list_files_by_prefix: [
-		"prefix",
-		"file_order",
-		"file_order_by",
-		"max_results",
-	],
-	read_file: ["path", "start_line", "stop_line"],
-	search_notes: [
-		"query",
-		"path_prefix",
-		"max_files",
-		"max_matches_per_file",
-		"recent_file_first",
-	],
-	append_to_file: ["path", "text"],
-	write_file: ["path", "text"],
-	list_windows: ["agent_name", "limit", "recent_first"],
-	list_items: [
-		"agent_name",
+const HISTORY_FIELDS: Record<
+	(typeof HISTORY_ACTIONS)[number],
+	readonly string[]
+> = {
+	list: [
+		"of",
 		"window_id",
 		"role",
 		"tool_name",
-		"tool_namespace",
-		"limit",
-		"max_chars_per_item",
+		"agent",
 		"recent_first",
+		"cursor",
 	],
-	read_item: [
-		"agent_name",
-		"window_id",
-		"item_id",
-		"offset_chars",
-		"limit_chars",
-	],
-	search_history: [
-		"agent_name",
+	read: ["item_id", "window_id", "agent", "cursor"],
+	search: [
+		"query",
 		"window_id",
 		"role",
 		"tool_name",
-		"tool_namespace",
-		"query",
-		"limit",
+		"agent",
 		"recent_first",
+		"cursor",
 	],
 };
+
+const historyFieldChoices: Record<string, readonly string[]> = {
+	of: HISTORY_LIST_KINDS,
+	role: HISTORY_ROLES,
+};
+
+function historyActionHelp(action: (typeof HISTORY_ACTIONS)[number]): string {
+	const req =
+		action === "read" ? ["item_id"] : action === "search" ? ["query"] : [];
+	return HISTORY_FIELDS[action]
+		.map((field) => {
+			const choices = historyFieldChoices[field];
+			const label = choices ? `${field}=${choices.join("|")}` : field;
+			return `${label}${req.includes(field) ? "" : "?"}`;
+		})
+		.join(" ");
+}
+
+const HISTORY_VALIDATORS: Record<string, Validator> = Object.fromEntries(
+	Object.entries(
+		HISTORY_VALIDATION_SCHEMA["properties"] as Record<string, Schema>,
+	).map(([field, property]) => [field, compile(property)]),
+);
+
+function validateHistoryParams(params: Record<string, unknown>): void {
+	const keys = Object.keys(params);
+	if (!keys.length) return;
+	const action = HISTORY_ACTIONS.find((a) => a === params["action"]);
+	if (!action)
+		throw new Error(
+			`Supply a supported history action (${HISTORY_ACTIONS.join(", ")}); {}→actions+args`,
+		);
+	const allowed = HISTORY_FIELDS[action];
+	const unexpected = keys.find(
+		(key) => key !== "action" && !allowed.includes(key),
+	);
+	if (unexpected !== undefined)
+		throw new Error(
+			`history ${action} does not accept ${unexpected}. Args: ${historyActionHelp(action)}`,
+		);
+	for (const [field, value] of Object.entries(params)) {
+		const validator = HISTORY_VALIDATORS[field];
+		if (!validator || !validator.check(value))
+			throw new Error(
+				`Invalid history ${field}. Args: ${historyActionHelp(action)}`,
+			);
+	}
+	if (
+		action === "read" &&
+		(!params["item_id"] || typeof params["item_id"] !== "string")
+	)
+		throw new Error(
+			`history read requires item_id. Args: ${historyActionHelp("read")}`,
+		);
+	if (
+		action === "search" &&
+		(typeof params["query"] !== "string" || !params["query"].trim())
+	)
+		throw new Error(
+			`history search requires nonblank query. Args: ${historyActionHelp("search")}`,
+		);
+}
+
 export function queryArguments(
 	namespace: LookupQuery["namespace"],
 	input: unknown,
 ): Record<string, unknown> {
-	if (!input || typeof input !== "object" || Array.isArray(input))
-		throw new Error("Supply an action object");
 	const normalized = normalizeQueryInput(namespace, input);
-	const params = internalQueryArguments(namespace, normalized);
-	const action = params["action"];
-	const publicAction = normalized["action"];
-	const key =
-		action === "search_contents" ? `search_${namespace}` : String(action);
-	const fields = FIELDS[key];
-	if (!fields)
+	if (!Object.keys(normalized).length)
 		throw new Error(
-			namespace === "notes"
-				? "notes requires a supported action"
-				: "Unknown action",
+			`Missing ${namespace} action. Actions: ${(namespace === "notes" ? NOTES_ACTIONS : HISTORY_ACTIONS).join(", ")}; {}→actions+args`,
 		);
-	for (const field of Object.keys(params))
-		if (field !== "action" && !fields.includes(field))
-			throw new Error(
-				`${namespace} ${String(publicAction)} does not accept ${field}; use {} for help`,
-			);
-	if (
-		["read_file", "write_file", "append_to_file"].includes(String(action)) &&
-		(typeof params["path"] !== "string" || !params["path"])
-	)
-		throw new Error(`notes ${String(publicAction)} requires path`);
-	if (
-		action === "search_contents" &&
-		(typeof params["query"] !== "string" || !params["query"])
-	)
-		throw new Error(`${namespace} search requires query`);
-	if (
-		["write_file", "append_to_file"].includes(String(action)) &&
-		typeof params["text"] !== "string"
-	)
-		throw new Error(`notes ${String(publicAction)} requires text`);
-	return params;
+	if (namespace === "notes") parseNotesRequest(normalized);
+	else validateHistoryParams(normalized);
+	return internalQueryArguments(namespace, normalized);
 }
 
 export function result(payload: unknown): AgentToolResult<unknown> {
@@ -261,51 +224,26 @@ export function queryHelp(
 	namespace: LookupQuery["namespace"],
 	input: unknown,
 ): AgentToolResult<unknown> | undefined {
-	const params = input === undefined ? {} : input;
-	if (!params || typeof params !== "object" || Array.isArray(params))
-		throw new Error("Supply an action object, or omit arguments for help");
-	const entries = Object.entries(params);
 	if (
-		!entries.length ||
-		(params as Record<string, unknown>)["action"] === "help"
+		input &&
+		typeof input === "object" &&
+		!Array.isArray(input) &&
+		!Object.keys(input).length
 	) {
-		if (entries.some(([key]) => key !== "action"))
-			throw new Error("Help accepts only action: help");
-		const actions = namespace === "notes" ? NOTES_ACTIONS : HISTORY_ACTIONS;
-		return (namespace === "notes" ? noteResult : result)({
-			...(namespace === "notes"
-				? {
-						returns:
-							"list: files; search: files[].matches; read: file.content or file=null; write/append: file.path",
-					}
-				: {}),
+		if (namespace === "notes") {
+			return noteResult({
+				actions: notesHelp.actions,
+				rules: notesHelp.rules,
+			});
+		}
+		return result({
 			actions: Object.fromEntries(
-				actions.map((action) => [
-					action,
-					action === "help"
-						? ""
-						: FIELDS[helpKey(namespace, action)]!.map((field) =>
-								["path", "text", "query", "item_id"].includes(field) ||
-								(action === "read" && field === "window_id")
-									? field
-									: `${field}?`,
-							)
-								.map((field) => publicField(namespace, field))
-								.join(" "),
-				]),
+				HISTORY_ACTIONS.map((action) => [action, historyActionHelp(action)]),
 			),
-			...(namespace === "notes"
-				? {
-						writes: "write replaces the whole note",
-						paths:
-							"Relative: your notes. Absolute: /<session ID>/notes[/path]. List/search without path includes all your notes",
-						ranges:
-							"Ranges: 1-based, inclusive. Negative lines count from the end",
-					}
-				: {
-						usage: "query alone → search. Search past chat. Reuse exact IDs",
-						search: "recent_first=true→newest first",
-					}),
+			rules: {
+				read: "Whole item by default; window_id optional. has_more → pass next_cursor.",
+				query: "query alone → search. Copy exact IDs.",
+			},
 		});
 	}
 	return undefined;
@@ -313,52 +251,12 @@ export function queryHelp(
 
 export function prepareNotesArguments(args: unknown) {
 	const params = normalizeQueryInput("notes", args);
-	validateArguments("notes", params, NOTES_FIELD_VALIDATORS);
+	if (Object.keys(params).length) parseNotesRequest(params);
 	return params;
 }
 
 export function prepareHistoryArguments(args: unknown) {
 	const params = normalizeQueryInput("history", args);
-	validateArguments("history", params, HISTORY_FIELD_VALIDATORS);
+	validateHistoryParams(params);
 	return params;
-}
-
-const NOTES_FIELD_VALIDATORS = fieldValidators(NOTES_SCHEMA);
-const HISTORY_FIELD_VALIDATORS = fieldValidators(HISTORY_SCHEMA);
-
-function fieldValidators(schema: Schema): Record<string, Validator> {
-	return Object.fromEntries(
-		Object.entries(schema["properties"] as Record<string, Schema>).map(
-			([field, property]) => [field, compile(property)],
-		),
-	);
-}
-
-function validateArguments(
-	namespace: LookupQuery["namespace"],
-	params: Record<string, unknown>,
-	validators: Record<string, Validator>,
-) {
-	if (!queryHelp(namespace, params)) queryArguments(namespace, params);
-	for (const [field, value] of Object.entries(params)) {
-		const validator = validators[field];
-		if (!validator || !validator.check(value))
-			throw new Error(
-				`Invalid ${namespace} ${field}; use {} for exact arguments`,
-			);
-	}
-}
-
-function helpKey(namespace: LookupQuery["namespace"], action: string) {
-	const internal = internalQueryArguments(namespace, { action })["action"];
-	return internal === "search_contents"
-		? `search_${namespace}`
-		: String(internal);
-}
-
-function publicField(namespace: LookupQuery["namespace"], field: string) {
-	if (namespace !== "notes") return field;
-	return field
-		.replace(/^(prefix|path_prefix)(\?)?$/, "path$2")
-		.replace(/^(max_results|max_files)(\?)?$/, "limit$2");
 }

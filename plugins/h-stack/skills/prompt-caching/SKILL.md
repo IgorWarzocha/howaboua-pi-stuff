@@ -6,7 +6,7 @@ last-changed: "2026-11-25"
 
 Provider caching reuses prefill for an exact rendered prefix. Continuation carries conversation state. Prewarm prepares a request or connection. Prediction estimates reuse. Only provider-reported cache usage establishes a hit. Verify the active endpoint and usage mapping.
 
-Design for a small, stable static prefix before adding capabilities. Prefer code-mode or deferred tool discovery over loading every schema upfront. Keep available capabilities discoverable while revealing their current arguments on demand. Supply tool-specific instructions through supported mid-session system or developer messages, help, or tool results instead of rewriting the prefix. Do not preload instructions merely because a tool may become relevant later.
+Design for a small, stable static prefix before adding capabilities. Prefer code-mode or deferred tool discovery over loading every schema upfront. Keep available capabilities discoverable while revealing their current arguments on demand. Supply tool-specific instructions through `{}` discovery, other tool results, or supported mid-session system or developer messages instead of rewriting the prefix. Do not preload instructions merely because a tool may become relevant later.
 
 ## Locate the first unexplained miss
 

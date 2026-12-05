@@ -68,8 +68,10 @@ export function formatCodeModeToolHelp(tool: CodeModeToolDefinition): string {
 			? `Instructions: ${tool.namespace.instructions}`
 			: undefined,
 		isConfiguredCustomTool(tool)
-			? 'Schema: {"type":"string"}'
-			: "inputSchema" in tool && tool.inputSchema
+			? tool.discovery === "empty"
+				? undefined
+				: 'Schema: {"type":"string"}'
+			: !hasUsageCall(tool) && "inputSchema" in tool && tool.inputSchema
 				? `Schema: ${formatSchema(tool.inputSchema)}`
 				: undefined,
 		tool.output ? `Output: ${tool.output}` : undefined,
@@ -177,8 +179,8 @@ export function buildCodeModeToolsPrompt(
 					),
 		executionKind !== "code"
 			? prose(
-					"For one-off work, print directly or use a block. Check that blocks are closed before sending. Keep temporary bindings block-scoped; declare at the top level only for reuse across cells, using distinct names.",
-					"One-off→print directly or { ... }; check closing }. Temporary bindings→block scope; top level→cross-cell reuse only, distinct names",
+					"For one-off work, print directly or use a block. Check that blocks are closed before sending. Keep temporary bindings block-scoped; declare at the top level only for reuse across cells, using specific, task-descriptive names rather than generic names.",
+					"One-off→print directly or { ... }; check closing }. Temporary bindings→block scope; top level→cross-cell reuse only, specific task-descriptive names, not generic names",
 				)
 			: undefined,
 		executionKind === "ts"

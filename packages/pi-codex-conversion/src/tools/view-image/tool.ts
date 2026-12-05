@@ -1,20 +1,9 @@
 import {
 	type AgentToolResult,
-	type ExtensionContext,
 	type ToolDefinition,
 } from "@earendil-works/pi-coding-agent";
 import { obj, str } from "@earendil-works/pi-schema";
 import { Text } from "@earendil-works/pi-tui";
-import { parseSSE } from "../../providers/openai-codex/sse.ts";
-import {
-	applyResponsesLiteRequest,
-	prepareResponsesLiteRequestImages,
-} from "../../providers/openai-codex/responses-lite.ts";
-import { buildSSEHeaders } from "../../providers/openai-codex/headers.ts";
-import {
-	resolveCodexResponsesUrl,
-	resolveCodexToolProvider,
-} from "../../adapter/codex-tool-provider.ts";
 import { getBundledToolBinaryPath } from "../native/binary.ts";
 import {
 	imageContentFromViewImageOutput,
@@ -25,19 +14,17 @@ import { renderTextWithImages } from "../../ui/tool-rendering/media.ts";
 import { runBundledTool } from "../native/runner.ts";
 import { renderCodexToolCell } from "../../ui/tool-rendering/codex-tool-cell.ts";
 import { supportsViewImageInputs } from "../../adapter/tool-support.ts";
+import type { DescribeImage } from "./description.ts";
 
 const VIEW_IMAGE_UNSUPPORTED_MESSAGE =
 	"view_image is not allowed because you do not support image inputs";
-const IMAGE_DESCRIPTION_MODEL = "gpt-6-luna";
-const IMAGE_DESCRIPTION_PROMPT =
-	"Describe this image in detail. Output only the image description, no other commentary";
 interface ViewImageParams {
 	path: string;
 }
 
 interface CreateViewImageToolOptions {
 	customRustBinariesDir?: string | undefined;
-	describeForTextModels?: boolean | undefined;
+	describeForTextModels?: DescribeImage | undefined;
 	customRendering?: boolean | undefined;
 	promptSnippet?: boolean | undefined;
 }
@@ -107,7 +94,7 @@ async function executeRustViewImageContent(
 	);
 	if (!binary) {
 		throw new Error(
-			`view_image unavailable: no helper for ${process.platform}-${process.arch}. Ask the user to update or repair the extension. Other tools remain available.`,
+			`view_image is unavailable on ${process.platform}-${process.arch}. Ask the user to repair the installation. Other tools remain available.`,
 		);
 	}
 	const child = await runBundledTool({
@@ -146,99 +133,6 @@ async function executeRustViewImage(
 	return { content: [imageContent], details: { viewImage: true } };
 }
 
-function extractOutputText(value: unknown): string | undefined {
-	if (!value || typeof value !== "object") return undefined;
-	const record = value as Record<string, unknown>;
-	const outputText = record["output_text"];
-	if (typeof outputText === "string" && outputText.trim()) return outputText;
-	const output = record["output"];
-	if (!Array.isArray(output)) return undefined;
-	const parts: string[] = [];
-	for (const item of output) {
-		if (!item || typeof item !== "object") continue;
-		const content = (item as Record<string, unknown>)["content"];
-		if (!Array.isArray(content)) continue;
-		for (const block of content) {
-			if (!block || typeof block !== "object") continue;
-			const text = (block as Record<string, unknown>)["text"];
-			if (typeof text === "string") parts.push(text);
-		}
-	}
-	const text = parts.join("").trim();
-	return text || undefined;
-}
-
-export async function describeImageContentForTextModel(
-	image: ViewImageContent,
-	ctx: ExtensionContext,
-	signal: AbortSignal | undefined,
-): Promise<string> {
-	const provider = await resolveCodexToolProvider(ctx);
-	const headers = buildSSEHeaders(
-		undefined,
-		undefined,
-		provider.accountId,
-		provider.token,
-		undefined,
-		true,
-		{ model: IMAGE_DESCRIPTION_MODEL },
-	);
-	const response = await fetch(resolveCodexResponsesUrl(provider.baseUrl), {
-		method: "POST",
-		headers,
-		signal: signal ?? null,
-		body: JSON.stringify(
-			await prepareResponsesLiteRequestImages(
-				applyResponsesLiteRequest({
-					model: IMAGE_DESCRIPTION_MODEL,
-					store: false,
-					stream: true,
-					instructions: IMAGE_DESCRIPTION_PROMPT,
-					text: { verbosity: "low" },
-					reasoning: { effort: "low", summary: "auto" },
-					input: [
-						{
-							role: "user",
-							content: [
-								{ type: "input_text", text: "Describe the image" },
-								{
-									type: "input_image",
-									image_url: `data:${image.mimeType};base64,${image.data}`,
-									detail: image.detail,
-								},
-							],
-						},
-					],
-				}),
-			),
-		),
-	});
-	if (!response.ok)
-		throw new Error(
-			`view_image description failed: HTTP ${response.status} ${await response.text()}`,
-		);
-	let text = "";
-	for await (const event of parseSSE(response, signal)) {
-		const record = event as Record<string, unknown>;
-		if (
-			record["type"] === "response.output_text.delta" &&
-			typeof record["delta"] === "string"
-		)
-			text += record["delta"];
-		if (
-			record["type"] === "response.output_text.done" &&
-			!text.trim() &&
-			typeof record["text"] === "string"
-		)
-			text = record["text"];
-		if (record["type"] === "response.completed" && !text.trim())
-			text = extractOutputText(record["response"]) ?? "";
-	}
-	const trimmed = text.trim();
-	if (!trimmed) throw new Error("view_image description returned no text");
-	return trimmed;
-}
-
 export function createViewImageTool(
 	options: CreateViewImageToolOptions = {},
 ): ToolDefinition<ViewImageParameters> {
@@ -252,27 +146,28 @@ export function createViewImageTool(
 		parameters,
 		prepareArguments: prepareViewImageArguments,
 		async execute(_toolCallId, params, signal, _onUpdate, ctx) {
-			if (
-				!supportsViewImageInputs(ctx.model) &&
-				!options.describeForTextModels
-			) {
-				throw new Error(VIEW_IMAGE_UNSUPPORTED_MESSAGE);
-			}
 			const typedParams = parseViewImageParams(params);
 			if (!supportsViewImageInputs(ctx.model)) {
+				const describe = options.describeForTextModels;
+				if (!describe) throw new Error(VIEW_IMAGE_UNSUPPORTED_MESSAGE);
 				const image = await executeRustViewImageContent(
 					typedParams,
 					ctx.cwd,
 					signal,
 					options.customRustBinariesDir,
 				);
-				const description = await describeImageContentForTextModel(
-					image,
-					ctx,
-					signal,
-				);
+				const result = await describe(image, ctx, signal);
+				if ("error" in result)
+					return {
+						content: [{ type: "text", text: result.error }],
+						details: {},
+						isError: true,
+						usage: result.usage,
+					};
+				const { description, usage } = result;
 				return {
 					content: [{ type: "text", text: description }],
+					usage,
 					details: {
 						viewImageDescription: {
 							image,

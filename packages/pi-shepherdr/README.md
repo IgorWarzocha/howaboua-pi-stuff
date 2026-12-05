@@ -22,7 +22,7 @@ Shepherdr installs and runs on its own. Pi Codex, shared Notes and boards are op
 
 Workers start as background Core terminals by default. Use `placement: "new_workspace"` for a new app workspace, or `placement: "new_tab"` with a `workspace` ID advertised by a live terminal on the target Core. A connected Herdr app adopts these terminals. Pane placement is no longer supported. Focus requires a Herdr app window running on the target Core's machine and connected to that Core.
 
-Ordinary workers end when their parent's program exits. Active remote connections also verify Core's parent links and close ordinary children when Core misses cross-machine cleanup. Detached workers remain independent. Restoring a Pi session preserves its saved worker identity. `/root` follows saved spawn ancestry, not shared Notes or Board membership. Older workers without saved ancestry must use exact session references for messages.
+Ordinary workers end when their parent's program exits. Active remote connections also verify Core's parent links and close ordinary children when Core misses cross-machine cleanup. Detached workers remain independent. Restoring a Pi session preserves its saved worker identity. `/root` follows saved spawn ancestry, not shared Notes or Board membership. Workers without saved ancestry can still spawn. Use an exact session reference in place of `/root`.
 
 For remote Core workers, add machines with `hc machine add` and install Node.js, Herdr Core and Shepherdr on each target. Delegation, supervision, shared context and boards work across those machines.
 
@@ -36,7 +36,7 @@ When switching from the older TUI or another Core namespace, explicitly select t
 
 ## Control panel
 
-The agent tool is always available in Pi, Code Mode and Notebook Mode. Run Pi inside Core to connect the fleet and start monitoring automatically. Open the control panel with:
+The agent tool is always available in Pi, Code Mode and Notebook Mode. Run Pi inside Core to connect the fleet and start monitoring automatically. Type this in the Pi prompt, not a shell or the Herdr desktop app:
 
 ```text
 /herdr
@@ -46,13 +46,15 @@ The agent tool is always available in Pi, Code Mode and Notebook Mode. Run Pi in
 
 Run `/herdr close-idle` to close idle child sessions spawned by the current session branch. Attached or assigned existing sessions are never included. Busy, blocked, unavailable or unverified children stay open. Children spawned before this feature was installed have no ownership receipt and stay open too. Pi shuts down gracefully before its Core terminal closes.
 
-`/herdr` is Shepherdr's only entry point. Outside the TUI, it reports status without changing it. An orchestration change records one visible guidance message without triggering a turn. Resumed sessions restore their last mode; new sessions start with normal guidance. The current guidance returns when a new model context no longer contains it, including turns started by worker messages. Tool availability and monitoring do not depend on this mode.
+`/herdr` is Shepherdr's only slash command. Without arguments, it reports status in non-interactive Pi. An orchestration change records one visible guidance message without triggering a turn. Resumed sessions restore their last mode; new sessions start with normal guidance. The current guidance returns when a new model context no longer contains it, including turns started by worker messages. Tool availability and monitoring do not depend on this mode.
 
 Under **Connections**, enter an SSH target or alias, a machine name and an optional Core session. The panel runs `hc machine add <target> --name <name>` with `--session <session>` when supplied. Core owns installation approvals and the catalogue. OpenSSH owns authentication; Shepherdr does not store credentials or maintain another catalogue.
 
-**Status** refreshes the Core catalogue and retries failed connections or incomplete monitoring without dropping working connections. Removing a machine stops its watches without stopping its agents.
+Core reconnects remote machines using their existing SSH configuration. Once `hc machine ls` reports a machine connected, the next `agents` call that explicitly selects it can reattach Shepherdr without opening the panel. Shepherdr does not replay interrupted actions. If Core reports `needs_login`, run `hc machine login <name>` in a terminal on the controller host before retrying.
 
-Omit `machine` or use `local` for this host. Omit it from `list` and `find` to search all machines. Use the `id` or exact `label` from `list` to select a machine. If a label is ambiguous, use its ID. SSH targets and aliases are not selectors. Refresh **Status** after renaming a remote machine. Watches and saved routes retain its stable ID.
+In the controller Pi session, type `/herdr`, open **Status**, and select **Refresh and reconnect** to refresh the catalogue or restore monitoring without waiting for a tool call. This leaves working connections in place. Removing a machine stops its watches without stopping its agents.
+
+Omit `machine` or use `local` for this host. Omit it from `list` and `find` to search all machines without waiting for disconnected ones. Use the `id` or exact `label` from `list` to select a machine. If a label is ambiguous, use its ID. SSH targets and aliases are not selectors. Select **Refresh and reconnect** after renaming a remote machine. Watches and saved routes retain its stable ID.
 
 Remote file watches, Notes, shared-context calls and peer messages use a private Core-owned helper, started lazily and kept alive over a flow-controlled terminal attachment. Shepherdr does not install SSH bridge files or poll through `machine.exec`. Voice focus uses a separate private helper so large Notes transfers do not block its channel. Monitoring uses each Core's own snapshot rather than treating a missing machine in an aggregate terminal list as closed agents.
 
@@ -60,19 +62,19 @@ The same connection supervises native remote-parent lifetimes while active. A br
 
 ## Agent calls
 
-Call `agents` with `{}` before first use, alone, then send flat request objects with `action`. Code and Notebook Mode use `await tools.agents()`. Explicit `action: "help"` also returns help.
+Call `agents` with `{}` to see available actions, fields and profiles. In Code and Notebook Mode, use `await tools.agents({})`. To run an action, send one object with `action` and its fields.
 
-| Action    | Result                                                                                |
-| --------- | ------------------------------------------------------------------------------------- |
-| `help`    | Live profiles, request shapes, coordination rules and the advanced Herdr escape hatch |
-| `list`    | Profiles, machines and matching Pi agents                                             |
-| `find`    | Agents matching a query or status                                                     |
-| `spawn`   | Spawn a profiled Pi agent and send its initial task                                   |
-| `send`    | Deliver a `message` or delegate a supervised `task`                                   |
-| `sharing` | Attach or detach Notes and Board sharing for an existing idle agent                   |
-| `read`    | Read the latest assistant reply or bounded terminal output                            |
-| `reply`   | Deliver an opaque reply to a worker's extension                                       |
-| `watch`   | Turn automatic reports on or off with `enabled`                                      |
+| Action    | Result                                                              |
+| --------- | ------------------------------------------------------------------- |
+| `list`    | Profiles, machines and matching Pi agents                           |
+| `find`    | Agents matching a query or status                                   |
+| `focus`   | Switch to a running Pi session without assigning work               |
+| `spawn`   | Spawn a profiled Pi agent and send its initial task                 |
+| `send`    | Deliver a `message` or delegate a supervised `task`                  |
+| `sharing` | Attach or detach Notes and Board sharing for an existing idle agent |
+| `read`    | Read the latest assistant reply or bounded terminal output          |
+| `reply`   | Deliver an opaque reply to a worker's extension                     |
+| `watch`   | Turn automatic reports on or off with `enabled`                    |
 
 `spawn` and `send` with a `task` report completion and blockers automatically. By default they return on submission. To wait for the result, use `wait: true` with a `task`, or `blocking: true` with `spawn`. A spawn profile's `blocking` setting overrides the call.
 
@@ -80,7 +82,7 @@ Blocking calls can run in parallel. In Code or Notebook, use `await Promise.allS
 
 Nonblocking extension messages notify the controller once; blocking messages arrive with the worker's blocked result. Both remain visible in `read` and later task reports until the producer closes them. Each replyable message includes a ready `reply` call with its machine, target, extension and message ID. Fill in the extension's reply template. `send` does not resolve an extension message.
 
-`reply` returns the extension's receipt after semantic delivery. Blocking messages also wait for resumed work unless another call already owns that wait. Nonblocking replies do not wait for the worker's task to finish. Shepherdr forwards strings unchanged. The producing extension owns their meaning, validation and retries.
+`reply` returns the extension's receipt after semantic delivery without waiting for resumed work. Shepherdr forwards strings unchanged. The producing extension owns their meaning, validation and retries.
 
 Use `message` for peer messages and work updates without adding supervision. Use `task` to delegate or redirect supervised work. Supply exactly one. A task update leaves an existing waiter intact. Close finished workers silently instead of waking them with completion acknowledgements or shutdown notices.
 
@@ -204,7 +206,7 @@ Agent Comms owns the `board` tool, settings and read-only browser viewer. Shephe
 
 Shepherdr supplies family membership, attachments and remote routing. Children spawned while the board is enabled inherit its location and board ID even with another working directory. The spawn result's `agent` is their Pi session reference for subscriptions, notifications and shared notes. The `sharing` flags report which memberships are active. Independently started agents and children spawned while Board is off do not join automatically. Use `sharing` with `operation: "attach"` to join an existing agent. Board identity is independent of orchestration mode, shared notes and `share_context`.
 
-Child board calls use the owning Pi sessions and Core connections, not a separately provisioned service. The root and intermediate controllers must be running as processes, but need not be in an active model turn. Resume the owner and reconnect under `/herdr` → **Status** after a lost connection. Future root sessions can browse the archive even when the old owner is offline. A fork starts a new independent identity. For an existing session, attach sharing before sending the task.
+Child board calls use the owning Pi sessions and Core connections, not a separately provisioned service. The root and intermediate controllers must be running as processes, but need not be in an active model turn. If sharing stops after a disconnect, resume the owner if needed and select **Refresh and reconnect** in its Pi `/herdr` panel under **Status**. Future root sessions can browse the archive even when the old owner is offline. A fork starts a new independent identity. For an existing session, attach sharing before sending the task.
 
 ## Shared notes and history
 
@@ -216,7 +218,7 @@ Set `"share_context": false` in a profile to keep its new workers' notes and his
 
 Pi creates each worker session normally. The worker records its shared identity before Shepherdr delivers the first task; no pre-created session file or launch override is needed.
 
-Shared local checkpoints remain readable after workers or intermediate controllers close. Notes verifies saved family membership and reads the selected session branch. Saved reads also require the Notes provider's public reader package installed alongside Shepherdr on the controller. Cross-machine reads need a Core connection and access to the saved session, not a running Pi owner. Older sessions without a saved parent location can find family checkpoints across connected machines through their Notes index or standard Pi session directory. Writes and optional hybrid lookup still use their owning services. Reconnect machines under `/herdr` → **Status** after a connection loss.
+Shared local checkpoints remain readable after workers or intermediate controllers close. Notes verifies saved family membership and reads the selected session branch. Saved reads also require the Notes provider's public reader package installed alongside Shepherdr on the controller. Cross-machine reads need a Core connection and access to the saved session, not a running Pi owner. Older sessions without a saved parent location can find family checkpoints across connected machines through their Notes index or standard Pi session directory. Writes and optional hybrid lookup still use their owning services. If remote reads stop after a disconnect, select **Refresh and reconnect** in the controller Pi session's `/herdr` panel under **Status**.
 
 Shepherdr works without Notes or PCC. A target without active Notes sharing still starts independently with a warning. Invalid bindings fail before task delivery. For an existing session, attach sharing before sending the task.
 
@@ -258,7 +260,7 @@ Optional profile settings:
 - `blocking`: `true` forces blocking spawns, `false` forces asynchronous spawns. Omission respects the call's `blocking` value, which defaults to `false`. This does not affect tasks sent to existing agents.
 - `share_context`: `false` opts new spawns out of shared notes and history. Omission or `true` follows the controller setting.
 
-`help` and `list` expose each profile's description and configured settings. Profile names carry no blocking policy. The bundled reviewer profile sets `"blocking": true`; change it to `false` to force asynchronous review, or remove it to choose per call. Existing installed profiles are never overwritten. An existing reviewer without `blocking` now respects the call like any other profile.
+Call `agents` with `{}` or `{ action: "list" }` to see each profile's description and configured settings. Profile names carry no blocking policy. The bundled reviewer profile sets `"blocking": true`; change it to `false` to force asynchronous review, or remove it to choose per call. Existing installed profiles are never overwritten. An existing reviewer without `blocking` now respects the call like any other profile.
 
 ## Advanced Herdr control
 

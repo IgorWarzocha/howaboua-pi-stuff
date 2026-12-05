@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { listActivePackageDirs } from "./active-packages.mjs";
+import { listWorkspaceDirs } from "./workspace-dirs.mjs";
 
 const root = process.cwd();
-const packagesDir = join(root, "packages");
 const changelogPath = join(root, "CHANGELOG.md");
 const marker = "<!-- package-changelog-summary -->";
 
@@ -26,11 +25,10 @@ function firstVersionSection(text) {
 }
 
 const packageSummaries = [];
-for (const dir of listActivePackageDirs(root)) {
-	const packageJsonPath = join(packagesDir, dir, "package.json");
-	const packageChangelogPath = join(packagesDir, dir, "CHANGELOG.md");
-	if (!existsSync(packageJsonPath) || !existsSync(packageChangelogPath))
-		continue;
+for (const dir of listWorkspaceDirs(root)) {
+	const packageJsonPath = join(root, dir, "package.json");
+	const packageChangelogPath = join(root, dir, "CHANGELOG.md");
+	if (!existsSync(packageChangelogPath)) continue;
 	const pkg = JSON.parse(readFileSync(packageJsonPath, "utf8"));
 	const changelog = readFileSync(packageChangelogPath, "utf8");
 	const latest = firstVersionSection(changelog);
@@ -45,7 +43,7 @@ if (packageSummaries.length === 0) {
 	for (const entry of packageSummaries) {
 		generated += `### ${entry.name} — ${entry.latest.heading}\n\n`;
 		generated += `${entry.latest.body || "See package changelog."}\n\n`;
-		generated += `[Full changelog](./packages/${entry.dir}/CHANGELOG.md)\n\n`;
+		generated += `[Full changelog](./${entry.dir}/CHANGELOG.md)\n\n`;
 	}
 }
 

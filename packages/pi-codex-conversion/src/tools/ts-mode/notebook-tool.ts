@@ -69,15 +69,13 @@ export const NOTEBOOK_PARAMETERS = obj({
 	input: opt(
 		str({
 			description:
-				'help or JSON, e.g. {"action":"status"}; not a bare action name',
+				'JSON action object, e.g. {"action":"status"}. Leave unset to list controls',
 		}),
 	),
 });
 const notebookArguments = compile(NOTEBOOK_PARAMETERS);
 
-const NOTEBOOK_DISCOVERY_PARAMETERS = obj({
-	action: opt({ ...lit("help"), type: "string" }),
-});
+const NOTEBOOK_DISCOVERY_PARAMETERS = obj({});
 const notebookDiscovery = compile(NOTEBOOK_DISCOVERY_PARAMETERS);
 
 const NOTEBOOK_DESCRIPTION = "Manage persistent notebook state";
@@ -112,13 +110,13 @@ export function registerNotebookTool(
 				typeof prepared === "object" &&
 				!Array.isArray(prepared)
 			) {
-				if ("action" in prepared && !("input" in prepared))
+				if ("input" in prepared && prepared.input === null) {
+					// Strict provider schemas encode omitted optional fields as null.
+					const { input: _input, ...rest } = prepared;
+					prepared = rest;
+				} else if ("action" in prepared && !("input" in prepared))
 					prepared = { input: JSON.stringify(prepared) };
-				else if (
-					"input" in prepared &&
-					prepared.input !== null &&
-					typeof prepared.input === "object"
-				)
+				else if ("input" in prepared && typeof prepared.input === "object")
 					prepared = { ...prepared, input: JSON.stringify(prepared.input) };
 			}
 			if (!notebookArguments.check(prepared))
@@ -136,27 +134,24 @@ export function registerNotebookTool(
 		) {
 			if (runtime.executionKind(ctx) !== "ts")
 				throw new Error("Notebook controls require TS Notebook");
-			if (params.input === undefined || params.input === "help")
-				return {
-					content: [{ type: "text", text: NOTEBOOK_HELP }],
-					details: { action: "help" },
-				};
 			let action: unknown;
-			try {
-				action = JSON.parse(params.input);
-			} catch (error) {
-				throw new Error(
-					"notebook input must be help or a JSON action object; call notebook({})",
-					{ cause: error },
-				);
+			if (params.input !== undefined) {
+				try {
+					action = JSON.parse(params.input);
+				} catch (error) {
+					throw new Error(
+						"notebook input must be a JSON action object; call notebook({}) to list controls",
+						{ cause: error },
+					);
+				}
 			}
-			if (notebookDiscovery.check(action))
+			if (action === undefined || notebookDiscovery.check(action))
 				return {
 					content: [{ type: "text", text: NOTEBOOK_HELP }],
-					details: { action: "help" },
+					details: { action: "discovery" },
 				};
 			const result = await runtime.controlNotebook(
-				parseNotebookRequest(action),
+				parseNotebookRequest(action, "notebook({})"),
 				{
 					cwd: ctx.cwd,
 					extensionContext: ctx,
@@ -189,9 +184,9 @@ export function createNotebookControlProxy(
 			if (input === undefined || notebookDiscovery.check(input))
 				return {
 					message: NOTEBOOK_HELP,
-					details: { action: "help" },
+					details: { action: "discovery" },
 				};
-			const request = parseNotebookRequest(input);
+			const request = parseNotebookRequest(input, "tools.notebook()");
 			if (!canExecuteNotebookControlInsideExec(request))
 				return {
 					message: `Notebook ${request.action} not run. After exec finishes, call notebook with ${JSON.stringify({ input: JSON.stringify(request) })}.`,
@@ -202,10 +197,13 @@ export function createNotebookControlProxy(
 	};
 }
 
-function parseNotebookRequest(input: unknown): NotebookControlRequest {
+function parseNotebookRequest(
+	input: unknown,
+	discoveryCall: string,
+): NotebookControlRequest {
 	if (!notebookActions.check(input))
 		throw new Error(
-			"Invalid notebook action; call notebook({}) for supported controls",
+			`Invalid notebook action; call ${discoveryCall} to list controls`,
 		);
 	return normalizeNotebookRequest(input);
 }

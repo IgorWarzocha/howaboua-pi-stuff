@@ -31,6 +31,7 @@ import {
 import type {
 	IdleMinutes,
 	NewWindowRequests,
+	NotesStorageMode,
 	RolloverTailMode,
 } from "./settings.js";
 import { savedNotesIdentity } from "./shared-notes.js";
@@ -48,6 +49,7 @@ import {
 export class NotesLifecycle {
 	readonly windows = new Windows();
 	active = false;
+	storage: NotesStorageMode = "local";
 	normalCompaction = false;
 	newWindowRequests: NewWindowRequests = "unrestricted";
 	taskCompletionRollover = false;

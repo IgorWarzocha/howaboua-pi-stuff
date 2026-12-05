@@ -1,0 +1,2 @@
+- Read legacy provider settings as defaults within their global or trusted project scope. Write only provider-owned settings. Ignore toolkit scope and display overrides.
+- Only an explicit provider On grants configured Responses features. Legacy provider-list migration belongs to this owner; never write its values back into toolkit config.

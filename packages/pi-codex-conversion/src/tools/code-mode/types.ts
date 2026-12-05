@@ -37,6 +37,7 @@ export interface CustomToolDefinition extends CodeModeToolMetadata {
 	command: string;
 	args: string[];
 	input: CustomToolInputMode;
+	discovery?: "empty" | undefined;
 	sourcePath: string;
 	disabledReason?: string | undefined;
 }
@@ -168,6 +169,7 @@ export interface RuntimeNestedFailure {
 	name: string;
 	error: string;
 	count: number;
+	tracedCount?: number | undefined;
 }
 
 export interface OpaqueToolOutput {

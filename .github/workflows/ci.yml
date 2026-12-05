@@ -15,6 +15,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          filter: blob:none
       - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
@@ -45,20 +46,26 @@ jobs:
           bun run --cwd packages/pi-codex-conversion verify:codex-tool-binaries
           bun run --cwd packages/pi-codex-conversion verify:code-mode-host-assets
           npm pack --dry-run --ignore-scripts ./packages/pi-codex-conversion
-      - name: Verify GipPity release assets
+      - name: Verify Pi Live Voice release assets
         env:
           CHANGED_BASE: ${{ steps.changed-base.outputs.base }}
         run: |
-          if git diff --quiet "$CHANGED_BASE...HEAD" -- packages/pi-gippity-control; then
+          if git diff --quiet "$CHANGED_BASE...HEAD" -- packages/pi-live-voice; then
             exit 0
           fi
-          manifest=$(npm pack --dry-run --json --ignore-scripts ./packages/pi-gippity-control)
+          manifest=$(npm pack --dry-run --json --ignore-scripts ./packages/pi-live-voice)
           for asset in \
-            src/voice/bin/darwin-arm64/pi-codex-voice \
-            src/voice/bin/darwin-x64/pi-codex-voice \
-            src/voice/bin/linux-arm64/pi-codex-voice \
-            src/voice/bin/linux-x64/pi-codex-voice \
-            src/voice/bin/win32-arm64/pi-codex-voice.exe \
-            src/voice/bin/win32-x64/pi-codex-voice.exe; do
+            src/providers/openai/bin/darwin-arm64/pi-codex-voice \
+            src/providers/openai/bin/darwin-x64/pi-codex-voice \
+            src/providers/openai/bin/linux-arm64/pi-codex-voice \
+            src/providers/openai/bin/linux-x64/pi-codex-voice \
+            src/providers/openai/bin/win32-arm64/pi-codex-voice.exe \
+            src/providers/openai/bin/win32-x64/pi-codex-voice.exe \
+            src/providers/grok/audio/bin/darwin-arm64/grok-audio \
+            src/providers/grok/audio/bin/darwin-x64/grok-audio \
+            src/providers/grok/audio/bin/linux-arm64/grok-audio \
+            src/providers/grok/audio/bin/linux-x64/grok-audio \
+            src/providers/grok/audio/bin/win32-arm64/grok-audio.exe \
+            src/providers/grok/audio/bin/win32-x64/grok-audio.exe; do
             jq -e --arg asset "$asset" '.[0].files | any(.path == $asset)' <<<"$manifest" >/dev/null
           done

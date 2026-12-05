@@ -31,7 +31,6 @@ const OUTPUT_BUDGET_BYTES = 38_000;
 const CHILD_OUTPUT_BUDGET_BYTES = 8 * 1024 * 1024;
 const fields = (...names) => new Set(["action", "host", ...names]);
 const ACTION_FIELDS = {
-	help: fields(),
 	start: fields(),
 	tabs: fields("query", "offset"),
 	open: fields("ref_id", "url", "lineno", "response_length"),
@@ -134,17 +133,7 @@ function parseRef(value, action) {
 	return value.trim();
 }
 
-function parseActionRequest(text) {
-	if (text.trim() === "help") return { action: "help" };
-	let value;
-	try {
-		value = JSON.parse(text);
-	} catch (error) {
-		throw new Error(
-			`input must be "help" or valid JSON: ${error instanceof Error ? error.message : String(error)}`,
-		);
-	}
-	if (!isObject(value)) throw new Error("input must be a JSON object");
+function parseActionRequest(value) {
 	if (
 		typeof value.action !== "string" ||
 		!Object.hasOwn(ACTION_FIELDS, value.action)
@@ -160,8 +149,7 @@ function parseActionRequest(text) {
 	const host = parseHost(value.host);
 	const routed = (request) => (host ? { ...request, host } : request);
 
-	if (["help", "start"].includes(value.action))
-		return routed({ action: value.action });
+	if (value.action === "start") return routed({ action: "start" });
 	if (value.action === "tabs")
 		return routed({
 			action: "tabs",
@@ -302,20 +290,18 @@ function parseActionRequest(text) {
 }
 
 export function parseRequest(text) {
-	if (text.trim() === "help") return { help: true };
 	let value;
 	try {
 		value = JSON.parse(text);
 	} catch (error) {
 		throw new Error(
-			`input must be "help" or valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+			`input must be a JSON object: ${error instanceof Error ? error.message : String(error)}`,
 		);
 	}
 	if (!isObject(value)) throw new Error("input must be a JSON object");
+	if (Object.keys(value).length === 0) return;
 	if (Object.hasOwn(value, "action")) {
-		const parsed = parseActionRequest(text);
-		if (parsed.action === "help") return { help: true };
-		const { host, ...operation } = parsed;
+		const { host, ...operation } = parseActionRequest(value);
 		return { operations: [operation], ...(host ? { host } : {}) };
 	}
 	const unknown = Object.keys(value).filter((key) => !BATCH_FIELDS.has(key));
@@ -338,8 +324,8 @@ export function parseRequest(text) {
 				throw new Error(
 					`${action}[${index}] has top-level field(s): ${reserved.join(", ")}`,
 				);
-			const parsed = parseActionRequest(
-				JSON.stringify({
+			operations.push(
+				parseActionRequest({
 					action,
 					...item,
 					...(["open", "find"].includes(action)
@@ -347,7 +333,6 @@ export function parseRequest(text) {
 						: {}),
 				}),
 			);
-			operations.push(parsed);
 		}
 	}
 	if (operations.length === 0)
@@ -783,10 +768,11 @@ export async function formatLocalResult(request, stdout, file) {
 	};
 }
 
-export function browserHelp() {
+function browserUsage() {
 	const sshEnabled = HOSTS.size > 0 && typeof REMOTE_TOOL_PATH === "string";
 	return {
-		input: 'JSON.stringify({action:"tabs", ...}) or batched action arrays',
+		input:
+			'Operation object such as {action:"tabs"}, or an object with batched operation arrays',
 		...(sshEnabled ? { host: `${[...HOSTS].join("|")} optional` } : {}),
 		batch:
 			"top-level nonempty action arrays; items omit action/host/response_length; independent only",
@@ -927,11 +913,11 @@ async function main() {
 	const input = await readStdin();
 	const request =
 		process.argv[2] === "--parsed" ? JSON.parse(input) : parseRequest(input);
-	await pruneResultCache();
-	if (request.help) {
-		process.stdout.write(`${JSON.stringify(browserHelp())}\n`);
+	if (request === undefined) {
+		process.stdout.write(`${JSON.stringify(browserUsage())}\n`);
 		return;
 	}
+	await pruneResultCache();
 	const route = planHostRoute(request);
 	const result = !route.remote
 		? await executeBatch(route.request)

@@ -1,0 +1,8 @@
+- `responses-lite-model.ts`: pure model capability gate. `responses-lite.ts`: transforms, image processing lazy for inline images only.
+- `transport-recovery.ts`: attempts/settlement. `transport/request.ts`: final body/preconnect cleanup. `recovery-budget.ts`: sole clock/advice owner. Final hooks before serialisation; re-read sticky routing before send. Fresh SSE window, same server-advice spend.
+- Preserve live tool composition. Pi 1.2 discarded retry panes need native UI reconciliation, not delayed events, invented results or rewritten call IDs.
+- `session-continuity.ts`: completed request/raw-output baseline survives physical socket loss; explicit resets alone clear it. Full reconnect sends validated Pi reconstruction for global cache hits. Native compaction uses canonical state.
+- Tree navigation keeps idle, reusable sockets. Clear continuation and canonical replay, then let the first real response establish the baseline. Ordinary prewarm would install an ID before that full request.
+- Compare in place; keep metadata omissions and JSON null/undefined semantics. No canonical clones or whole JSON strings (heap exhaustion). Validate history without materialising replay. Clone related snapshot graphs together; HTTP encode/compress only after SSE selection.
+- Isolated keepalive never advances main continuation. Honour Pi transport. Preconnect needs WS availability; non-generating warmup needs cached continuation; generated keepalive separately opt-in. Preserve backend-proven cache reuse automatically; large-context keepalive explicit.
+- Next PR: check upstream `interrupt_on_cancel` default in `codex-rs/features/src/lib.rs`. Align, currently off. Cancellation isn't socket reuse or guaranteed cache hits.

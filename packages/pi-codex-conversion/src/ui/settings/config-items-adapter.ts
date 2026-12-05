@@ -15,7 +15,8 @@ export function buildAdapterSettings(
 		setting(
 			{
 				id: "modelScope",
-				description: "Choose which models use the Codex adapter.",
+				description:
+					"Choose which models use Codex tools and prompts. Automatic covers Codex and GPT models.",
 				label: "Model scope",
 				currentValue: MODEL_SCOPE_LABELS[config.scope.mode],
 				values: Object.values(MODEL_SCOPE_LABELS),
@@ -38,8 +39,8 @@ export function buildAdapterSettings(
 			{
 				id: "heavySystemPromptOverwrite",
 				description:
-					"Replace Pi’s default instructions with compact guidance. Keeps instructions from other extensions.",
-				label: "Heavy system prompt overwrite",
+					"Replace Pi's default system instructions with shorter Codex guidance. Keeps instructions from other extensions.",
+				label: "Compact system prompt",
 				currentValue: config.prompt.heavySystemPromptOverwrite ? "on" : "off",
 				values: ["off", "on"],
 			},
@@ -56,7 +57,7 @@ export function buildAdapterSettings(
 				id: "currentTimeReminderMinutes",
 				label: "Current time reminders",
 				description:
-					"Include UTC time on the first inference and at the chosen interval. Never starts a turn.",
+					"Add periodic UTC time stamps during active work. Never starts a turn on its own.",
 				currentValue:
 					config.prompt.currentTimeReminderMinutes === 0
 						? "off"
@@ -76,12 +77,10 @@ export function buildAdapterSettings(
 			item: {
 				id: "editConfig",
 				description:
-					"Open the selected scope's config file in your editor for settings not exposed here.",
+					"Open this scope's config file in your editor for advanced settings.",
 				label: "Edit config",
-				currentValue: editorCommand()
-					? "Opens in default editor (please /reload)"
-					: "Set $EDITOR",
-				values: editorCommand() ? ["Open"] : ["Unavailable"],
+				currentValue: editorCommand() ? "Open" : "Set $EDITOR",
+				values: editorCommand() ? ["Open"] : [],
 			},
 			action: "edit-config",
 		},
@@ -89,7 +88,7 @@ export function buildAdapterSettings(
 }
 
 export const MODEL_SCOPE_LABELS = {
-	automatic: "Automatic",
+	automatic: "Automatic (Codex and GPT)",
 	all: "All providers",
 	selected: "Selected models",
 } as const;

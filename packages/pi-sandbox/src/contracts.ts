@@ -1,15 +1,19 @@
 import { z } from "zod";
 
-export function prepareSandboxInput(value: unknown): { input: string } {
-	if (value === undefined) return { input: "help" };
+export const sandboxUsageHint = "Call sandbox with no arguments to see usage";
+
+export function prepareSandboxInput(value: unknown): { input?: string } {
+	if (value === undefined) return {};
 	if (typeof value === "string") return { input: value };
 	if (value !== null && typeof value === "object" && !Array.isArray(value)) {
-		if (Object.keys(value).length === 0) return { input: "help" };
+		if (Object.keys(value).length === 0) return {};
 		if ("input" in value && typeof value.input === "string")
 			return { ...value, input: value.input };
 		if (!("input" in value)) return { input: JSON.stringify(value) };
 	}
-	throw new Error("Send help, an action object or a JSON string");
+	throw new Error(
+		`Expected an action object or a JSON string. ${sandboxUsageHint}`,
+	);
 }
 
 const nameSchema = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
@@ -275,7 +279,7 @@ export const replySchema = z.discriminatedUnion("ok", [
 	z.object({ ok: z.literal(true), result: z.unknown() }),
 	z.object({ ok: z.literal(false), error: z.string() }),
 ]);
-export const HELP = {
+export const sandboxUsage = {
 	actions: {
 		list: "kind?: instances (default)|templates (prepared disks)",
 		prepare:
@@ -300,18 +304,12 @@ export const HELP = {
 		destroy:
 			"name, confirm: same name, kind?: instances|templates. Irreversibly removes owned disk and logs",
 	},
-	config: `Default profile: ${defaultProfile} (${profiles[defaultProfile].cpus} CPUs, ${profiles[defaultProfile].memoryGiB} GiB RAM). Use inspect for an existing sandbox`,
-	help: {
-		"help config": "YAML, resource profiles and provisioning",
-		"help services": "Guest services and previews",
-	},
 	commandWait:
 		"Timeout ends wait only. Collect pending output before new commands. Restart invalidates handles",
 	boundaries:
 		"No host mounts or credential forwarding. Outbound HTTP blocked by default. Previews unauthenticated, local to VM host. Sandboxes keep running after the session exits",
-};
-export const HELP_TOPICS = {
 	config: {
+		defaultProfile,
 		yaml: {
 			version: 1,
 			profile: defaultProfile,

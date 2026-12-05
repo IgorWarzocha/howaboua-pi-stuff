@@ -10,8 +10,8 @@ import type {
 } from "../types.js";
 
 export interface MachineRuntime {
-	attempting?: boolean;
 	client?: CoreConnection;
+	connectionAttempt?: Promise<void>;
 	coreId: string;
 	coreMachine?: CoreMachine;
 	contextRelayError?: string;
@@ -21,6 +21,7 @@ export interface MachineRuntime {
 	monitoringIssue?: MonitoringIssue;
 	pending: unknown[];
 	reason?: string;
+	retryingSetup?: boolean;
 	status: MachineStatus["status"];
 }
 

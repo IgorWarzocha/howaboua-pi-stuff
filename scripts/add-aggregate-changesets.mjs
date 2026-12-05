@@ -8,13 +8,12 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { listActivePackageDirs } from "./active-packages.mjs";
+import { listWorkspaceDirs } from "./workspace-dirs.mjs";
 import { bundleExcludedPackages } from "./aggregate-package-policy.mjs";
 import { promotePendingChangesets } from "./pending-changesets.mjs";
 
 const root = process.cwd();
 const changesetDir = join(root, ".changeset");
-const packagesDir = join(root, "packages");
 const aggregateNames = new Set([
 	"@howaboua/pi-stuff",
 	"@howaboua/pi-extensions",
@@ -139,16 +138,13 @@ for (const file of readdirSync(changesetDir).sort()) {
 	}
 }
 
-const packageInfos = listActivePackageDirs(root).map((dir) => ({
-	dir,
-	pkg: readJson(join(packagesDir, dir, "package.json")),
-}));
+const packages = listWorkspaceDirs(root).map((dir) =>
+	readJson(join(root, dir, "package.json")),
+);
 
 const removedBundledPackages = removedBundledPackageChanges(
 	new Set(
-		packageInfos
-			.filter(({ pkg }) => pkg.private !== true)
-			.map(({ pkg }) => pkg.name),
+		packages.filter((pkg) => pkg.private !== true).map((pkg) => pkg.name),
 	),
 );
 const changedExtensions = removedBundledPackages.filter(
@@ -158,7 +154,7 @@ const changedSkills = removedBundledPackages.filter(
 	({ kind }) => kind === "skill",
 );
 
-for (const { pkg } of packageInfos) {
+for (const pkg of packages) {
 	if (
 		pkg.private === true ||
 		!changesByPackage.has(pkg.name) ||

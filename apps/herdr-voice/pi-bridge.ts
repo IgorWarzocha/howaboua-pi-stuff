@@ -35,7 +35,7 @@ export default function voiceBridge(pi: ExtensionAPI) {
 		if (
 			stopped ||
 			!uuid.test(requestId) ||
-			!["grok", "gippity", "codex"].includes(provider) ||
+			!["grok", "openai", "gemini"].includes(provider) ||
 			handled.has(requestId)
 		)
 			return;
@@ -53,10 +53,7 @@ export default function voiceBridge(pi: ExtensionAPI) {
 				.filter((command) => command.source === "extension")
 				.map((command) => command.name),
 		);
-		// PCC includes GipPity voice. Select once, never retry through another account.
-		const backend =
-			provider === "gippity" && commands.has("codex") ? "codex" : provider;
-		if (!commands.has(backend)) {
+		if (!commands.has("live-voice")) {
 			await mkdir(receipts, { recursive: true, mode: 0o700 });
 			const temporary = `${receipt}.tmp`;
 			await writeFile(
@@ -69,7 +66,8 @@ export default function voiceBridge(pi: ExtensionAPI) {
 					provider,
 					running: false,
 					urls: [],
-					error: `Install ${provider === "gippity" ? "PCC or standalone GipPity" : backend === "codex" ? "PCC" : "the Grok Pi extension"} and run /reload before starting voice.`,
+					error:
+						"Install @howaboua/pi-live-voice and run /reload before starting voice.",
 				}),
 				{ mode: 0o600 },
 			);
@@ -77,8 +75,7 @@ export default function voiceBridge(pi: ExtensionAPI) {
 			return;
 		}
 		// Expansion is required: without it this is model input, not a slash command.
-		const command = backend === "codex" ? "codex voice" : backend;
-		pi.sendUserMessage(`/${command} server ensure ${requestId}`, {
+		pi.sendUserMessage(`/live-voice server ensure ${requestId} ${provider}`, {
 			expandPromptTemplates: true,
 		});
 	}
@@ -102,6 +99,7 @@ export default function voiceBridge(pi: ExtensionAPI) {
 			"label",
 			terminalId,
 			"herdr.voice=1",
+			"herdr.voice.command=live-voice",
 			`herdr.voice.agent-dir=${agentDir}`,
 			`herdr.voice.session=${ctx.sessionManager.getSessionId()}`,
 		]);
@@ -182,6 +180,7 @@ export default function voiceBridge(pi: ExtensionAPI) {
 				"label",
 				terminalId,
 				"herdr.voice=",
+				"herdr.voice.command=",
 				"herdr.voice.agent-dir=",
 				"herdr.voice.session=",
 			]);

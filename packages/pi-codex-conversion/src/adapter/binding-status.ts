@@ -3,7 +3,6 @@ import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type {
 	ExtensionAPI,
 	ExtensionContext,
-	SessionEntry,
 } from "@earendil-works/pi-coding-agent";
 import {
 	CODEX_DEVELOPER_MESSAGE_TYPE,
@@ -20,13 +19,6 @@ export const BINDING_STATUS_TYPES = {
 } as const;
 
 export type BindingStatusKind = keyof typeof BINDING_STATUS_TYPES;
-
-export function isBindingStatusType(customType: string): boolean {
-	return (
-		customType === BINDING_STATUS_TYPES.ts ||
-		customType === BINDING_STATUS_TYPES.vm
-	);
-}
 
 interface BindingStatus extends CodexDeveloperMessageDetails {
 	content: string;
@@ -45,19 +37,6 @@ export function readBindingStatus(value: unknown): BindingStatus {
 	)
 		throw new Error("Malformed persisted binding status");
 	return { ...value, content: value.content, title: value.title };
-}
-
-export function projectBindingStatusEntry(entry: SessionEntry): SessionEntry {
-	if (entry.type !== "custom" || !isBindingStatusType(entry.customType))
-		return entry;
-	const status = readBindingStatus(entry.data);
-	return {
-		...entry,
-		type: "custom_message",
-		content: status.content,
-		display: false,
-		details: status,
-	};
 }
 
 /** A status sample belongs to this runtime lifecycle, and is reusable only while visible. */
@@ -139,11 +118,11 @@ async function sampleBindingStatus(
 		return kind === "vm"
 			? {
 					title: `${EXECUTION_MODE_LABELS.vm} bindings unavailable`,
-					content: `VM binding inventory unavailable: ${reason}`,
+					content: `exec bindings could not be inspected: ${reason}`,
 				}
 			: {
 					title: "TS status unavailable",
-					content: `TS startup status unavailable: ${reason}\nUse notebook diagnostics to inspect the failure before relying on retained state`,
+					content: `Notebook status could not be inspected: ${reason}\nUse notebook diagnostics to inspect the failure before relying on retained state`,
 				};
 	}
 }

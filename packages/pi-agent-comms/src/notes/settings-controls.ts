@@ -6,8 +6,9 @@ import { SettingsList } from "@earendil-works/pi-tui";
 import {
 	IDLE_MINUTES,
 	NEW_WINDOW_REQUESTS,
-	ROLLOVER_TAILS,
+	NOTES_STORAGE_MODES,
 	type NotesSettings,
+	ROLLOVER_TAILS,
 } from "./settings.js";
 import { TASK_BOUNDARY_PRESETS, taskBoundaryLabel } from "./task-boundary.js";
 
@@ -57,6 +58,14 @@ export function createNotesSettingsControls(
 							? "On"
 							: "Whitelist",
 				values: ["Off", "On", "Whitelist"],
+			},
+			{
+				id: "storage",
+				label: "Notes storage",
+				description:
+					"Local stores notes in Pi session SQLite. Server uses the shared @howaboua/agent-comms HTTP server.",
+				currentValue: settings.storage,
+				values: [...NOTES_STORAGE_MODES],
 			},
 			{
 				id: "sessionPruning",
@@ -151,7 +160,7 @@ export function createNotesSettingsControls(
 				id: "prune",
 				label: "Prune missing sessions",
 				description:
-					"Remove notes, cached responses and history index entries for missing session files. Keeps the active session, unknown paths and inaccessible files. Confirmation required.",
+					"Remove notes and history index entries for missing session files. Keeps the active session, unknown paths and inaccessible files. Confirmation required.",
 				currentValue: "select…",
 				values: ["select…", "prune…"],
 			},
@@ -188,7 +197,10 @@ export function createNotesSettingsControls(
 					active:
 						value === "Off" ? "off" : value === "On" ? "all" : "whitelist",
 				});
-			else if (id === "sharing")
+			else if (id === "storage") {
+				const storage = NOTES_STORAGE_MODES.find((mode) => mode === value);
+				if (storage) save({ ...current, storage });
+			} else if (id === "sharing")
 				save({ ...current, shareSubagentContext: value === "on" });
 			else if (id === "noteSaveMarkers")
 				save({ ...current, noteSaveMarkers: value === "on" });

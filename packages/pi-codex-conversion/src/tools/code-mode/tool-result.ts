@@ -3,7 +3,11 @@ import {
 	MAX_EXEC_OUTPUT_TOKENS,
 } from "./exec-contract.ts";
 import { referenceEmittedTraceImages } from "./trace-images.js";
-import type { RuntimeContentItem, RuntimeResponse } from "./types.js";
+import type {
+	RuntimeContentItem,
+	RuntimeNestedFailure,
+	RuntimeResponse,
+} from "./types.js";
 import { formatRunningShellGuidance } from "../exec/format.ts";
 
 const MAX_OUTPUT_IMAGE_COUNT = 4;
@@ -25,7 +29,12 @@ export function toCodeModeToolResult(
 				? "Script terminated"
 				: undefined;
 	const output = boundedCodeModeContent(response.contentItems);
-	const nestedFailures = summarizeNestedFailures(response, scriptError);
+	const failures = response.nestedFailures ?? [];
+	const omittedFailures = response.omittedNestedFailures ?? 0;
+	const nestedFailures = summarizeNestedFailures(failures, omittedFailures);
+	const untracedFailures = failures.some((failure) => failure.tracedCount)
+		? (summarizeNestedFailures(failures, omittedFailures, true) ?? "")
+		: undefined;
 	const outputTokens = Math.min(
 		MAX_EXEC_OUTPUT_TOKENS,
 		Math.max(
@@ -65,6 +74,9 @@ export function toCodeModeToolResult(
 			status: response.kind,
 			...(response.vmReset ? { vmReset: true } : {}),
 			...(nestedFailures ? { nestedFailureSummary: true } : {}),
+			...(untracedFailures !== undefined
+				? { untracedNestedFailureSummary: untracedFailures }
+				: {}),
 			...(response.opaqueDeliveryId
 				? { opaqueDeliveryId: response.opaqueDeliveryId }
 				: {}),
@@ -86,17 +98,18 @@ export function toCodeModeToolResult(
 }
 
 function summarizeNestedFailures(
-	response: RuntimeResponse,
-	scriptError: string | undefined,
+	failures: RuntimeNestedFailure[],
+	omitted: number,
+	untracedOnly = false,
 ): string | undefined {
-	const groups = (response.nestedFailures ?? []).filter(
-		(failure) => failure.count > 1 || !scriptError?.includes(failure.error),
-	);
-	const lines = groups.map(
-		({ name, error, count }) =>
-			`- ${name}${count > 1 ? ` (${count} calls)` : ""}: ${error}`,
-	);
-	const omitted = response.omittedNestedFailures ?? 0;
+	const lines: string[] = [];
+	for (const { name, error, count, tracedCount = 0 } of failures) {
+		const remaining = untracedOnly ? count - tracedCount : count;
+		if (remaining > 0)
+			lines.push(
+				`- ${name}${remaining > 1 ? ` (${remaining} calls)` : ""}: ${error}`,
+			);
+	}
 	if (omitted)
 		lines.push(
 			`- ${omitted} more failed call${omitted === 1 ? "" : "s"} omitted`,
@@ -128,7 +141,7 @@ export function boundedCodeModeContent(items: RuntimeContentItem[]) {
 	if (omittedImages > 0)
 		output.push({
 			type: "text",
-			text: `[${omittedImages} code-mode image${omittedImages === 1 ? "" : "s"} omitted]`,
+			text: `[${omittedImages} image${omittedImages === 1 ? "" : "s"} omitted]`,
 		});
 	return output;
 }
@@ -177,7 +190,7 @@ function truncateTextContent<T extends { type: string; text?: string }>(
 	maxChars: number,
 ): T[] {
 	const notice =
-		"[Output truncated; later results may be missing. Narrow reads; missing help→own cell. NEVER repeat side effects for output]";
+		"[Output truncated; later results may be missing. Narrow reads; retry discovery in its own cell. NEVER repeat side effects for output]";
 	let remaining = maxChars;
 	let truncated = false;
 	const output: T[] = [];

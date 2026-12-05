@@ -16,7 +16,7 @@ import {
   writeDeviceRegistry,
 } from "./desktop-config.ts";
 import { DesktopDeviceFleet } from "./desktop-launcher.ts";
-import { GippityUnavailableError, isMissingGippity } from "./gippity.ts";
+import { isMissingLiveVoice, LiveVoiceUnavailableError } from "./live-voice.ts";
 
 const ACTIONS = ["attach", "detach", "restart", "status"] as const;
 const ARGUMENT_SEPARATOR = /\s+/;
@@ -120,10 +120,10 @@ async function startDevices(
 ): Promise<string> {
   let status: { running: boolean; urls: string[] };
   try {
-    const { ensureGippityLan } = await import("@howaboua/pi-gippity-control/lan-service");
-    status = await ensureGippityLan(pi, ctx);
+    const { ensureVoiceLan } = await import("@howaboua/pi-live-voice/lan-service");
+    status = await ensureVoiceLan(pi, ctx);
   } catch (error) {
-    if (isMissingGippity(error)) throw new GippityUnavailableError();
+    if (isMissingLiveVoice(error)) throw new LiveVoiceUnavailableError();
     throw error;
   }
   const automaticUrl = parseDesktopConfig({ schemaVersion: 1, gippityUrl: status.urls[0] }).gippityUrl;
@@ -233,7 +233,7 @@ export function registerPetDevices(pi: ExtensionAPI): void {
       const selected = selectedDeviceNames(registry, project);
       if (selected.length > 0) await startDevices(pi, ctx, fleet, registry, selected);
     } catch (error) {
-      if (!(error instanceof GippityUnavailableError)) {
+      if (!(error instanceof LiveVoiceUnavailableError)) {
         ctx.ui.notify(
           `Pi Pet devices could not start: ${error instanceof Error ? error.message : String(error)}`,
           "warning",

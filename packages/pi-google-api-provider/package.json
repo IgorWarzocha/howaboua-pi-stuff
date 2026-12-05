@@ -1,0 +1,40 @@
+{
+  "name": "@howaboua/pi-google-api-provider",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Use Gemini models with an AI Studio key through Google’s Interactions API in Pi",
+  "type": "module",
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "files": [
+    "dist",
+    "LICENSE",
+    "NOTICE",
+    "README.md"
+  ],
+  "pi": {
+    "extensions": [
+      "./dist/index.js"
+    ]
+  },
+  "scripts": {
+    "build": "bun build.mjs",
+    "check": "bun run lint && bun run typecheck",
+    "lint": "oxfmt --check build.mjs package.json tsconfig.json src && oxlint --type-aware",
+    "typecheck": "tsrs --noEmit"
+  },
+  "dependencies": {
+    "@earendil-works/pi-schema": "1.8.0"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-ai": ">=1.8.0",
+    "@earendil-works/pi-coding-agent": ">=1.8.0"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-ai": "1.8.0",
+    "@earendil-works/pi-coding-agent": "1.8.0",
+    "@types/node": "26.6.11",
+    "tsrs": "7.1.0-beta.tsrs7",
+    "typescript": "7.0.2"
+  }
+}

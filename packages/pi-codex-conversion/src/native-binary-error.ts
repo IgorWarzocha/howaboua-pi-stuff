@@ -1,5 +1,5 @@
 const RECOVERY =
-	"Build the native helpers locally, set `tools.customRustBinariesDir` in `pi-codex-conversion.json`, then run `/reload`";
+	"Ask the user to repair or rebuild the local tool installation.";
 
 function errorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);

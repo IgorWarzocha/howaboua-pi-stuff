@@ -1,3 +1,4 @@
+import { addAbortListener } from "node:events";
 import type {
 	ExtensionAPI,
 	ExtensionContext,
@@ -13,7 +14,7 @@ import type {
 } from "../types.js";
 import { renderAgentWidget } from "../widget.js";
 import { reloadCoreCatalog } from "./catalog.js";
-import { connectMachine } from "./connection.js";
+import { attachRemoteMachine } from "./connection.js";
 import {
 	connectedMachine,
 	listAgents,
@@ -26,10 +27,11 @@ import {
 	LOCAL_MACHINE,
 	type MachineRuntime,
 	type MachineSnapshot,
+	resolveMachine,
 } from "./machine.js";
 import { createMachineMonitor } from "./monitor.js";
 import { groupSaved, MONITOR_STATE_TYPE, savedAgents } from "./persistence.js";
-import { connectMachines } from "./reconnect.js";
+import { connectMachines, PI_RECONNECT_HINT } from "./reconnect.js";
 import { FleetSetup } from "./setup.js";
 
 export type { ConnectedMachine, MachineSnapshot } from "./machine.js";
@@ -106,7 +108,7 @@ export class AgentFleet {
 					? "Core is unreachable"
 					: errorMessage(error);
 			throw new Error(
-				`Shepherdr could not connect to Core: ${reason}. Start or reconnect Core, then open /herdr → Status to retry.`,
+				`Shepherdr could not connect to Core: ${reason}. Start Core if needed. ${PI_RECONNECT_HINT}`,
 				{ cause: error },
 			);
 		} finally {
@@ -175,7 +177,7 @@ export class AgentFleet {
 		this.changed();
 
 		for (const machine of coreCatalog)
-			void this.connectMachine(machine.id, generation, true);
+			void this.connectMachine(machine.id, generation);
 	}
 
 	deactivate(activationFailure?: Error): void {
@@ -203,7 +205,7 @@ export class AgentFleet {
 		return (
 			this.activationFailure ??
 			new Error(
-				"Agent operations are unavailable; open /herdr → Status to reconnect Core. Help and current-session command discovery remain available.",
+				`Agent operations are unavailable. ${PI_RECONNECT_HINT} Call agents with {} to list actions or { commands: true } to list this session's slash commands.`,
 			)
 		);
 	}
@@ -215,7 +217,7 @@ export class AgentFleet {
 		const catalog = await this.coreCatalog();
 		if (!this.isCurrent(generation, ctx)) return;
 		reloadCoreCatalog(this.runtimes, catalog, (id) => {
-			void this.connectMachine(id, generation, true);
+			void this.connectMachine(id, generation);
 		});
 		this.changed();
 	}
@@ -233,6 +235,38 @@ export class AgentFleet {
 		if (!this.localCoreId)
 			throw new Error("Core is unavailable; reconnect before sharing context");
 		return this.localCoreId;
+	}
+	async prepareSelectedMachine(
+		machine: string | undefined,
+		signal: AbortSignal,
+	): Promise<string | undefined> {
+		signal.throwIfAborted();
+		if (machine === undefined) return;
+		const ctx = this.context;
+		if (!ctx) throw this.inactiveError();
+		const name = resolveMachine(this.runtimes, machine);
+		const runtime = this.runtimes.get(name);
+		if (!runtime || runtime.local || runtime.status === "connected")
+			return name;
+		const generation = this.generation;
+		const sessionId = ctx.sessionManager.getSessionId();
+		const attempt = this.connectMachine(name, generation);
+		// Cancelling one caller must not cancel a shared attachment.
+		const { promise: aborted, reject } = Promise.withResolvers<never>();
+		const listener = addAbortListener(signal, () => reject(signal.reason));
+		try {
+			await Promise.race([attempt, aborted]);
+		} finally {
+			listener[Symbol.dispose]();
+		}
+		signal.throwIfAborted();
+		if (
+			!this.isCurrent(generation, ctx) ||
+			ctx.sessionManager.getSessionId() !== sessionId ||
+			this.runtimes.get(name) !== runtime
+		)
+			throw new Error("Session or machine changed; retry the agent action");
+		return name;
 	}
 	connected(machine?: string): ConnectedMachine {
 		const ctx = this.context;
@@ -278,7 +312,7 @@ export class AgentFleet {
 			this.runtimes,
 			machine,
 			(name, runtime) => this.retrySetup(name, runtime),
-			(name) => this.connectMachine(name, this.generation, false),
+			(name) => this.connectMachine(name, this.generation, true),
 		);
 	}
 	private createMonitor(
@@ -287,7 +321,8 @@ export class AgentFleet {
 		client: CoreConnection,
 	): AgentMonitor {
 		return createMachineMonitor(machine, runtime, client, this.pi, {
-			isAttached: () => this.runtimes.get(machine) === runtime,
+			isAttached: () =>
+				this.runtimes.get(machine) === runtime && runtime.client === client,
 			context: () => this.context,
 			changed: () => this.changed(),
 			refresh: () => this.refresh(),
@@ -305,7 +340,10 @@ export class AgentFleet {
 			runtime,
 			client,
 			ctx,
-			() => this.context === ctx && this.runtimes.get(name) === runtime,
+			() =>
+				this.context === ctx &&
+				this.runtimes.get(name) === runtime &&
+				runtime.client === client,
 		);
 	}
 	private async retrySetup(
@@ -320,26 +358,42 @@ export class AgentFleet {
 			ctx,
 			() => ctx !== undefined && this.isCurrent(generation, ctx),
 			() => this.runtimes.get(name) === runtime,
-			() => this.context === ctx && this.runtimes.get(name) === runtime,
 		);
 	}
 	private async connectMachine(
 		name: string,
 		generation: number,
-		initial: boolean,
+		notifyConnected = false,
 	): Promise<void> {
 		const runtime = this.runtimes.get(name);
 		const ctx = this.context;
 		if (!runtime || !ctx) return;
-		return connectMachine(this.runtimes, name, runtime, ctx, initial, {
-			isCurrent: () => this.isCurrent(generation, ctx),
-			refresh: () => this.refresh(),
-			createMonitor: (client) => this.createMonitor(name, runtime, client),
-			needsContextRelay: () => this.needsContextRelay(ctx, name),
-			prepareContextRelay: (client) =>
-				this.prepareContextRelay(name, runtime, client, ctx),
-			disconnected: (reason) => this.disconnected(name, runtime, reason),
-		});
+		if (runtime.connectionAttempt) return runtime.connectionAttempt;
+		const attempt = Promise.resolve()
+			.then(() =>
+				attachRemoteMachine(
+					this.runtimes,
+					name,
+					runtime,
+					ctx,
+					notifyConnected,
+					{
+						isCurrent: () => this.isCurrent(generation, ctx),
+						refresh: () => this.refresh(),
+						createMonitor: (client) =>
+							this.createMonitor(name, runtime, client),
+						needsContextRelay: () => this.needsContextRelay(ctx, name),
+						prepareContextRelay: (client) =>
+							this.prepareContextRelay(name, runtime, client, ctx),
+						disconnected: (reason) => this.disconnected(name, runtime, reason),
+					},
+				),
+			)
+			.finally(() => {
+				delete runtime.connectionAttempt;
+			});
+		runtime.connectionAttempt = attempt;
+		return attempt;
 	}
 
 	private disconnected(
@@ -357,11 +411,11 @@ export class AgentFleet {
 		delete runtime.contextRelayError;
 		delete runtime.monitoringIssue;
 		runtime.status = "unavailable";
-		delete runtime.attempting;
+		delete runtime.retryingSetup;
 		runtime.reason = reason;
 		this.changed();
 		this.context?.ui.notify(
-			`Shepherdr unavailable on ${name}: ${reason}\nOpen /herdr → Status to reconnect`,
+			`Shepherdr unavailable on ${runtime.coreMachine?.name ?? name}: ${reason}\n${PI_RECONNECT_HINT}`,
 			"warning",
 		);
 	}

@@ -259,7 +259,7 @@ export default async function pulses(pi: ExtensionAPI) {
 		}
 	}
 	await registerPulseControls(pi, {
-		async help(ctx) {
+		async discover(ctx) {
 			const current = await storeFor(ctx);
 			const items = await catalog(current.repo);
 			const valid = items.flatMap((item) =>
@@ -279,7 +279,7 @@ export default async function pulses(pi: ExtensionAPI) {
 		async run(ctx, id) {
 			if (!/^[a-z0-9][a-z0-9-]*$/.test(id))
 				throw new Error(
-					"Use a pulse filename without .md. Call pulses with no arguments to see valid paths.",
+					"Use a pulse filename without .md. Call pulses({}) to see valid paths.",
 				);
 			if (busy)
 				throw new Error("A pulse request is being admitted. Retry shortly.");
@@ -293,7 +293,7 @@ export default async function pulses(pi: ExtensionAPI) {
 				);
 				if (!item || !("definition" in item))
 					throw new Error(
-						"No valid pulse with that name. Call pulses without arguments, then read its definition or request {skill:true}.",
+						"No valid pulse with that name. Call pulses({}) to see valid paths, then read the definition or call pulses({skill:true}) for authoring.",
 					);
 				await bind(item.definition, current, false);
 				await reconcile(ctx, current, id);

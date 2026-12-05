@@ -7,23 +7,27 @@ import {
 	registerBoardActivityRenderer,
 } from "../activity.js";
 import {
+	type BoardMode,
 	type BoardScope,
-	writeBoardConfig,
+	resolvePiBoardServer,
+	writeBoardModeConfig,
 	writeBoardSummaryAutomatic,
 } from "../config.js";
 import { parseBoardRequest } from "../contract.js";
 import { preparePolicyMessage } from "../delivery.js";
 import {
 	binding,
+	boardMode,
 	rootBoardSetting,
 	saveBinding,
-	saveBoardSetting,
+	saveBoardMode,
 } from "../identity.js";
 import type { BoardAdapter } from "../integration.js";
 import { type BoardEnvelope } from "../protocol.js";
 import type { BoardEngine } from "./engine.js";
 import { BoardOwner } from "./owner.js";
 import { BoardRouting } from "./routing.js";
+import type { PiServerBoardClient } from "./server-client.js";
 
 export class BoardRuntime {
 	private readonly pi: ExtensionAPI;
@@ -32,6 +36,7 @@ export class BoardRuntime {
 	private engine: BoardEngine | undefined;
 	private engineReady: Promise<BoardEngine> | undefined;
 	private briefingReady: Promise<void> | undefined;
+	private serverClientReady: Promise<PiServerBoardClient> | undefined;
 	private refreshTools: (() => void) | undefined;
 	private lastSetting: { sessionId: string; enabled: boolean } | undefined;
 	private configError: string | undefined;
@@ -55,11 +60,14 @@ export class BoardRuntime {
 			availability,
 		);
 		pi.on("session_start", (_event, ctx) => {
-			this.engine?.summarizer.cancelAll();
+			this.engine?.summarizer.resetSession();
 			this.availabilityWarning = undefined;
 			return this.refresh(ctx);
 		});
-		pi.on("session_shutdown", () => this.engine?.summarizer.cancelAll());
+		pi.on("session_shutdown", async () => {
+			this.engine?.summarizer.resetSession();
+			await this.owner.stopExternal();
+		});
 		pi.on("before_agent_start", async (_event, ctx) => {
 			// Reconcile resumed/offline children before tool/prompt preparation.
 			const own = binding(ctx);
@@ -68,7 +76,7 @@ export class BoardRuntime {
 					const result = await this.toOwner(ctx, {
 						operation: "board-call",
 						caller: own,
-						params: { action: "help" },
+						params: {},
 						requestId: "status",
 					});
 					availability(ctx);
@@ -99,7 +107,8 @@ export class BoardRuntime {
 	}
 	reportAvailability(ctx: ExtensionContext, error?: unknown): void {
 		const own = binding(ctx);
-		if (error === undefined || !own.enabled) {
+		const mode = boardMode(ctx);
+		if (error === undefined || mode === "off") {
 			this.availabilityWarning = undefined;
 			return;
 		}
@@ -108,6 +117,7 @@ export class BoardRuntime {
 			own.sessionId,
 			own.boardId,
 			own.upstream,
+			mode,
 			message,
 		]);
 		if (this.availabilityWarning === key) return;
@@ -125,7 +135,7 @@ export class BoardRuntime {
 				{
 					operation: "board-call",
 					caller: own,
-					params: { action: "help" },
+					params: {},
 					requestId: "briefing-status",
 				},
 				ctx.signal,
@@ -143,26 +153,33 @@ export class BoardRuntime {
 			}
 			if (!status.enabled) return;
 		}
-		return this.execute(
-			ctx,
-			{ action: "search_posts", limit: 1, max_chars_per_post: 1 },
-			"briefing",
-		);
+		return this.execute(ctx, { action: "list", of: "threads" }, "briefing");
+	}
+	mode(ctx: ExtensionContext | undefined): BoardMode {
+		return ctx ? boardMode(ctx) : "off";
 	}
 	enabled(ctx: ExtensionContext | undefined) {
-		return ctx ? binding(ctx).enabled : false;
+		return this.mode(ctx) !== "off";
 	}
 	async promptCatchup(ctx: ExtensionContext) {
-		return this.enabled(ctx)
-			? (await this.ensureEngine()).catchup.read(ctx)
-			: { content: "", accepted() {} };
+		const mode = this.mode(ctx);
+		if (mode === "off") return { content: "", accepted() {} };
+		if (mode === "server") {
+			await this.ensureEngine();
+			return (await this.ensureServerClient()).catchup(this.pi, ctx, (c, e) =>
+				this.reportAvailability(c, e),
+			);
+		}
+		return (await this.ensureEngine()).catchup.read(ctx);
 	}
 	async refresh(ctx: ExtensionContext) {
 		const own = binding(ctx);
-		if (own.enabled) await this.ensureEngine();
+		const mode = boardMode(ctx);
+		const activeMode = mode !== "off";
+		if (activeMode) await this.ensureEngine();
 		// Native Pi also needs projection of saved briefings while Board is off.
 		if (
-			own.enabled ||
+			activeMode ||
 			ctx.sessionManager
 				.getEntries()
 				.some(
@@ -178,13 +195,14 @@ export class BoardRuntime {
 			ctx.ui.notify(`Board disabled: ${setting.error}`, "error");
 		this.configError = setting?.error;
 		const active = this.pi.getActiveTools().filter((name) => name !== "board");
-		if (own.enabled) active.push("board");
+		if (activeMode) active.push("board");
 		this.pi.setActiveTools(active);
 		this.refreshTools?.();
-		if (!own.enabled) {
+		if (mode !== "on") {
 			this.engine?.turns.active.clear();
 			this.engine?.summarizer.cancelAll();
 		}
+		await this.owner.refreshExternal(ctx);
 		const changed =
 			this.lastSetting?.sessionId !== own.sessionId ||
 			this.lastSetting.enabled !== own.enabled;
@@ -192,20 +210,34 @@ export class BoardRuntime {
 		if (changed && !own.upstream)
 			await this.routing.propagateEnabled(ctx, own.enabled);
 	}
-	async setSetting(ctx: ExtensionContext, scope: BoardScope, enabled: boolean) {
+	async setMode(ctx: ExtensionContext, scope: BoardScope, mode: BoardMode) {
 		if (!ctx.isIdle())
 			throw new Error("Change the board setting after this session settles");
 		const own = binding(ctx);
 		if (own.upstream)
 			throw new Error("Change the board setting in the owning root session");
-		if (scope === "session") saveBoardSetting(this.pi, ctx, enabled);
-		else writeBoardConfig(own.ownerFolder, scope, enabled);
+		if (scope === "session") saveBoardMode(this.pi, ctx, mode);
+		else writeBoardModeConfig(own.ownerFolder, scope, mode);
 		await this.refresh(ctx);
+	}
+	async setSetting(ctx: ExtensionContext, scope: BoardScope, enabled: boolean) {
+		await this.setMode(ctx, scope, enabled ? "on" : "off");
 	}
 	status(ctx: ExtensionContext, includeArchive = true) {
 		const own = binding(ctx);
+		const mode = boardMode(ctx);
 		const setting = own.upstream ? undefined : rootBoardSetting(ctx);
-		return `Board ${own.enabled ? "on" : "off"} (${setting?.source ?? "inherited from owner"})${includeArchive ? `. ${own.boardId}\nArchive: ${own.databasePath}` : ""}${setting?.error ? `\n${setting.error}` : ""}`;
+		const source = setting?.source ?? "inherited from owner";
+		if (mode === "server") {
+			const server = resolvePiBoardServer(own.ownerFolder);
+			const target = server
+				? `${server.url}${server.boardId ? ` · ${server.boardId}` : ""}`
+				: "unconfigured (run `agent-comms setup`)";
+			return `Board server (${source}): ${target}${setting?.error ? `\n${setting.error}` : ""}`;
+		}
+		if (mode === "off")
+			return `Board off (${source})${includeArchive ? `. ${own.boardId}\nArchive: ${own.databasePath}` : ""}${setting?.error ? `\n${setting.error}` : ""}`;
+		return `Board on (${source})${includeArchive ? `. ${own.boardId}\nArchive: ${own.databasePath}` : ""}${setting?.error ? `\n${setting.error}` : ""}`;
 	}
 	setAutomaticSummaries(ctx: ExtensionContext, automatic: boolean) {
 		writeBoardSummaryAutomatic(ctx.cwd, automatic);
@@ -214,24 +246,32 @@ export class BoardRuntime {
 	async execute(ctx: ExtensionContext, input: unknown, requestId: string) {
 		const params = parseBoardRequest(input);
 		const caller = binding(ctx);
+		const mode = boardMode(ctx);
 		if (!caller.upstream) {
 			const setting = rootBoardSetting(ctx);
 			if (setting.error) throw new Error(setting.error);
 		}
-		if (!caller.enabled)
-			throw new Error("Board is off; the user can enable it with /board on");
-		const value = await this.toOwner(
-			ctx,
-			{
-				operation: "board-call",
-				caller,
-				params,
-				requestId,
-			},
-			ctx.signal,
-		);
-		if (params.action === "read_thread" || params.action === "read_post")
-			this.engine?.awareness.markRead(ctx, value);
+		if (mode === "off")
+			throw new Error(
+				"Board is off; the user can enable it with /board on or /board server",
+			);
+		const value =
+			mode === "server"
+				? await (
+						await this.ensureServerClient()
+					).execute(ctx, params, requestId, ctx.signal)
+				: await this.toOwner(
+						ctx,
+						{
+							operation: "board-call",
+							caller,
+							params,
+							requestId,
+						},
+						ctx.signal,
+					);
+		if (params.action === undefined) return value;
+		if (params.action === "read") this.engine?.awareness.markRead(ctx, value);
 		try {
 			recordBoardActivityMarker(this.pi, ctx, params, value, requestId);
 		} catch {
@@ -255,6 +295,11 @@ export class BoardRuntime {
 		if (this.enabled(ctx)) await this.ensureEngine();
 		return this.routing.toOwner(ctx, request, signal);
 	}
+	private ensureServerClient() {
+		return (this.serverClientReady ??= import("./server-client.js").then(
+			({ PiServerBoardClient }) => new PiServerBoardClient(),
+		));
+	}
 	private ensureEngine() {
 		return (this.engineReady ??= import("./engine.js").then(
 			async ({ createBoardEngine }) => {
@@ -267,15 +312,10 @@ export class BoardRuntime {
 	private ensureBriefing() {
 		return (this.briefingReady ??= import("../context-briefing.js").then(
 			({ registerContextBriefing }) => {
-				registerContextBriefing(
-					this.pi,
-					"board",
-					(ctx) => this.enabled(ctx),
-					async (ctx, windowId) => {
-						if (!this.enabled(ctx)) return;
-						return (await this.ensureEngine()).awareness.record(ctx, windowId);
-					},
-				);
+				registerContextBriefing(this.pi, async (ctx, windowId) => {
+					if (!this.enabled(ctx)) return;
+					return (await this.ensureEngine()).awareness.record(ctx, windowId);
+				});
 			},
 		));
 	}

@@ -1,0 +1,6 @@
+- Board and Notes archives and contract owner. Keep board and notes in separate SQLite databases (`board.sqlite` and `notes.sqlite`). Sequence orders posts, notes, and cursors, never timestamps.
+- No Pi AI, coding-agent runtime, or `@modelcontextprotocol/sdk` deps or imports.
+- Read-only archive access never creates schema, database files, or synthetic boards.
+- Standalone `ensureArchiveBoard` sets `root_session_id = "standalone"`. Pi native boards own root session IDs.
+- Board exposes 8 unified actions: `list`, `read`, `search`, `post`, `reply`, `status`, `subscribe`, `unsubscribe`. Notes exposes 6 unified actions: `list`, `read`, `search`, `write`, `append`, `delete`. Reads pack whole entries greedily and return closed summaries or full content unless paginated by server byte budgets.
+- Hook delivery uses atomic `claim: true`. Pi `server-client` reads then calls `ack`. Pi session identity maps to `/<session_id>` while non-Pi hooks map to `/session/<32-hex>`.

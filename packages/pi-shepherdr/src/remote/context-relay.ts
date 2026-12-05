@@ -36,7 +36,7 @@ export class ContextRelay {
 	path(): string {
 		if (!this.relayPath)
 			throw new Error(
-				"Shared context relay is unavailable; open /herdr → Status to retry",
+				"Shared context relay is unavailable. In the controller Pi session, type /herdr and select Status → Refresh and reconnect.",
 			);
 		return this.relayPath;
 	}

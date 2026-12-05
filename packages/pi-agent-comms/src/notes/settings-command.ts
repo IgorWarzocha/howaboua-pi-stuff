@@ -78,8 +78,7 @@ export function createNotesSettings(
 							lifecycle?.active
 								? "Continuity active"
 								: `Continuity inactive: ${activation?.unavailable ?? (owner.settings.active === "off" ? "off" : "model not in whitelist")}`,
-							`${counts.sessions} sessions · ${counts.revisions} note revisions · ${counts.cachedResponses} cached responses`,
-							`Hybrid lookup: ${lifecycle?.bridge?.lookup ? "available" : "unavailable"} · Encrypted delivery: ${lifecycle?.bridge?.projectResult ? "available" : "unavailable"}`,
+							`${counts.sessions} sessions · ${counts.revisions} note revisions · storage: ${owner.settings.storage}`,
 						];
 					},
 				});

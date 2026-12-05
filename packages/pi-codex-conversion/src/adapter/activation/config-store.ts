@@ -1,37 +1,38 @@
-import { CODEX_CONVERSION_CONFIG_BASENAME } from "./config-file.ts";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
+import { CONFIG_DIR_NAME, getAgentDir } from "@earendil-works/pi-coding-agent";
 import {
 	assertWritableConfig,
-	OWNED_CONFIG_KEYS,
-	LEGACY_OWNED_CONFIG_KEYS,
 	isRecord,
 	mergeConfigDocument,
 	writeConfigDocumentAtomic,
-	withoutGlobalOnlyDocument,
 } from "./config-document.ts";
-import { existsSync, rmSync } from "node:fs";
-import { join } from "node:path";
-import { CONFIG_DIR_NAME, getAgentDir } from "@earendil-works/pi-coding-agent";
-import { migrateCodexConversionConfig } from "./config-migration.ts";
+import {
+	LEGACY_UI_KEYS,
+	migrateToolkitSettings,
+	projectToolkitSettings,
+	readLegacyStatusLine,
+	readLegacyToolkitScope,
+	readToolkitScope,
+	TOOLKIT_DISPLAY_KEYS,
+	TOOLKIT_SCOPE_KEY,
+	TOOLKIT_STATUS_LINE_KEY,
+} from "./config-migration.ts";
 import {
 	normalizeCodexConversionConfig,
 	normalizeProviderList,
 	type CodexConversionConfig,
-	type LunaCacheKeepaliveMinutes,
-	type LunaCacheKeepaliveIntervalMinutes,
-	type CacheKeepaliveIntervalMinutes,
 } from "./config.ts";
-import { readCodexCacheEnvironment } from "./cache-environment.ts";
-import { normalizeFastMode } from "./fast-mode.ts";
 import {
+	CODEX_CONVERSION_CONFIG_BASENAME,
 	readConfigDocument,
-	normalizeGlobalConfigDocument,
 	persistConfigUpgrade,
 	readCodexConversionConfig as readFileConfig,
 	writeCodexConversionConfig as writeFileConfig,
 } from "./config-file.ts";
 import {
 	isResponsesModel,
-	type AdapterModelDescriptor,
+	type ToolkitModelDescriptor,
 } from "../prompt/model-support.ts";
 import {
 	getModelScopeOverride,
@@ -47,8 +48,14 @@ export function writeCodexConversionConfig(
 	config: CodexConversionConfig,
 	configPath = getCodexConversionConfigPath(),
 	folderScope = false,
+	globalConfigPath?: string,
 ) {
-	return writeFileConfig(config, configPath, folderScope);
+	return writeFileConfig(
+		config,
+		configPath,
+		folderScope,
+		folderScope && isProjectImageDescriptionFallbackBlocked(globalConfigPath),
+	);
 }
 
 export interface EffectiveCodexConversionConfigOptions {
@@ -56,10 +63,7 @@ export interface EffectiveCodexConversionConfigOptions {
 	projectTrusted: boolean;
 	globalConfigPath?: string | undefined;
 	upgradeSettings?: boolean | undefined;
-	activatingModel?:
-		| Pick<AdapterModelDescriptor, "provider" | "id" | "api">
-		| undefined;
-	env?: NodeJS.ProcessEnv | undefined;
+	activatingModel?: ToolkitModelDescriptor | undefined;
 }
 
 export type CodexConversionConfigScope = "global" | "folder";
@@ -74,9 +78,22 @@ export function getProjectCodexConversionConfigPath(cwd: string): string {
 	return join(cwd, CONFIG_DIR_NAME, CODEX_CONVERSION_CONFIG_BASENAME);
 }
 
+function imageDescriptionRequiresGlobalConsent(document: unknown): boolean {
+	const tools = isRecord(document) ? document["tools"] : undefined;
+	return !(isRecord(tools) && tools["viewImageFallback"] === true);
+}
+
+export function isProjectImageDescriptionFallbackBlocked(
+	globalConfigPath = getCodexConversionConfigPath(),
+): boolean {
+	return imageDescriptionRequiresGlobalConsent(
+		readConfigDocument(globalConfigPath, "global"),
+	);
+}
+
 /** Read before normalization drops settings now owned by Notes. */
 export function readLegacyCodexNotesConfig(
-	options: Omit<EffectiveCodexConversionConfigOptions, "env">,
+	options: EffectiveCodexConversionConfigOptions,
 ): { path: string; continuity: string } | undefined {
 	const paths = [options.globalConfigPath ?? getCodexConversionConfigPath()];
 	if (options.projectTrusted)
@@ -130,138 +147,106 @@ export function readLegacyCodexNotesConfig(
 		: undefined;
 }
 
-function readProjectCodexConversionDocument(
-	cwd: string,
-	projectTrusted: boolean,
-): Record<string, unknown> | undefined {
-	if (!projectTrusted) return undefined;
-	const path = getProjectCodexConversionConfigPath(cwd);
-	const parsed = readConfigDocument(path, "trusted project");
-	if (!isRecord(parsed)) return undefined;
-	const current = migrateCodexConversionConfig(parsed);
-	return isRecord(current) ? withoutGlobalOnlyDocument(current) : undefined;
+function readProjectDocument(cwd: string): Record<string, unknown> | undefined {
+	const document = readConfigDocument(
+		getProjectCodexConversionConfigPath(cwd),
+		"trusted project",
+	);
+	return isRecord(document) ? document : undefined;
 }
 
 export function hasFolderCodexConversionConfig(
 	cwd: string,
 	projectTrusted: boolean,
 ): boolean {
-	const project = readProjectCodexConversionDocument(cwd, projectTrusted);
+	if (!projectTrusted) return false;
+	const project = readProjectDocument(cwd);
 	if (!project) return false;
-	return [...OWNED_CONFIG_KEYS, ...LEGACY_OWNED_CONFIG_KEYS].some((key) => {
-		if (key !== "openai") return key in project;
-		const openai = isRecord(project["openai"]) ? project["openai"] : undefined;
-		return (
-			!!openai &&
-			Object.keys(openai).some(
-				(option) =>
-					option !== "cacheKeepalive" &&
-					option !== "cacheKeepaliveIntervalMinutes",
-			)
-		);
-	});
+	const { ui, scope } = projectToolkitSettings(migrateToolkitSettings(project));
+	return (
+		(isRecord(scope) &&
+			["mode", "modelOverrides", "additionalProviders"].some(
+				(key) => key in scope,
+			)) ||
+		["executionMode", "applyPatchOnly", "viewImageOnly"].some(
+			(key) => key in project,
+		) ||
+		(isRecord(ui) &&
+			["statusLine", ...TOOLKIT_DISPLAY_KEYS].some((key) => key in ui)) ||
+		["prompt", "tools", "notebook"].some((section) => {
+			const value = project[section];
+			return (
+				isRecord(value) &&
+				OWNED_SECTION_KEYS[section]?.some((key) => key in value)
+			);
+		}) ||
+		(isRecord(project["beta"]) && "codeMode" in project["beta"])
+	);
 }
 
-function applyProcessOverrides(
-	config: CodexConversionConfig,
-	env: NodeJS.ProcessEnv,
-): CodexConversionConfig {
-	const cacheEnvironment = readCodexCacheEnvironment(env);
-	const fast = env["PI_CODEX_FAST"]?.trim().toLowerCase();
-	const fastOverride =
-		fast === "ultrafast"
-			? "ultrafast"
-			: fast === "1" || fast === "true"
-				? true
-				: fast === "0" || fast === "false"
-					? false
-					: undefined;
-	if (fastOverride === undefined && cacheEnvironment.diagnostics === undefined)
-		return config;
-	return {
-		...config,
-		openai: {
-			...config.openai,
-			...(fastOverride !== undefined
-				? { fast: normalizeFastMode(fastOverride) }
-				: {}),
-			...(cacheEnvironment.diagnostics !== undefined
-				? { cacheDiagnostics: cacheEnvironment.diagnostics }
-				: {}),
-		},
-	};
-}
-
+// All toolkit reads are layered and provider-independent.
 export function readEffectiveCodexConversionConfig(
 	options: EffectiveCodexConversionConfigOptions,
 ): CodexConversionConfig {
-	const layered = readLayeredCodexConversionConfig(options);
-	return applyProcessOverrides(layered, options.env ?? process.env);
-}
-
-export function readLayeredCodexConversionConfig(
-	options: Omit<EffectiveCodexConversionConfigOptions, "env">,
-): CodexConversionConfig {
 	const globalPath = options.globalConfigPath ?? getCodexConversionConfigPath();
 	const document = readConfigDocument(globalPath, "global");
-	const globalDocument = migrateCodexConversionConfig(document);
-	const global = normalizeGlobalConfigDocument(document, globalDocument);
-	// Legacy project options can inherit continuity axes normalization no longer owns.
-	const legacyCompaction =
-		isRecord(document) && isRecord(document["compaction"])
-			? document["compaction"]
-			: {};
+	const global = isRecord(document) ? migrateToolkitSettings(document) : {};
 	const projectPath = options.projectTrusted
 		? getProjectCodexConversionConfigPath(options.cwd)
 		: undefined;
 	const originalProject = projectPath
-		? readConfigDocument(projectPath, "trusted project")
+		? readProjectDocument(options.cwd)
 		: undefined;
-	const projectDocument = migrateCodexConversionConfig(
-		originalProject,
-		{ ...global.compaction, ...legacyCompaction },
-		isRecord(document) && isRecord(document["ui"]) ? document["ui"] : undefined,
-	);
-	const config = isRecord(projectDocument)
-		? normalizeCodexConversionConfig(
-				mergeConfigDocument(
-					{
-						...global,
-						// A project may inherit Deno mode but supply its own Deno profile.
-						executionMode:
-							isRecord(document) && document["executionMode"] === "notebook"
-								? "notebook"
-								: global.executionMode,
-					},
-					withoutGlobalOnlyDocument(projectDocument),
-				),
-			)
-		: global;
+	const project = originalProject
+		? migrateToolkitSettings(originalProject, global)
+		: undefined;
+	const projectSettings = project && projectToolkitSettings(project);
+	const projectTools = projectSettings?.["tools"];
+	if (projectSettings && isRecord(projectTools)) {
+		// A project cannot redirect uploads or enable fallback without global consent.
+		const { imageDescriptionModel: _uploadDestination, ...tools } =
+			projectTools;
+		projectSettings["tools"] = tools;
+	}
+	const layered = projectSettings
+		? mergeConfigDocument(projectToolkitSettings(global), projectSettings)
+		: projectToolkitSettings(global);
+	const config = normalizeCodexConversionConfig(layered);
+	if (imageDescriptionRequiresGlobalConsent(global)) {
+		// A saved destination is not consent to activate it in a project.
+		config.tools.viewImageFallback = false;
+	}
 	const seed = legacyScopeSeed(
 		config,
 		options.activatingModel,
-		globalDocument,
-		projectDocument,
+		global,
+		project,
 	);
-	if (options.upgradeSettings || seed?.owner === "global")
-		persistConfigUpgrade(
-			globalPath,
-			document,
-			seed?.owner === "global" ? seed.document : globalDocument,
-			false,
-		);
-	if (projectPath && (options.upgradeSettings || seed?.owner === "folder"))
-		persistConfigUpgrade(
-			projectPath,
-			originalProject,
-			seed?.owner === "folder" ? seed.document : projectDocument,
-			true,
-		);
 	if (seed && options.activatingModel)
 		config.scope.modelOverrides = withModelScopeOverride(
 			config.scope.modelOverrides,
 			options.activatingModel,
 			true,
+		);
+	if (
+		isRecord(document) &&
+		(options.upgradeSettings || seed?.owner === "global")
+	)
+		persistConfigUpgrade(
+			globalPath,
+			document,
+			seed?.owner === "global" ? seed.document : global,
+		);
+	if (
+		projectPath &&
+		originalProject &&
+		project &&
+		(options.upgradeSettings || seed?.owner === "folder")
+	)
+		persistConfigUpgrade(
+			projectPath,
+			originalProject,
+			seed?.owner === "folder" ? seed.document : project,
 		);
 	return config;
 }
@@ -269,8 +254,8 @@ export function readLayeredCodexConversionConfig(
 function legacyScopeSeed(
 	config: CodexConversionConfig,
 	model: EffectiveCodexConversionConfigOptions["activatingModel"],
-	global: unknown,
-	project: unknown,
+	global: Record<string, unknown>,
+	project: Record<string, unknown> | undefined,
 ):
 	| { owner: CodexConversionConfigScope; document: Record<string, unknown> }
 	| undefined {
@@ -281,89 +266,27 @@ function legacyScopeSeed(
 		getModelScopeOverride(config.scope.modelOverrides, model) !== undefined
 	)
 		return undefined;
-	// An explicit project list (including an empty list) shadows the global list.
-	const projectOwnsList =
-		isRecord(project) &&
-		isRecord(project["scope"]) &&
-		Object.hasOwn(project["scope"], "additionalProviders");
-	const document = projectOwnsList ? project : global;
-	if (!isRecord(document) || !isRecord(document["scope"])) return undefined;
-	const scope = document["scope"];
+	// An explicit project list, even if empty, shadows the global list.
+	const projectScope = project && readToolkitScope(project);
+	const local =
+		projectScope && Object.hasOwn(projectScope, "additionalProviders");
+	const scope = local ? projectScope : readToolkitScope(global);
 	if (
+		!scope ||
 		!normalizeProviderList(scope["additionalProviders"]).includes(
 			model.provider.trim().toLowerCase(),
 		)
 	)
 		return undefined;
 	return {
-		owner: projectOwnsList ? "folder" : "global",
+		owner: local ? "folder" : "global",
 		document: {
-			...document,
-			scope: mergeConfigDocument(scope, {
+			...(local ? project : global),
+			[TOOLKIT_SCOPE_KEY]: mergeConfigDocument(scope, {
 				modelOverrides: withModelScopeOverride({}, model, true),
 			}),
 		},
 	};
-}
-
-export function setProjectCodexCacheKeepalive(
-	cwd: string,
-	projectTrusted: boolean,
-	enabled: boolean,
-	intervalMinutes?: CacheKeepaliveIntervalMinutes,
-): { ok: true } | { ok: false; error: string } {
-	if (!projectTrusted)
-		return {
-			ok: false,
-			error: "Trust this folder before changing project cache keepalive",
-		};
-	const path = getProjectCodexConversionConfigPath(cwd);
-	try {
-		const existing = readConfigDocument(path, "trusted project");
-		if (existsSync(path) && !isRecord(existing))
-			return { ok: false, error: "Project config is not a JSON object" };
-		const document = isRecord(existing) ? existing : {};
-		assertWritableConfig(document);
-		const openai = isRecord(document["openai"])
-			? { ...document["openai"] }
-			: {};
-		if (enabled) openai["cacheKeepalive"] = true;
-		else delete openai["cacheKeepalive"];
-		if (intervalMinutes !== undefined)
-			openai["cacheKeepaliveIntervalMinutes"] = intervalMinutes;
-		if (Object.keys(openai).length > 0) document["openai"] = openai;
-		else delete document["openai"];
-		if (Object.keys(document).length === 0) rmSync(path, { force: true });
-		else writeConfigDocumentAtomic(path, document);
-		return { ok: true };
-	} catch (error) {
-		const message = error instanceof Error ? error.message : String(error);
-		console.warn(
-			`[pi-codex-conversion] Failed to write project cache keepalive ${path}: ${message}`,
-		);
-		return { ok: false, error: message };
-	}
-}
-
-export function setGlobalCodexLunaCacheKeepalive(
-	minutes: LunaCacheKeepaliveMinutes,
-	globalConfigPath: string = getCodexConversionConfigPath(),
-	intervalMinutes?: LunaCacheKeepaliveIntervalMinutes,
-): { ok: true } | { ok: false; error: string } {
-	const config = readCodexConversionConfig(globalConfigPath);
-	return writeCodexConversionConfig(
-		{
-			...config,
-			openai: {
-				...config.openai,
-				lunaCacheKeepaliveMinutes: minutes,
-				...(intervalMinutes !== undefined
-					? { lunaCacheKeepaliveIntervalMinutes: intervalMinutes }
-					: {}),
-			},
-		},
-		globalConfigPath,
-	);
 }
 
 export function materializeFolderCodexConversionConfig(
@@ -376,7 +299,7 @@ export function materializeFolderCodexConversionConfig(
 			ok: false,
 			error: "Trust this folder before enabling folder settings",
 		};
-	const config = readLayeredCodexConversionConfig({
+	const config = readEffectiveCodexConversionConfig({
 		cwd,
 		projectTrusted,
 		globalConfigPath,
@@ -385,9 +308,30 @@ export function materializeFolderCodexConversionConfig(
 		{ ...config, scope: { ...config.scope, modelOverrides: {} } },
 		getProjectCodexConversionConfigPath(cwd),
 		true,
+		globalConfigPath,
 	);
 	return result.ok ? { ok: true, config } : result;
 }
+
+const OWNED_SECTION_KEYS: Record<string, readonly string[]> = {
+	prompt: ["heavySystemPromptOverwrite", "currentTimeReminderMinutes"],
+	tools: [
+		"autoReasoning",
+		"viewImageFallback",
+		"customRustBinariesDir",
+		"applyPatchOnly",
+		"viewImageOnly",
+	],
+	notebook: [
+		"maxHeapMiB",
+		"plainCommandOutput",
+		"profile",
+		"journals",
+		"checkpointCleanup",
+	],
+	ui: TOOLKIT_DISPLAY_KEYS,
+	beta: ["codeMode"],
+};
 
 export function clearFolderCodexConversionConfig(
 	cwd: string,
@@ -399,33 +343,42 @@ export function clearFolderCodexConversionConfig(
 			error: "Trust this folder before changing folder settings",
 		};
 	const path = getProjectCodexConversionConfigPath(cwd);
-	const project = readProjectCodexConversionDocument(cwd, true);
-	if (!project) return { ok: true };
 	try {
+		const project = readConfigDocument(path, "trusted project", true);
+		if (!isRecord(project)) return { ok: true };
 		assertWritableConfig(project);
-	} catch (error) {
-		return {
-			ok: false,
-			error: error instanceof Error ? error.message : String(error),
-		};
-	}
-	for (const key of [...OWNED_CONFIG_KEYS, ...LEGACY_OWNED_CONFIG_KEYS]) {
-		if (key === "openai" && isRecord(project[key])) {
-			const keepalive = project[key]["cacheKeepalive"];
-			const interval = project[key]["cacheKeepaliveIntervalMinutes"];
-			const nextOpenAI = {
-				...(keepalive === true ? { cacheKeepalive: true } : {}),
-				...(interval === 25 || interval === 55
-					? { cacheKeepaliveIntervalMinutes: interval }
-					: {}),
-			};
-			if (Object.keys(nextOpenAI).length === 0) delete project[key];
-			else project[key] = nextOpenAI;
-			continue;
+		const inheritedLegacyStatus = readLegacyStatusLine(project) !== undefined;
+		for (const key of [
+			"executionMode",
+			"applyPatchOnly",
+			"viewImageOnly",
+			...LEGACY_UI_KEYS,
+		])
+			delete project[key];
+		for (const [section, keys] of Object.entries(OWNED_SECTION_KEYS)) {
+			const value = project[section];
+			if (!isRecord(value)) continue;
+			for (const key of keys) delete value[key];
+			if (!Object.keys(value).length) delete project[section];
 		}
-		delete project[key];
-	}
-	try {
+		const ui = project["ui"];
+		if (inheritedLegacyStatus) {
+			project["ui"] = {
+				...(isRecord(ui) ? ui : {}),
+				[TOOLKIT_STATUS_LINE_KEY]: null,
+			};
+		} else if (isRecord(ui)) {
+			delete ui[TOOLKIT_STATUS_LINE_KEY];
+			if (!Object.keys(ui).length) delete project["ui"];
+		}
+		const previousScope = project[TOOLKIT_SCOPE_KEY];
+		const scope = isRecord(previousScope) ? previousScope : {};
+		for (const key of ["mode", "modelOverrides", "additionalProviders"])
+			delete scope[key];
+		if (Object.keys(scope).length) project[TOOLKIT_SCOPE_KEY] = scope;
+		else if (Object.keys(readLegacyToolkitScope(project)).length)
+			project[TOOLKIT_SCOPE_KEY] = null;
+		else delete project[TOOLKIT_SCOPE_KEY];
 		if (Object.keys(project).every((key) => key === "settingsVersion"))
 			rmSync(path, { force: true });
 		else writeConfigDocumentAtomic(path, project);

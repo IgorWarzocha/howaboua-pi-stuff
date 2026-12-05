@@ -199,10 +199,29 @@ export function createNotesFeature(
 		store?.close();
 	});
 	pi.registerCommand("notes", {
-		description: "Manage local notes and context rollover",
+		description: "Manage local notes, server storage, and context rollover",
 		handler: async (args, ctx) => {
-			if (args.trim()) {
-				ctx.ui.notify("Use /notes to open settings.", "info");
+			const trimmed = args.trim();
+			const [subcommand, value] = trimmed.split(/\s+/);
+			if (subcommand === "storage") {
+				if (value === undefined && settings) {
+					ctx.ui.notify(`Notes storage: ${settings.storage}`, "info");
+					return;
+				}
+				if (value !== "local" && value !== "server") {
+					ctx.ui.notify("Usage: /notes storage <local|server>", "warning");
+					return;
+				}
+				const current = settings ?? loadNotesSettings(ctx);
+				await owner.save({ ...current, storage: value }, ctx);
+				ctx.ui.notify(`Notes storage set to ${value}.`, "info");
+				return;
+			}
+			if (trimmed) {
+				ctx.ui.notify(
+					"Use /notes to open settings, or /notes storage <local|server>.",
+					"info",
+				);
 				return;
 			}
 			await routeSettings(ctx, "notes");

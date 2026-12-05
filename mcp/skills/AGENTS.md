@@ -1,0 +1,3 @@
+- Share grouping, commands and references with Pi Better Skills. Keep Pi discovery and trust in that extension.
+- Standalone root selects catalog membership, including linked skill directories. Confine standalone skill documents and all reference symlinks to the real skill root. Reference-only reads omit the skill body.
+- Prepack emits Node JavaScript. Build before testing standalone entrypoints or running this checkout as a Pi dependency under Node.

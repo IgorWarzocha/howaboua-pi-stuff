@@ -26,10 +26,10 @@ body:
         - pi-browser
         - pi-cache-hit-predictor
         - pi-codex-conversion
+        - pi-codex-provider
         - pi-codex-guardian
         - pi-codex-imagegen
         - pi-codex-web-run
-        - pi-gippity-control
         - pi-github-watch
         - pi-gpt-switcher
         - pi-agent-comms
@@ -37,6 +37,7 @@ body:
         - pi-shepherdr
         - pi-subdir-agents
         - pi-unicode-charts
+        - pi-live-voice
         - A skill
     validations:
       required: true

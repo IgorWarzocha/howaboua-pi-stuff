@@ -44,7 +44,7 @@ function normalizePrompt(
 	};
 }
 
-const ASK_FIELDS = ["help", "handoff", "prompts", "delivery"];
+const ASK_FIELDS = ["handoff", "prompts", "delivery"];
 const PROMPT_FIELDS = ["title", "body", "multiple", "choices"];
 const CHOICE_FIELDS = ["label", "description"];
 const CHOICE_SHAPE = "{ label, description? }";
@@ -57,7 +57,7 @@ function unknownField(
 	const field = Object.keys(value).find((key) => !fields.includes(key));
 	return field === undefined
 		? undefined
-		: `Unknown field ${path}${field}. Valid: ${fields.join(", ")}. Help: ask({}).`;
+		: `Unknown field ${path}${field}. Valid: ${fields.join(", ")}. Call ask({}) for usage.`;
 }
 
 /** Why a tool call would lose input to normalization, so a misnamed field fails instead of vanishing. */
@@ -90,11 +90,13 @@ export function isSteeringAskInput(input: unknown): boolean {
 	);
 }
 
-export function isAskHelpInput(input: unknown): boolean {
-	if (input === undefined) return true;
-	if (!isRecord(input) || Array.isArray(input)) return false;
-	const keys = Object.keys(input);
-	return keys.length === 0 || (keys.length === 1 && input["help"] === true);
+export function isAskDiscoveryInput(input: unknown): boolean {
+	return (
+		input === undefined ||
+		(isRecord(input) &&
+			!Array.isArray(input) &&
+			Object.keys(input).length === 0)
+	);
 }
 
 export function normalizeAskInput(params: unknown): {

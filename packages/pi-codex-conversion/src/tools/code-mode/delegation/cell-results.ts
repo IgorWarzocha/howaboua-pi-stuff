@@ -3,6 +3,7 @@ import type {
 	OpaqueToolOutput,
 	RuntimeContentItem,
 	RuntimeNestedFailure,
+	RuntimeToolTrace,
 	ToolExecutionContext,
 } from "../types.ts";
 import type { CodeModeTraceStore } from "../trace-store.ts";
@@ -24,6 +25,11 @@ export class DelegateCellResults {
 	private readonly failures = new Map<
 		string,
 		{ groups: RuntimeNestedFailure[]; omitted: number }
+	>();
+	// Match occurrences to this delivery's summary without retaining dropped traces.
+	private readonly traceFailures = new WeakMap<
+		RuntimeToolTrace,
+		RuntimeNestedFailure
 	>();
 	private readonly opaqueResults = new Map<string, PendingOpaqueResults>();
 	private readonly originalExecCalls = new Map<string, string>();
@@ -109,20 +115,28 @@ export class DelegateCellResults {
 		});
 	}
 
-	recordFailure(cellId: string, name: string, cause: unknown): void {
+	recordFailure(
+		cellId: string,
+		name: string,
+		cause: unknown,
+		trace?: RuntimeToolTrace,
+	): void {
 		const failure = this.failures.get(cellId) ?? { groups: [], omitted: 0 };
 		const message = cause instanceof Error ? cause.message : String(cause);
 		const error =
 			message.length > MAX_FAILURE_MESSAGE_CHARS
 				? `${message.slice(0, MAX_FAILURE_MESSAGE_CHARS / 2)}\n[Error truncated; check effects before retry]\n${message.slice(-MAX_FAILURE_MESSAGE_CHARS / 2)}`
 				: message || "Tool call failed";
-		const existing = failure.groups.find(
+		let group = failure.groups.find(
 			(item) => item.name === name && item.error === error,
 		);
-		if (existing) existing.count++;
-		else if (failure.groups.length < MAX_FAILURE_GROUPS)
-			failure.groups.push({ name, error, count: 1 });
-		else failure.omitted++;
+		if (group) group.count++;
+		else if (failure.groups.length < MAX_FAILURE_GROUPS) {
+			group = { name, error, count: 1 };
+			failure.groups.push(group);
+		} else failure.omitted++;
+		if (group && trace?.status === "error")
+			this.traceFailures.set(trace, group);
 		this.failures.set(cellId, failure);
 	}
 
@@ -157,6 +171,12 @@ export class DelegateCellResults {
 			this.terminatingCells.has(response.cellId);
 		if (response.kind !== "yielded")
 			this.terminatingCells.delete(response.cellId);
+		for (const trace of traces.retained(response.cellId)) {
+			const group = this.traceFailures.get(trace);
+			if (!group) continue;
+			group.tracedCount = (group.tracedCount ?? 0) + 1;
+			this.traceFailures.delete(trace);
+		}
 		const withTraces = traces.attach(response);
 		return {
 			...withTraces,

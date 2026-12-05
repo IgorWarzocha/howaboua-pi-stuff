@@ -1,6 +1,21 @@
 {
 	"$schema": "https://unpkg.com/knip@6/schema.json",
 	"workspaces": {
+		"mcp/comms/core": {
+			"project": ["src/**/*.ts"],
+		},
+		"mcp/comms/server": {
+			"entry": ["src/cli.ts", "web/browser-entry.js", "web/mcp-app-entry.js"],
+			"project": ["src/**/*.ts", "scripts/**/*.mjs", "web/*.js"],
+		},
+		"mcp/comms/viewer": {
+			"entry": ["src/cli.ts", "src/tui.ts"],
+			"project": ["src/**/*.ts"],
+		},
+		"mcp/skills": {
+			"entry": ["src/cli.ts"],
+			"project": ["src/**/*.ts"],
+		},
 		"packages/pi-suggestions": {
 			"project": ["*.ts", "src/**/*.ts"],
 		},
@@ -45,7 +60,15 @@
 			"entry": ["index.ts", "scripts/*.mjs"],
 			"project": ["src/**/*.ts", "scripts/*.mjs"],
 		},
-		"packages/pi-grok-realtime": {
+		"packages/pi-grok-tools": {
+			"entry": ["src/index.ts"],
+			"project": ["src/**/*.ts"],
+		},
+		"packages/pi-google-api-provider": {
+			"entry": ["src/index.ts"],
+			"project": ["src/**/*.ts"],
+		},
+		"packages/pi-live-voice": {
 			"entry": ["src/host-settings.ts", "examples/**/*.ts", "scripts/**/*.mjs"],
 			"project": [
 				"*.ts",
@@ -74,9 +97,6 @@
 				"src/compaction.ts",
 				"src/developer-messages.ts",
 				"src/apply-patch-display.ts",
-				"src/realtime-voice.ts",
-				"src/host-settings.ts",
-				"src/codex-usage/analyse.ts",
 				"scripts/**/*.mjs",
 				"examples/custom-tools/**/*.mjs",
 			],
@@ -87,14 +107,31 @@
 			],
 			"ignoreDependencies": ["proxy-from-env"],
 		},
-		"packages/pi-gippity-control": {
-			"entry": ["src/host-settings.ts"],
+		"packages/pi-codex-wire": {
+			"entry": [
+				"src/agent-relationship.ts",
+				"src/compaction.ts",
+				"src/developer-carriers.ts",
+				"src/developer-delivery.ts",
+				"src/developer-history.ts",
+			],
+			"project": ["src/**/*.ts"],
+		},
+		"packages/pi-codex-provider": {
+			"ignoreExportsUsedInFile": true,
+			"entry": [
+				"src/index.ts",
+				"src/compaction.ts",
+				"src/codex-usage/analyse.ts",
+			],
+			"project": ["src/**/*.ts"],
+			"ignoreDependencies": ["proxy-from-env"],
 		},
 		"packages/pi-sandbox": {
 			"entry": ["src/daemon.ts"],
 		},
 		"packages/pi-pet": {
-			"ignoreDependencies": ["@howaboua/pi-gippity-control"],
+			"ignoreDependencies": ["@howaboua/pi-live-voice"],
 			"entry": [
 				".htmlvalidate.cjs",
 				"src/authoring/prepare-cli.ts",
@@ -103,15 +140,9 @@
 				"src/desktop/main.ts",
 				"src/desktop/preload.ts",
 				"src/web/main.ts",
-				"tests/*.test.ts",
 				"scripts/**/*.mjs",
 			],
-			"project": [
-				"extensions/**/*.ts",
-				"src/**/*.ts",
-				"tests/**/*.ts",
-				"scripts/**/*.mjs",
-			],
+			"project": ["extensions/**/*.ts", "src/**/*.ts", "scripts/**/*.mjs"],
 			"ignoreIssues": {
 				"src/protocol/index.ts": ["exports", "types"],
 			},

@@ -133,7 +133,10 @@ export function registerAgentController(
 				return;
 			}
 			if (args.trim()) {
-				ctx.ui.notify("Open /herdr, then choose a tab.", "warning");
+				ctx.ui.notify(
+					"Type /herdr without arguments to open the panel.",
+					"warning",
+				);
 				return;
 			}
 			const options = {

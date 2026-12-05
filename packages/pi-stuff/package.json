@@ -16,9 +16,9 @@
     "@howaboua/pi-ask": "0.0.23",
     "@howaboua/pi-better-skills-tool": "0.0.16",
     "@howaboua/pi-cache-hit-predictor": "0.0.1",
-    "@howaboua/pi-gippity-control": "0.0.36",
     "@howaboua/pi-github-watch": "0.0.10",
     "@howaboua/pi-gpt-switcher": "0.1.7",
+    "@howaboua/pi-live-voice": "0.1.0",
     "@howaboua/pi-reactions": "0.0.3",
     "@howaboua/pi-shepherdr": "1.0.6",
     "@howaboua/pi-skill-chrome-cdp": "0.0.5",
@@ -61,10 +61,10 @@
     "check": "bun run lint"
   },
   "peerDependencies": {
-    "@earendil-works/pi-coding-agent": ">=1.7.0",
-    "@earendil-works/pi-tui": ">=1.7.0"
+    "@earendil-works/pi-coding-agent": ">=1.8.0",
+    "@earendil-works/pi-tui": ">=1.8.0"
   },
   "devDependencies": {
-    "@earendil-works/pi-coding-agent": "1.7.0"
+    "@earendil-works/pi-coding-agent": "1.8.0"
   }
 }

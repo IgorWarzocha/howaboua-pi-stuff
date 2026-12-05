@@ -19,9 +19,8 @@
     "**/vendor/",
     "**/package-lock.json",
     "packages/pi-codex-conversion/src/tools/apply-patch/bin/",
-    "packages/pi-codex-conversion/src/voice/bin/",
-    "packages/pi-gippity-control/src/voice/bin/",
-    "packages/pi-grok-realtime/src/audio/bin/",
+    "packages/pi-live-voice/src/providers/openai/bin/",
+    "packages/pi-live-voice/src/providers/grok/audio/bin/",
     "packages/pi-agent-comms/src/board/viewer/web/"
   ],
   "overrides": [

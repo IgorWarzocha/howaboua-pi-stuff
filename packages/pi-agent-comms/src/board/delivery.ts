@@ -1,83 +1,53 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import type {
-	CodexContextBriefingHandler,
-	CodexDeveloperCustomMessage,
-	CodexDeveloperMessageOptions,
-} from "@howaboua/pi-codex-conversion/developer-messages";
+import { annotateDeveloperMessage } from "../developer-message-metadata.js";
 
-type Delivery =
-	typeof import("@howaboua/pi-codex-conversion/developer-messages");
-let optionalDelivery: Promise<Delivery | undefined> | undefined;
+const DELIVERY_CHANNEL =
+	"@howaboua/pi-codex-conversion.developer-custom-message/v1";
 
-function loadDelivery() {
-	return (optionalDelivery ??=
-		import("@howaboua/pi-codex-conversion/developer-messages").catch(
-			(error) => {
-				if (isMissingOptionalModule(error, "developer-messages"))
-					return undefined;
-				throw error;
-			},
-		));
+interface PolicyMessage {
+	customType: string;
+	content: string;
+	display: boolean;
+	details?: object;
 }
 
-export function isMissingOptionalModule(error: unknown, subpath: string) {
-	if (!(error instanceof Error) || !("code" in error)) return false;
-	const name = "@howaboua/pi-codex-conversion";
-	if (error.code === "ERR_PACKAGE_PATH_NOT_EXPORTED")
-		return (
-			error.message.includes(name) && error.message.includes(`./${subpath}`)
-		);
-	if (
-		error.code !== "ERR_MODULE_NOT_FOUND" &&
-		error.code !== "MODULE_NOT_FOUND"
-	)
-		return false;
-	const missing = error.message.match(
-		/Cannot find (?:package|module) ['"]([^'"]+)['"]/,
-	)?.[1];
-	return missing === name || missing === `${name}/${subpath}`;
+interface DeliveryOptions {
+	deliverAs?: "steer" | "followUp" | "nextTurn";
+	triggerTurn?: boolean;
 }
 
-let delivery: Delivery | undefined;
-export async function initializeDelivery() {
-	delivery = await loadDelivery();
+interface DeliveryRequest {
+	protocol: 1;
+	content: string;
+	message: PolicyMessage;
+	options: DeliveryOptions;
+	outcome?:
+		| { ok: true }
+		| { ok: false; reason: "unavailable" | "delivery"; error: string };
 }
 
-export function preparePolicyMessage(message: CodexDeveloperCustomMessage) {
-	return (
-		delivery?.withCodexDeveloperMessageDetails?.({
-			...message,
-			details: message.details ?? {},
-		}) ?? message
-	);
-}
-
-export function registerInferenceBriefing(
-	pi: ExtensionAPI,
-	handler: CodexContextBriefingHandler,
-) {
-	let unregister: (() => void) | undefined;
-	const ready = loadDelivery().then((api) => {
-		delivery = api;
-		unregister = api?.registerCodexContextBriefing?.(pi, handler);
+export function preparePolicyMessage(message: PolicyMessage) {
+	return annotateDeveloperMessage({
+		...message,
+		details: message.details ?? {},
 	});
-	pi.on("session_shutdown", () => unregister?.());
-	return {
-		ready,
-		hosted: () => delivery?.hasCodexContextBriefingHost?.(pi) ?? false,
-		get outdated() {
-			return Boolean(delivery && !delivery.registerCodexContextBriefing);
-		},
-	};
 }
 
 export function sendPolicyMessage(
 	pi: ExtensionAPI,
-	message: CodexDeveloperCustomMessage,
-	options: CodexDeveloperMessageOptions,
+	message: PolicyMessage,
+	options: DeliveryOptions,
 ) {
-	if (delivery?.trySendCodexDeveloperCustomMessage?.(pi, message, options))
-		return;
+	const request: DeliveryRequest = {
+		protocol: 1,
+		content: message.content,
+		message,
+		options,
+	};
+	pi.events.emit(DELIVERY_CHANNEL, request);
+	if (request.outcome?.ok === true) return;
+	if (request.outcome?.reason === "delivery")
+		throw new Error(request.outcome.error);
 	pi.sendMessage(
 		message,
 		options.deliverAs === "nextTurn"

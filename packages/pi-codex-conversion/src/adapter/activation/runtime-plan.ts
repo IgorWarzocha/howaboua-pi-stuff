@@ -1,17 +1,6 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { supportsCodexReasoningUpdates } from "../reasoning-updates.ts";
-import {
-	isGpt6ModelId,
-	supportsResponsesLiteModel,
-} from "../../providers/openai-codex/responses-lite-model.ts";
-import {
-	isDefaultAdapterModel,
-	isCodexTransportContext,
-	isOpenAIResponsesContext,
-	isResponsesModel,
-} from "../prompt/model-support.ts";
+import { isPreferredToolkitModel } from "../prompt/model-support.ts";
 import type { CodexConversionConfig } from "./config.ts";
-import { FAST_MODE_FAMILIES } from "./config-contract.ts";
 import type { ExecutionMode } from "./execution-mode.ts";
 import { getModelScopeOverride } from "./model-scope.ts";
 import type { AdapterState } from "./state.ts";
@@ -22,146 +11,58 @@ import {
 } from "./tool-set.ts";
 
 type RuntimeContext = Pick<ExtensionContext, "model">;
-export type ResponsesFormat = "responses" | "responses-lite";
 
 interface RuntimePlanBase {
-	kind: "inactive" | ExecutionMode;
-	toolNames: string[];
 	ownedToolNames: string[];
-	configuredResponsesModel: boolean;
-	codexTransport: boolean;
-	codexOrConfiguredResponses: boolean;
-	nativeCompaction: boolean;
-	nativeReplay: boolean;
-	autoReasoning: boolean;
 }
 
 export interface InactiveRuntimePlan extends RuntimePlanBase {
 	kind: "inactive";
 	missingToolNames?: string[];
 	toolNames: [];
-	responsesFormat: undefined;
+	autoReasoning: false;
 }
 
 export interface ActiveRuntimePlan extends RuntimePlanBase {
 	kind: ExecutionMode;
+	toolNames: string[];
 	nestedToolNames: string[];
-	responsesFormat: ResponsesFormat;
+	autoReasoning: boolean;
 }
 
 export type AdapterRuntimePlan = InactiveRuntimePlan | ActiveRuntimePlan;
 
-const ALL_ADAPTER_TOOL_NAMES = [
+export const ALL_CODEX_ADAPTER_TOOL_NAMES = [
 	...NESTED_ADAPTER_TOOL_NAMES,
 	...TS_NOTEBOOK_TOOL_NAMES,
 ];
 
-export function isConfiguredResponsesModel(
-	model: RuntimeContext["model"],
-	config: CodexConversionConfig,
-): boolean {
-	return (
-		!!model &&
-		isResponsesModel(model) &&
-		getModelScopeOverride(config.scope.modelOverrides, model) === true
-	);
-}
-
-function proxySupportsResponsesLite(
-	ctx: RuntimeContext,
-	config: CodexConversionConfig,
-	configuredResponsesModel: boolean,
-): boolean {
-	if (
-		!config.openai.proxyResponsesLite ||
-		!configuredResponsesModel ||
-		!isOpenAIResponsesContext(ctx)
-	)
-		return false;
-	const modelId = ctx.model?.id;
-	if (!modelId) return false;
-	const id = modelId.includes("/")
-		? (modelId.split("/").pop() ?? modelId)
-		: modelId;
-	return (
-		isGpt6ModelId(id) ||
-		/^gpt-5\.6(?:-(?:luna|terra|sol))?$/.test(id.toLowerCase())
-	);
-}
-
-/** Provider feature negotiation shares the configured method; route eligibility is resolved below. */
-export function nativeCompactionConfigured(
-	compaction: CodexConversionConfig["compaction"] | undefined,
-): boolean {
-	return compaction !== undefined && compaction.method !== "pi";
-}
-
-export function hasCodexTransportConfigChanged(
-	previous: CodexConversionConfig,
-	next: CodexConversionConfig,
-): boolean {
-	return (
-		next.executionMode !== previous.executionMode ||
-		next.prompt.heavySystemPromptOverwrite !==
-			previous.prompt.heavySystemPromptOverwrite ||
-		[...FAST_MODE_FAMILIES, "other" as const].some(
-			(family) => next.openai.fast[family] !== previous.openai.fast[family],
-		) ||
-		next.openai.daybreak !== previous.openai.daybreak ||
-		nativeCompactionConfigured(next.compaction) !==
-			nativeCompactionConfigured(previous.compaction)
-	);
-}
-
 export function resolveAdapterRuntimePlan(
 	ctx: RuntimeContext,
 	config: CodexConversionConfig,
-	executionMode?: ExecutionMode,
+	kind: ExecutionMode = config.executionMode,
 ): AdapterRuntimePlan {
-	const isConfigured = isConfiguredResponsesModel(ctx.model, config);
-	const codexTransport = isCodexTransportContext(ctx);
-	const codexOrConfiguredResponses = codexTransport || isConfigured;
-	const base = {
-		ownedToolNames: ALL_ADAPTER_TOOL_NAMES,
-		configuredResponsesModel: isConfigured,
-		codexTransport,
-		codexOrConfiguredResponses,
-		nativeCompaction: false,
-		nativeReplay: false,
-		autoReasoning: false,
-	};
 	const { mode, modelOverrides } = config.scope;
+	const { model } = ctx;
 	const active =
-		ctx.model &&
-		(getModelScopeOverride(modelOverrides, ctx.model) ??
+		model &&
+		(getModelScopeOverride(modelOverrides, model) ??
 			(mode === "all" ||
-				(mode === "automatic" && isDefaultAdapterModel(ctx.model))));
+				(mode === "automatic" && isPreferredToolkitModel(model))));
+	const base = { ownedToolNames: ALL_CODEX_ADAPTER_TOOL_NAMES };
 	if (!active)
-		return {
-			...base,
-			kind: "inactive",
-			toolNames: [],
-			responsesFormat: undefined,
-		};
-	base.nativeReplay = codexOrConfiguredResponses;
-	const nativeCompaction =
-		codexOrConfiguredResponses && nativeCompactionConfigured(config.compaction);
-	base.autoReasoning =
-		config.tools.autoReasoning && supportsCodexReasoningUpdates(ctx.model);
-	const kind = executionMode ?? config.executionMode;
+		return { ...base, kind: "inactive", toolNames: [], autoReasoning: false };
+	const supportsMidConvoEffort = Boolean(
+		(model.compat as { supportsMidConvoEffort?: boolean } | undefined)
+			?.supportsMidConvoEffort,
+	);
 	return {
 		...base,
 		kind,
 		toolNames: [...(kind === "ts" ? TS_NOTEBOOK_TOOL_NAMES : EXEC_TOOL_NAMES)],
 		nestedToolNames: NESTED_ADAPTER_TOOL_NAMES,
-		responsesFormat: (
-			codexTransport
-				? supportsResponsesLiteModel(ctx.model?.id)
-				: proxySupportsResponsesLite(ctx, config, isConfigured)
-		)
-			? "responses-lite"
-			: "responses",
-		nativeCompaction,
+		autoReasoning:
+			config.tools.autoReasoning && model.reasoning && supportsMidConvoEffort,
 	};
 }
 
@@ -174,23 +75,20 @@ export function resolveAdapterRuntimePlanForState(
 		state.config,
 		state.executionMode,
 	);
-	const missingToolNames =
-		state.availableToolNames === undefined
-			? []
-			: plan.toolNames.filter(
-					(name) => !state.availableToolNames?.includes(name),
-				);
-	if (!missingToolNames.length) return plan;
-	return {
-		...plan,
-		kind: "inactive",
-		toolNames: [],
-		missingToolNames,
-		responsesFormat: undefined,
-		nativeCompaction: false,
-		nativeReplay: false,
-		autoReasoning: false,
-	};
+	const available = state.availableToolNames;
+	if (!available || plan.kind === "inactive") return plan;
+	const missingToolNames = plan.toolNames.filter(
+		(name) => !available.includes(name),
+	);
+	return missingToolNames.length
+		? {
+				ownedToolNames: plan.ownedToolNames,
+				kind: "inactive",
+				toolNames: [],
+				autoReasoning: false,
+				missingToolNames,
+			}
+		: plan;
 }
 
 export function isAdapterRuntime(
@@ -198,5 +96,3 @@ export function isAdapterRuntime(
 ): plan is ActiveRuntimePlan {
 	return plan.kind !== "inactive";
 }
-
-export const ALL_CODEX_ADAPTER_TOOL_NAMES = ALL_ADAPTER_TOOL_NAMES;

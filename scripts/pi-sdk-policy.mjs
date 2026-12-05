@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { listActivePackageDirs } from "./active-packages.mjs";
+import { listWorkspaceDirs } from "./workspace-dirs.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const readManifest = (path) => JSON.parse(readFileSync(path, "utf8"));
@@ -30,8 +30,8 @@ export function piPeerDependencies(peers = {}) {
 
 function syncWorkspaceSdks(write) {
 	const mismatches = [];
-	for (const dir of listActivePackageDirs(root)) {
-		const path = join(root, "packages", dir, "package.json");
+	for (const dir of listWorkspaceDirs(root)) {
+		const path = join(root, dir, "package.json");
 		const pkg = readManifest(path);
 		let changed = false;
 		for (const field of [

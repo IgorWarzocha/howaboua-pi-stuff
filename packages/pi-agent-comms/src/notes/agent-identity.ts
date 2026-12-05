@@ -1,19 +1,14 @@
-import type {
-	ExtensionContext,
-	SessionEntry,
-} from "@earendil-works/pi-coding-agent";
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 
 export const CONTEXT_AGENT_ENTRY = "codex-context-agent";
-const CONTEXT_BACKEND_ENTRY = "codex-context-backend";
 
 export interface ContextAgentIdentity {
 	protocol: 1;
 	sessionId: string;
 	threadId: string;
 	agentName: string;
-	/** Original persisted Notes address; never changes authenticated remote ownership. */
 	storageAgentName?: string;
-	storage?: "remote" | "session";
+	storage?: "session";
 	accountScope?: string;
 	backendUrl?: string;
 	routing?: unknown;
@@ -23,7 +18,7 @@ export type ContextAgentBinding = Omit<
 	ContextAgentIdentity,
 	"threadId" | "storage"
 > & {
-	storage: "remote" | "session";
+	storage: "session";
 };
 
 export const CONTEXT_AGENT_PATTERN =
@@ -91,12 +86,7 @@ export function parseContextAgentBinding(input: unknown): ContextAgentBinding {
 		!isContextAgentName(value.agentName) ||
 		(value.storageAgentName !== undefined &&
 			!isContextAgentName(value.storageAgentName)) ||
-		(value.storage !== "remote" && value.storage !== "session") ||
-		(value.backendUrl !== undefined &&
-			(typeof value.backendUrl !== "string" || !value.backendUrl)) ||
-		(value.storage === "remote" &&
-			(typeof value.accountScope !== "string" ||
-				!/^[a-f0-9]{64}$/.test(value.accountScope)))
+		value.storage !== "session"
 	)
 		throw new Error("Invalid Codex context identity");
 	return {
@@ -107,43 +97,8 @@ export function parseContextAgentBinding(input: unknown): ContextAgentBinding {
 			? {}
 			: { storageAgentName: value.storageAgentName }),
 		storage: value.storage,
-		...(value.accountScope === undefined
-			? {}
-			: { accountScope: value.accountScope }),
-		...(value.backendUrl === undefined ? {} : { backendUrl: value.backendUrl }),
 		...(value.routing === undefined ? {} : { routing: value.routing }),
 	};
-}
-
-/** Older standalone remote owners may have a backend pin without a family binding. */
-export function pinnedContextIdentity(
-	threadId: string,
-	entries: readonly SessionEntry[],
-): ContextAgentIdentity | undefined {
-	let identity: ContextAgentIdentity | undefined;
-	for (const entry of entries) {
-		if (entry.type !== "custom" || entry.customType !== CONTEXT_BACKEND_ENTRY)
-			continue;
-		const pin = entry.data as Partial<ContextAgentIdentity> | undefined;
-		if (pin?.threadId !== threadId) continue;
-		const binding = parseContextAgentBinding({
-			...pin,
-			protocol: 1,
-			storage: "remote",
-		});
-		if (!binding.backendUrl)
-			throw new Error("Saved remote context has no backend address");
-		if (
-			identity &&
-			(identity.sessionId !== binding.sessionId ||
-				identity.agentName !== binding.agentName ||
-				identity.accountScope !== binding.accountScope ||
-				identity.backendUrl !== binding.backendUrl)
-		)
-			throw new Error("Conflicting persisted Remote context backend");
-		identity = { ...binding, threadId };
-	}
-	return identity;
 }
 
 export function contextAgentIdentity(
@@ -161,26 +116,6 @@ export function contextAgentIdentity(
 			throw new Error("Conflicting persisted Codex context identities");
 		identity = { ...parseContextAgentBinding(value), threadId };
 	}
-	identity ??= pinnedContextIdentity(threadId, ctx.sessionManager.getEntries());
-	if (identity?.storage === "remote") {
-		for (const entry of ctx.sessionManager.getEntries()) {
-			if (entry.type !== "custom" || entry.customType !== CONTEXT_BACKEND_ENTRY)
-				continue;
-			const pin = entry.data as Partial<ContextAgentIdentity> | undefined;
-			if (pin?.threadId !== threadId) continue;
-			if (
-				pin.sessionId !== identity.sessionId ||
-				(pin.storageAgentName ?? pin.agentName) !==
-					contextStorageAgentName(identity) ||
-				pin.accountScope !== identity.accountScope ||
-				typeof pin.backendUrl !== "string" ||
-				!pin.backendUrl ||
-				(identity.backendUrl && identity.backendUrl !== pin.backendUrl)
-			)
-				throw new Error("Conflicting persisted Remote context backend");
-			identity.backendUrl = pin.backendUrl;
-		}
-	}
 	return canonicalContextIdentity(
 		identity ?? {
 			protocol: 1,
@@ -196,14 +131,27 @@ export function contextTargetAgent(
 	params: Record<string, unknown>,
 	agentName: string,
 ): string {
-	const value =
-		namespace === "history"
-			? params["agent_name"]
-			: (params["path"] ?? params["prefix"] ?? params["path_prefix"]);
-	if (value === undefined || value === null || value === "") return agentName;
-	if (typeof value !== "string")
-		throw new Error("Context path must be a string");
 	if (namespace === "notes") {
+		const agentParam = params["agent"];
+		if (
+			typeof agentParam === "string" &&
+			agentParam !== "" &&
+			agentParam !== "me" &&
+			agentParam !== "/" &&
+			agentParam !== "all" &&
+			agentParam !== "*"
+		) {
+			const target = agentParam.startsWith("/")
+				? agentParam
+				: `${agentName}/${agentParam}`;
+			if (!isContextAgentName(target))
+				throw new Error("Invalid notes agent namespace");
+			return target;
+		}
+		const value = params["path"] ?? params["prefix"] ?? params["path_prefix"];
+		if (value === undefined || value === null || value === "") return agentName;
+		if (typeof value !== "string")
+			throw new Error("Context path must be a string");
 		if (!value.startsWith("/")) return agentName;
 		const boundary = /\/notes(?:\/|$)/.exec(value)?.index ?? -1;
 		const target = boundary < 0 ? "" : value.slice(0, boundary);
@@ -214,6 +162,10 @@ export function contextTargetAgent(
 			throw new Error("Absolute note paths must use <agent>/notes[/path]");
 		return target;
 	}
+	const value = params["agent"] ?? params["agent_name"];
+	if (value === undefined || value === null || value === "") return agentName;
+	if (typeof value !== "string")
+		throw new Error("Context path must be a string");
 	const target = value.startsWith("/") ? value : `${agentName}/${value}`;
 	if (!isContextAgentName(target))
 		throw new Error("Invalid history agent name");

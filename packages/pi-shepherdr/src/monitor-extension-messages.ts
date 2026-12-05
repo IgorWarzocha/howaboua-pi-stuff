@@ -197,7 +197,7 @@ export class MonitorExtensionMessages {
 					? error.message
 					: String(error);
 		this.context?.ui.notify(
-			`Worker notices unavailable on ${machine}: ${detail}. Open /herdr → Status to reconnect. Then use agents read to check worker messages.`,
+			`Worker notices unavailable on ${machine}: ${detail}. Use agents read to check worker messages. To restore notices, type /herdr in the controller Pi session and select Status → Refresh and reconnect.`,
 			"warning",
 		);
 	}

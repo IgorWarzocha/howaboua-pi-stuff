@@ -1,17 +1,8 @@
-import { CONFIG_DIR_NAME, type Theme } from "@earendil-works/pi-coding-agent";
-import { truncateToWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
-import type { CodexConversionConfig } from "../../../adapter/activation/config.ts";
+import type { Theme } from "@earendil-works/pi-coding-agent";
+import { truncateToWidth } from "@earendil-works/pi-tui";
 import type { CodexConversionConfigScope } from "../../../adapter/activation/config-store.ts";
-import type { CodexLanVoiceServerStatus } from "../../../voice/lan/controller.ts";
-import { formatVoiceShortcut } from "../../../voice/setup.ts";
-import {
-	getCodexVoiceSystemPromptChangelogPath,
-	getCodexVoiceSystemPromptPath,
-	REALTIME_SYSTEM_PROMPT_BASENAME,
-} from "../../../voice/system-prompt.ts";
 import { renderAboutTab } from "../about-tab.ts";
 import { SETTINGS_TABS, type SettingsTab } from "../tabs.ts";
-import type { createUsageTab } from "../usage-tab.ts";
 import type { CodexSettingsScreenOptions } from "../screen.ts";
 import type { SettingsConfiguration } from "./configuration.ts";
 
@@ -20,15 +11,9 @@ export function renderSettingsScreen(
 	theme: Theme,
 	options: CodexSettingsScreenOptions,
 	settings: SettingsConfiguration,
-	usageTab: ReturnType<typeof createUsageTab>,
 ): string[] {
-	const {
-		activeTab,
-		draft,
-		contextWindowPickerOpen,
-		list: settingsList,
-	} = settings;
-	const hasSettingsList = activeTab !== "usage" && activeTab !== "about";
+	const { activeTab, list: settingsList } = settings;
+	const hasSettingsList = activeTab !== "about";
 	let settingsLines = hasSettingsList ? settingsList.render(width) : [];
 	if (hasSettingsList)
 		settingsLines = withConfigScopeDetails(
@@ -36,32 +21,19 @@ export function renderSettingsScreen(
 			theme,
 			options.configScope.current(),
 		);
-	if (activeTab === "context" && !contextWindowPickerOpen)
-		settingsLines = withContextPortabilityWarning(settingsLines, theme, width);
 	if (activeTab === "tools")
 		settingsLines = withSettingsDetails(
 			settingsLines,
 			formatToolsDetails(theme, options.configScope.path()),
 		);
-	if (activeTab === "voice")
-		settingsLines = withSettingsDetails(
-			settingsLines,
-			formatVoiceDetails(theme, draft, options.configScope.path()),
-		);
 	return [
 		rule(width, theme, "accent"),
 		formatTabs(activeTab, theme),
 		rule(width, theme, "borderMuted"),
-		...(activeTab === "usage" ? usageTab.render(theme, width) : []),
 		...(activeTab === "about" ? renderAboutTab(theme) : []),
-		...(activeTab === "voice"
-			? formatVoiceStatus(theme, options.lanVoiceServer?.status())
-			: []),
 		"",
 		...(hasSettingsList
-			? contextWindowPickerOpen
-				? settingsLines
-				: withSettingsFooter(settingsLines, theme)
+			? withSettingsFooter(settingsLines, theme)
 			: [theme.fg("dim", formatFooter(activeTab))]),
 		rule(width, theme, "accent"),
 	].map((line) => truncateToWidth(line, width, ""));
@@ -79,78 +51,7 @@ function formatTabs(activeTab: SettingsTab, theme: Theme): string {
 	return `  ${SETTINGS_TABS.map(({ id, label }) => (id === activeTab ? theme.bold(label) : theme.fg("dim", label))).join(`  ${theme.fg("dim", "/")}  `)}`;
 }
 
-function formatVoiceStatus(
-	theme: Theme,
-	lanVoice?: CodexLanVoiceServerStatus,
-): string[] {
-	return [
-		...(lanVoice?.running
-			? [
-					theme.fg("accent", "  LAN voice is running"),
-					...lanVoice.urls.map((url) => theme.fg("dim", `  ${url}`)),
-					theme.fg("dim", "  First visit: accept the local HTTPS certificate"),
-				]
-			: [
-					theme.fg(
-						"dim",
-						"  LAN voice serves this session only and stops when the session changes",
-					),
-				]),
-	];
-}
-
-function formatVoiceDetails(
-	theme: Theme,
-	config: CodexConversionConfig,
-	configPath: string,
-): string[] {
-	return [
-		theme.fg(
-			"dim",
-			`  Audio input: ${config.voice.inputDevice ?? "system default"}`,
-		),
-		theme.fg(
-			"dim",
-			`  Audio output: ${config.voice.outputDevice ?? "system default"}`,
-		),
-		theme.fg(
-			"dim",
-			`  Realtime voice: ${formatVoiceShortcut(config.voice.realtimeShortcut)}`,
-		),
-		theme.fg(
-			"dim",
-			`  Mute microphone: ${formatVoiceShortcut(config.voice.muteShortcut)}`,
-		),
-		theme.fg(
-			"dim",
-			`  Dictation: ${formatVoiceShortcut(config.voice.dictationShortcut)}`,
-		),
-		theme.fg(
-			"dim",
-			`  LAN server: ${formatVoiceShortcut(config.voice.serverShortcut)}`,
-		),
-		theme.fg("dim", `  Change keybinds: ${configPath} (/reload to apply)`),
-		theme.fg(
-			"dim",
-			"  Voice context refresh uses the selected summarisation model",
-		),
-		"",
-		theme.fg(
-			"dim",
-			`  Realtime system prompt: ${getCodexVoiceSystemPromptPath()}`,
-		),
-		theme.fg(
-			"dim",
-			`  Folder-level: create ${CONFIG_DIR_NAME}/${REALTIME_SYSTEM_PROMPT_BASENAME} (appends to global)`,
-		),
-		theme.fg("dim", "  Realtime system prompt changelog:"),
-		theme.fg("dim", `  ${getCodexVoiceSystemPromptChangelogPath()}`),
-	];
-}
-
 function formatFooter(activeTab: SettingsTab): string {
-	if (activeTab === "usage")
-		return "  Tab/Shift+Tab sections · R refresh · Ctrl+R use reset · Esc close";
 	if (activeTab === "about")
 		return "  Tab/Shift+Tab to switch sections · G/C/D/I to open links · Esc to close";
 	return "  Tab/Shift+Tab to switch sections · Esc to close";
@@ -186,30 +87,9 @@ function withConfigScopeDetails(
 	return next;
 }
 
-function withContextPortabilityWarning(
-	lines: readonly string[],
-	theme: Theme,
-	width: number,
-): string[] {
-	const wrap = (text: string) =>
-		wrapTextWithAnsi(text, Math.max(1, width - 2)).map((line) => "  " + line);
-	return [
-		...wrap("Switching providers?").map((line) =>
-			theme.fg("warning", theme.bold(line)),
-		),
-		...[
-			"Use Pi summary or Both for readable checkpoints when switching providers.",
-			"V2 checkpoints are encrypted for OpenAI; other providers cannot use them.",
-			"Convert existing V2-only history first: select Pi summary and run /compact on the original provider.",
-		].flatMap(wrap),
-		"",
-		...lines,
-	];
-}
-
 function formatToolsDetails(theme: Theme, configPath: string): string[] {
 	return [
-		theme.fg("dim", "  Custom native helper overrides:"),
+		theme.fg("dim", "  Advanced settings file:"),
 		theme.fg("dim", "  " + configPath),
 	];
 }

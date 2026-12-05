@@ -13,9 +13,6 @@ export const CODE_MODE_EXEC_CONSTRAINED_SAMPLING = {
 	variants: { openai_lark: CODE_MODE_EXEC_GRAMMAR },
 } as const;
 
-export const CODE_MODE_EXEC_GRAMMAR_INPUTS: ReadonlyMap<string, string> =
-	new Map([["exec", "code"]]);
-
 export const MAX_EXEC_OUTPUT_TOKENS = 100_000;
 export const DEFAULT_EXEC_OUTPUT_TOKENS = 10_000;
 export const DEFAULT_EXEC_YIELD_MS = 30_000;

@@ -70,10 +70,10 @@ export class BoardCatchup {
 					? `\n\nUnread board updates→read task-relevant threads: ${[
 							...new Set(result.map((post) => post.thread_id)),
 						]
-							.map((thread_id) => {
+							.map((thread) => {
 								const args = JSON.stringify({
-									action: "read_thread",
-									thread_id,
+									action: "read",
+									thread,
 								});
 								return nested ? `tools.board(${args})` : `board ${args}`;
 							})

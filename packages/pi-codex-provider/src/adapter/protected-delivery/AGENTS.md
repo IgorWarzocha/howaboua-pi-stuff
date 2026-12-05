@@ -1,0 +1,3 @@
+- Universal Codex wire delivery and provenance validation for encrypted/protected tool outputs (`codex-remote-delivery` and `encrypted_content`).
+- Retain this capability in Pi Codex Provider even when no first-party extension in this monorepo currently produces encrypted outputs: external or custom Notes/tool extensions and historical sessions rely on the provider to authenticate, project, and validate account-bound encrypted tool results.
+- Keep JavaScript/tool sandboxes isolated from encrypted payloads; validate account/endpoint provenance before sending protected items on the Codex wire.

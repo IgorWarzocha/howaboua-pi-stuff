@@ -31,7 +31,7 @@ if (!platform) throw new Error(`No audio bundle for ${triple}`);
 const suffix = platform.startsWith("win32") ? ".exe" : "";
 const helper = join(
 	root,
-	"../../packages/pi-grok-realtime/src/audio/bin",
+	"../../packages/pi-live-voice/src/providers/grok/audio/bin",
 	platform,
 );
 // Release the owning audio build unchanged, including its licence notices.

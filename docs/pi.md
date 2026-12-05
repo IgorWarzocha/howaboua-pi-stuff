@@ -19,9 +19,9 @@ pi install npm:@howaboua/pi-extensions
 pi install npm:@howaboua/pi-skills
 ```
 
-Grok Realtime and Pet are standalone installs. Follow their links in the extension list below.
+Pet is a standalone install. Follow its link in the extension list below.
 
-`pi-codex-conversion` is separate because it changes Pi's tool surface for GPT/Codex models. `pi-codex-web-run` and `pi-codex-imagegen` are separate because they use Codex endpoints and login. `omarchy-help` is separate because it targets Arch desktops configured with Omarchy.
+`pi-codex-conversion` adapts Pi's tools and prompts for GPT/Codex models. `pi-codex-provider` adds Codex transport, native compaction and OpenAI controls to Pi. Install either on its own or both together. `pi-codex-web-run` and `pi-codex-imagegen` are separate because they use Codex endpoints and login. `omarchy-help` is separate because it targets Arch desktops configured with Omarchy.
 
 Install `pi-browser` separately for logged-in browser control. The standalone `pi-subdir-agents` loader is also opt-in.
 
@@ -45,19 +45,20 @@ Install `pi-codex-guardian` separately for tool-call approval reviews. It requir
 | [`pi-chatgpt-sites`](../packages/pi-chatgpt-sites) | ChatGPT Sites management, committed-source saves and deployment |
 | [`pi-codex-conversion`](../packages/pi-codex-conversion) | Codex-shaped shell, patch, image inspection, and Code Mode tools for GPT/Codex models |
 | [`pi-codex-guardian`](../packages/pi-codex-guardian) | Guardian approval reviews before tool execution in native Pi, Code Mode, and Notebook Mode |
-| [`pi-gippity-control`](../packages/pi-gippity-control) | Realtime voice and LAN remote control for any Pi model |
+| [`pi-codex-provider`](../packages/pi-codex-provider) | Codex WebSocket continuation, Responses Lite, native compaction, and OpenAI controls |
+| [`pi-grok-tools`](../packages/pi-grok-tools) | Web browsing, image understanding and image generation with a Grok subscription |
 | [`pi-github-watch`](../packages/pi-github-watch) | Opt-in notifications when GitHub issue or pull request comments arrive |
-| [`pi-grok-realtime`](../packages/pi-grok-realtime) | Grok voice with Pi doing the work, local and browser dictation, and custom voice tools |
 | [`pi-gpt-switcher`](../packages/pi-gpt-switcher) | `/sol`, `/terra`, `/luna` and `/astra` shortcuts for Codex models with configurable reasoning defaults |
 | [`pi-codex-imagegen`](../packages/pi-codex-imagegen) | Codex image generation and editing in normal Pi, Code Mode, and Notebook Mode |
 | [`pi-observatory`](../packages/pi-observatory) | Local session usage and outcome dashboard, custom collectors and on-demand agent investigations |
-| [`pi-pet`](../packages/pi-pet) | Animated companion miniapps for GipPity Remote |
+| [`pi-pet`](../packages/pi-pet) | Animated companion miniapps for Pi Live Voice |
 | [`pi-reactions`](../packages/pi-reactions) | Configurable reactions to Pi replies, with optional shortcuts |
 | [`pi-sandbox`](../packages/pi-sandbox) | Persistent local VMs, guest commands, supervised services and app previews |
 | [`pi-shepherdr`](../packages/pi-shepherdr) | Herdr-native multi-agent orchestration |
 | [`pi-subdir-agents`](../packages/pi-subdir-agents) | Nested `AGENTS.md` context during repository discovery |
 | [`pi-suggestions`](../packages/pi-suggestions) | Opt-in next-prompt drafts with `/suggestions` model settings |
 | [`pi-unicode-charts`](../packages/pi-unicode-charts) | Terminal-native Unicode charts for Pi Markdown |
+| [`pi-live-voice`](../packages/pi-live-voice) | Unified realtime voice (OpenAI and Grok), dictation, custom voice tools, and LAN remote control for Pi |
 | [`pi-codex-web-run`](../packages/pi-codex-web-run) | Codex web search and navigation in normal Pi, Code Mode, and Notebook Mode |
 
 ## Retired extensions
@@ -67,6 +68,8 @@ These packages are deprecated on npm. Existing versions remain available. The li
 | Package | Last published source | Current approach |
 |---|---|---|
 | `pi-auto-trees` | [0.1.19](https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/d67cb69b22decc4ea024236ba59dc4ddae9a2334/packages/pi-auto-trees) | Notes-based compaction in [Agent Comms](../packages/pi-agent-comms) |
+| `pi-gippity-control` | [0.0.36](https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/abba1eec9c96608463f595ea5e1301d14a4fbab2/packages/pi-gippity-control) | Unified OpenAI and Grok voice in [Pi Live Voice](../packages/pi-live-voice) |
+| `pi-grok-realtime` | [0.0.10](https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/abba1eec9c96608463f595ea5e1301d14a4fbab2/packages/pi-grok-realtime) | Unified OpenAI and Grok voice in [Pi Live Voice](../packages/pi-live-voice) |
 | `pi-smart-btw` | [0.2.8](https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/a6c908cf17ce92decc54a26f753bc6c6831695b7/packages/pi-smart-btw) | A separate Pi session for side questions |
 | `pi-subagent-review` | [0.2.27](https://github.com/IgorWarzocha/howaboua-agent-stuff/tree/debd4aa3139a4fda993f9a5213cfa58eff6f21aa/packages/pi-subagent-review) | The `reviewer` profile in [Shepherdr](../packages/pi-shepherdr) |
 

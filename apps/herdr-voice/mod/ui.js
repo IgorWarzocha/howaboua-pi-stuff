@@ -1,5 +1,5 @@
-import { svg } from "gpui-kit";
-import { Button } from "gpui-base";
+import { div, svg } from "gpui-kit";
+import { Button, Input, v_flex } from "gpui-base";
 import { theme, settings } from "herdr";
 
 export function layoutScale() {
@@ -12,8 +12,36 @@ export function layoutWidth(measured) {
 	return measured / layoutScale();
 }
 
+export function inputField(state, label, disabled) {
+	const t = theme();
+	return v_flex()
+		.w_full()
+		.gap(5)
+		.child(div().text_size(12).text_color(t.muted).child(label))
+		.child(
+			Input.new(state)
+				.accessibility_label(label)
+				.disabled(disabled)
+				.w_full()
+				.h(32)
+				.px(8)
+				.rounded(6)
+				.border_1()
+				.border_color(t.border)
+				.bg(t.background)
+				.text_color(t.foreground),
+		);
+}
+
 export function icon(name, size = 15) {
-	const voice = ["zap", "plug", "mic", "mic-off", "disconnect"].includes(name);
+	const voice = [
+		"zap",
+		"plug",
+		"mic",
+		"mic-off",
+		"disconnect",
+		"external-link",
+	].includes(name);
 	return svg(`mods/${voice ? "voice/icons" : "workspace-chrome"}/${name}.svg`)
 		.size(size)
 		.flex_none();

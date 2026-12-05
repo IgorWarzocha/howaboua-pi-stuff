@@ -16,6 +16,7 @@ import { createApplyPatchTool } from "../tools/apply-patch/tool.ts";
 import { createExecCommandTool } from "../tools/exec/command-tool.ts";
 import { createWriteStdinTool } from "../tools/exec/write-stdin-tool.ts";
 import { createViewImageTool } from "../tools/view-image/tool.ts";
+import { createImageDescription } from "../tools/view-image/description.ts";
 import { supportsViewImageInputs } from "./tool-support.ts";
 import { resolveAdapterRuntimePlanForState } from "./activation/runtime-plan.ts";
 import {
@@ -29,6 +30,7 @@ import {
 import { resolveProtectedOutputScope } from "../tools/code-mode/protected-output.ts";
 import { appendRemoteDelivery } from "../tools/code-mode/protected-delivery.ts";
 import { createPiCodeModeBridge } from "./code-mode/pi-tools.ts";
+import { modelsTool } from "./code-mode/models-tool.ts";
 import { recordNativeNestedSelection } from "./activation/native-nested-selection.ts";
 
 const LONG_RUNNING_TOOL_OUTER_YIELD_MS = 1_800_000;
@@ -86,6 +88,7 @@ export async function registerCodexCodeMode(
 			});
 			return [
 				...createNestedTools(
+					pi,
 					runtime,
 					context
 						? callableNames
@@ -153,12 +156,16 @@ export async function registerCodexCodeMode(
 }
 
 function createNestedTools(
+	pi: ExtensionAPI,
 	runtime: CodexExtensionRuntime,
 	toolNames: ReadonlySet<string>,
 	ctx?: ExtensionContext,
 ): ProgrammaticCodeModeToolDefinition[] {
+	const describeImagesForTextModels = createImageDescription(
+		pi,
+		runtime.state.config.tools,
+	);
 	const options = {
-		describeImagesForTextModels: runtime.state.config.tools.viewImageFallback,
 		promptSnippet: false,
 		customRendering: runtime.state.config.ui.toolRenaming,
 		showOutputWhenCollapsed: true,
@@ -167,6 +174,15 @@ function createNestedTools(
 		? { textOutput: "plain-command" as const }
 		: { textOutput: "command" as const };
 	const tools: ProgrammaticCodeModeToolDefinition[] = [
+		{
+			...toNestedTool(modelsTool, "tools.models({})", {
+				pccHooks: true,
+				deferLoading: true,
+				discoverWhenDeferred: true,
+				resultValue: (result) => result.structuredContent,
+			}),
+			discovery: "help",
+		},
 		toNestedTool(
 			createApplyPatchTool({
 				customRustBinariesDir: runtime.state.config.tools.customRustBinariesDir,
@@ -203,7 +219,7 @@ function createNestedTools(
 				yieldTimeMs: LONG_RUNNING_TOOL_OUTER_YIELD_MS,
 				promptGuidelines: [
 					"Filter large output at the source",
-					"Use tty=true for input and persistent processes",
+					"Use tty=true when the process needs input",
 					"Returns { output: string, session_id?: number, exit_code?: number }",
 				],
 				...textOutput,
@@ -233,12 +249,12 @@ function createNestedTools(
 		),
 		toNestedTool(
 			createWriteStdinTool(runtime.sessions, options),
-			"tools.write_stdin({ session_id: number, chars?: string, yield_time_ms?: number, max_output_tokens?: number })",
+			"tools.write_stdin({ session_id: number, chars?: string, yield_time_ms?: number, max_output_tokens?: number, terminate?: boolean })",
 			{
 				pccHooks: true,
 				yieldTimeMs: LONG_RUNNING_TOOL_OUTER_YIELD_MS,
 				promptGuidelines: [
-					"Nonempty chars require tty=true on the original tools.exec_command call",
+					"To stop your process, pass only session_id and terminate: true",
 				],
 				...textOutput,
 			},
@@ -247,7 +263,7 @@ function createNestedTools(
 	if (
 		!ctx ||
 		supportsViewImageInputs(ctx.model) ||
-		runtime.state.config.tools.viewImageFallback
+		describeImagesForTextModels
 	) {
 		const imageCapable = !ctx || supportsViewImageInputs(ctx.model);
 		tools.push(
@@ -255,7 +271,7 @@ function createNestedTools(
 				createViewImageTool({
 					customRustBinariesDir:
 						runtime.state.config.tools.customRustBinariesDir,
-					describeForTextModels: runtime.state.config.tools.viewImageFallback,
+					describeForTextModels: describeImagesForTextModels,
 					promptSnippet: false,
 					customRendering: runtime.state.config.ui.toolRenaming,
 				}),

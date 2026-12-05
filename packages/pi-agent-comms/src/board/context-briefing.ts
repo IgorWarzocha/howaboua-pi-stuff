@@ -1,42 +1,56 @@
 import { randomUUID } from "node:crypto";
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import {
 	buildSessionContext,
 	type ExtensionAPI,
 	type ExtensionContext,
 	type SessionEntry,
 } from "@earendil-works/pi-coding-agent";
-import type {
-	CODEX_CONTEXT_BRIEFING_TYPE,
-	CodexContextBriefing,
-	CodexContextBriefingHandler,
-} from "@howaboua/pi-codex-conversion/developer-messages";
-import { registerInferenceBriefing } from "./delivery.js";
+// An optional host projects the same durable records in inference, compaction and replay.
+const BRIEFING = "codex-context-briefing";
+const BRIEFING_CHANNEL = "@howaboua/pi-codex-conversion/context-briefings/v1";
 
-// Conversion projects this durable protocol in inference, compaction and native replay.
-const BRIEFING: typeof CODEX_CONTEXT_BRIEFING_TYPE = "codex-context-briefing";
+interface CodexContextBriefing {
+	protocol: 1;
+	id: string;
+	owner: string;
+	key: string;
+	content: string;
+}
+
+type CodexContextBriefingHandler = (
+	ctx: ExtensionContext,
+	windowId: string | undefined,
+	messages?: readonly AgentMessage[],
+) => Promise<void>;
+
+type BriefingRequest =
+	| { protocol: 1; action: "available"; available?: boolean }
+	| {
+			protocol: 1;
+			action: "record";
+			ctx: ExtensionContext;
+			windowId: string | undefined;
+			messages?: readonly AgentMessage[];
+			pending: Promise<void>[];
+	  };
 
 export function registerContextBriefing(
 	pi: ExtensionAPI,
-	name: string,
-	relevant: (ctx: ExtensionContext) => boolean,
 	record: CodexContextBriefingHandler,
 ) {
-	const hosted = registerInferenceBriefing(pi, record);
-	const warned = new Set<string>();
-	pi.on("context_with_system", async (event, ctx) => {
-		await hosted.ready;
-		if (hosted.hosted()) return;
-		if (
-			hosted.outdated &&
-			relevant(ctx) &&
-			!warned.has(ctx.sessionManager.getSessionId())
-		) {
-			warned.add(ctx.sessionManager.getSessionId());
-			ctx.ui.notify(
-				`Update Codex Conversion and reload to preserve ${name} briefings through its context rollover and native replay. Native Pi briefings and other agent tools remain available.`,
-				"warning",
+	const unsubscribe = pi.events.on(BRIEFING_CHANNEL, (value) => {
+		const request = value as BriefingRequest | undefined;
+		if (request?.protocol === 1 && request.action === "record")
+			request.pending.push(
+				record(request.ctx, request.windowId, request.messages),
 			);
-		}
+	});
+	pi.on("session_shutdown", unsubscribe);
+	pi.on("context_with_system", async (event, ctx) => {
+		const request: BriefingRequest = { protocol: 1, action: "available" };
+		pi.events.emit(BRIEFING_CHANNEL, request);
+		if (request.available === true) return;
 		try {
 			await record(ctx, undefined, event.messages);
 			return { messages: projectNative(ctx, event.messages) };

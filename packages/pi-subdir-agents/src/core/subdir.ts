@@ -21,15 +21,25 @@ import {
 	type DiscoveryEvent,
 } from "./subdir/tool-events.js";
 
-export function registerSubdirContextAutoload(
-	pi: ExtensionAPI,
-	developerMessages?: Partial<
-		Pick<
-			typeof import("@howaboua/pi-codex-conversion/developer-messages"),
-			"trySendCodexDeveloperCustomMessage"
-		>
-	>,
-): void {
+const DEVELOPER_CUSTOM_MESSAGE_CHANNEL =
+	"@howaboua/pi-codex-conversion.developer-custom-message/v1";
+
+interface ContextDeliveryRequest {
+	protocol: 1;
+	content: string;
+	message: {
+		customType: "subdir-agents-context";
+		content: string;
+		display: true;
+		details: Record<string, unknown>;
+	};
+	options: { deliverAs: "steer" };
+	outcome?:
+		| { ok: true }
+		| { ok: false; reason: "unavailable" | "delivery"; error: string };
+}
+
+export function registerSubdirContextAutoload(pi: ExtensionAPI): void {
 	let fingerprints = new Map<string, string>();
 	let currentCwd = "";
 	let cwdAgentsPath = "";
@@ -249,27 +259,28 @@ export function registerSubdirContextAutoload(
 			path,
 			sha256,
 		}));
-		const sent =
-			typeof developerMessages?.trySendCodexDeveloperCustomMessage ===
-				"function" &&
-			developerMessages.trySendCodexDeveloperCustomMessage(
-				pi,
-				{
-					customType: "subdir-agents-context",
-					content: appendAgentsContext([], result.appendixFiles)
-						.map((item) => item.text)
-						.join("\n"),
-					display: true,
-					details: mergePersistedContextDetails(undefined, receipts),
-				},
-				// triggerTurn:false skips the live loop and only persists history.
-				{ deliverAs: "steer" },
-			);
+		const content = appendAgentsContext([], result.appendixFiles)
+			.map((item) => item.text)
+			.join("\n");
+		const request: ContextDeliveryRequest = {
+			protocol: 1,
+			content,
+			message: {
+				customType: "subdir-agents-context",
+				content,
+				display: true,
+				details: mergePersistedContextDetails(undefined, receipts),
+			},
+			options: { deliverAs: "steer" },
+		};
+		pi.events.emit(DEVELOPER_CUSTOM_MESSAGE_CHANNEL, request);
+		if (request.outcome?.ok === false && request.outcome.reason === "delivery")
+			throw new Error(request.outcome.error);
 
 		// Commit only after delivery; failed sends must remain retryable.
 		for (const { absolute, sha256 } of result.appendixFiles)
 			fingerprints.set(absolute, sha256);
-		if (sent) return undefined;
+		if (request.outcome?.ok === true) return undefined;
 		notifyLoaded(ctx, result.loadedNow);
 		return {
 			content: appendAgentsContext(event.content, result.appendixFiles),

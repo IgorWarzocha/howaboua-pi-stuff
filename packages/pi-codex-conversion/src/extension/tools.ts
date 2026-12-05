@@ -1,14 +1,5 @@
-import type {
-	ExtensionAPI,
-	ExtensionContext,
-} from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { CodexConversionConfig } from "../adapter/activation/config.ts";
-import { isConfiguredResponsesModel } from "../adapter/activation/runtime-plan.ts";
-import {
-	registerCodexToolProviderPolicy,
-	registerCodexToolProviderResolver,
-	resolveCodexToolProvider,
-} from "../adapter/codex-tool-provider.ts";
 import {
 	registerApplyPatchResultEvent,
 	createApplyPatchTool,
@@ -16,11 +7,12 @@ import {
 import { createExecCommandTool } from "../tools/exec/command-tool.ts";
 import { createWriteStdinTool } from "../tools/exec/write-stdin-tool.ts";
 import { createViewImageTool } from "../tools/view-image/tool.ts";
+import { createImageDescription } from "../tools/view-image/description.ts";
+import { modelsTool } from "../adapter/code-mode/models-tool.ts";
 import type { CodexExtensionRuntime } from "./runtime.ts";
 
 export interface CodexToolRegistration {
 	applyConfig(config: CodexConversionConfig): void;
-	shutdown(): void;
 }
 
 export function registerCodexTools(
@@ -29,16 +21,7 @@ export function registerCodexTools(
 ): CodexToolRegistration {
 	registerApplyPatchResultEvent(pi);
 	pi.registerTool(runtime.autoReasoning.tool);
-	const allowsProvider = (model: ExtensionContext["model"]) =>
-		isConfiguredResponsesModel(model, runtime.state.config);
-	const unregisterProviderPolicy = registerCodexToolProviderPolicy(
-		pi,
-		allowsProvider,
-	);
-	const unregisterProviderResolver = registerCodexToolProviderResolver(
-		pi,
-		(ctx) => resolveCodexToolProvider(ctx, allowsProvider),
-	);
+	pi.registerTool(modelsTool);
 	const renderOptions = (config: CodexConversionConfig) => ({
 		customRendering: config.ui.toolRenaming,
 	});
@@ -68,7 +51,7 @@ export function registerCodexTools(
 		pi.registerTool({
 			...createViewImageTool({
 				customRustBinariesDir: config.tools.customRustBinariesDir,
-				describeForTextModels: config.tools.viewImageFallback,
+				describeForTextModels: createImageDescription(pi, config.tools),
 				...renderOptions(config),
 			}),
 			...coreLoadout,
@@ -78,11 +61,7 @@ export function registerCodexTools(
 	return {
 		applyConfig(config) {
 			registerCore(config);
-			runtime.sessions.setBaseEnv(runtime.execEnv(config));
-		},
-		shutdown() {
-			unregisterProviderResolver();
-			unregisterProviderPolicy();
+			runtime.sessions.setBaseEnv({ ...process.env });
 		},
 	};
 }

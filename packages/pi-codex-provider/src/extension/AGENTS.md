@@ -1,0 +1,6 @@
+- Prewarm final provider requests with real-turn tools after validation. Compaction warmup waits for the real request: no supported rerun of all context hooks.
+- Owned Codex streams apply relationship routing affinity before preconnect, after checking per-request cache retention. Pi's earlier header hook has no retention option; it adds relationship attribution, not affinity, for those streams.
+- `transport/runtime.ts`: one ordinary/keepalive controller and settlement lane. Scheduler owns timer and epoch only.
+- Run generic compaction preparations before provider work in either extension order. Native compaction usage → Pi compaction result. Notices → custom entries, never `sendMessage` (queues empty continuations).
+- Standalone checkpoint summaries and generated keepalive → `appendUsage` in the originating session only. Usage entries advance the tree leaf without changing inference context or invalidating keepalive.
+- Auto-compaction can resume without `agent_start`. Preserve live delivery and request context across same-session transport and window resets. Canonical summary requests supply their own context.

@@ -69,7 +69,7 @@ export default async function sitesExtension(pi: ExtensionAPI) {
 	const sites = defineTool({
 		name: "sites",
 		label: "Sites",
-		description: "Manage ChatGPT Sites",
+		description: "Manage ChatGPT Sites. Empty call lists actions.",
 		parameters: SitesParameters,
 		async execute(
 			_id,
@@ -83,7 +83,7 @@ export default async function sitesExtension(pi: ExtensionAPI) {
 				signal,
 			});
 			return result(() =>
-				Object.keys(args).length === 0 || args.action === "help"
+				Object.keys(args).length === 0
 					? documentation("index", client)
 					: call(args, client, ctx.cwd, signal),
 			);
@@ -92,7 +92,8 @@ export default async function sitesExtension(pi: ExtensionAPI) {
 	const guide = defineTool({
 		name: "sites_documentation",
 		label: "Sites documentation",
-		description: "Sites guide/live resource.action parameter schema",
+		description:
+			"Sites guides and live resource.action parameters. Empty call lists topics.",
 		parameters: GuideParameters,
 		async execute(
 			_id,
@@ -103,7 +104,7 @@ export default async function sitesExtension(pi: ExtensionAPI) {
 		) {
 			return result(() =>
 				documentation(
-					args.topic === "help" ? "index" : args.topic,
+					args.topic,
 					new SitesClient({ authProvider: () => getSitesAuth(ctx), signal }),
 				),
 			);

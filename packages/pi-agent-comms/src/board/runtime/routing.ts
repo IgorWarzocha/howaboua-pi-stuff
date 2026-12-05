@@ -111,10 +111,14 @@ export class BoardRouting {
 					error instanceof Error &&
 					error.message.startsWith("Shared context response was lost")
 				) {
+					const action =
+						request.operation === "board-call"
+							? parseBoardRequest(request.params).action
+							: undefined;
 					const read =
 						request.operation === "board-catchup" ||
 						(request.operation === "board-call" &&
-							!MUTATIONS.has(parseBoardRequest(request.params).action));
+							(action === undefined || !MUTATIONS.has(action)));
 					throw new Error(
 						read
 							? "Board response lost. Retry the read."

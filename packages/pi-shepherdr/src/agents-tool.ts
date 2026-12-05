@@ -7,13 +7,13 @@ import { Container, Markdown, Spacer, Text } from "@earendil-works/pi-tui";
 import { resolveNativeAgent } from "./agent-identity.js";
 import {
 	AgentsParameters,
-	type AgentsParams,
+	type AgentsToolRequest,
 	type AgentsToolParams,
 	parseAgentsRequest,
 	requiredAgentField as required,
 } from "./agents-contract.js";
 import {
-	agentsHelp,
+	describeAgentsActions,
 	findFleetAgents,
 	listFleetAgents,
 	readAgentTerminal,
@@ -62,19 +62,27 @@ export function createAgentsTool(
 			const params = parseAgentsRequest(input);
 			const executionSignal = signal ?? new AbortController().signal;
 			const update = onUpdate ?? (() => undefined);
-			if (params.action === "help" && !params.commands) {
-				return toolResult(await agentsHelp(board.enabled(ctx)));
+			if (params.action === undefined && !params.commands) {
+				return toolResult(await describeAgentsActions(board.enabled(ctx)));
 			}
 			if (params.commands && params.target === undefined)
 				return toolResult({ commands: commands.available() });
-			if (params.action === "list") {
-				return toolResult(await listFleetAgents(fleet, params));
-			}
-			if (params.action === "find") {
-				return toolResult(await findFleetAgents(fleet, params));
+			const machine = await fleet.prepareSelectedMachine(
+				params.machine,
+				executionSignal,
+			);
+			if (params.action === "list" || params.action === "find") {
+				const discover =
+					params.action === "list" ? listFleetAgents : findFleetAgents;
+				return toolResult(
+					await discover(
+						fleet,
+						machine === undefined ? params : { ...params, machine },
+					),
+				);
 			}
 
-			let runtime = fleet.connected(params.machine);
+			let runtime = fleet.connected(machine);
 			if (params.action === "spawn") {
 				return spawnAgent(
 					pi,
@@ -106,7 +114,7 @@ export function createAgentsTool(
 					? await resumer.resolve(
 							ctx,
 							target,
-							params.machine,
+							machine,
 							executionSignal,
 							!/^\/quit(?:\s|$)/.test(outgoing.text),
 						)
@@ -118,7 +126,7 @@ export function createAgentsTool(
 			if (target === "/root") {
 				const root = await sharedContext.resolveRoot(
 					ctx,
-					params.machine,
+					machine,
 					executionSignal,
 				);
 				runtime = root.runtime;
@@ -127,7 +135,7 @@ export function createAgentsTool(
 				const native = await resolveNativeAgent(
 					fleet,
 					target,
-					params.machine,
+					machine,
 					executionSignal,
 				);
 				runtime = native.runtime;
@@ -326,29 +334,34 @@ export function createAgentsTool(
 			throw new Error(`unsupported action ${params.action}`);
 		},
 		renderCall(args, theme, context) {
-			let params: AgentsParams | undefined;
+			let params: AgentsToolRequest | undefined;
 			try {
 				params = parseAgentsRequest(args);
 			} catch {
 				params = undefined;
 			}
+			const actionRequest = params?.action === undefined ? undefined : params;
 			const identity =
 				params?.target ??
-				params?.label ??
-				params?.name ??
-				params?.agent_type ??
+				actionRequest?.label ??
+				actionRequest?.name ??
+				actionRequest?.agent_type ??
 				"";
+			const label =
+				params?.action ??
+				(params?.commands ? "commands" : params ? "actions" : "request");
 			const title = new Text(
 				theme.fg(
 					context && "isBlocked" in context && context.isBlocked === true
 						? "warning"
 						: "toolTitle",
-					theme.bold(`agents ${params?.action ?? "request"}`),
+					theme.bold(`agents ${label}`),
 				) + (identity ? theme.fg("muted", ` · ${identity}`) : ""),
 				0,
 				0,
 			);
-			const message = params?.task ?? params?.message ?? params?.handoff;
+			const message =
+				actionRequest?.task ?? actionRequest?.message ?? actionRequest?.handoff;
 			if (!context?.expanded || !message) return title;
 			const container = new Container();
 			container.addChild(title);
@@ -356,7 +369,18 @@ export function createAgentsTool(
 			container.addChild(new Text(message, 0, 0));
 			return container;
 		},
-		renderResult(toolResult, options, theme) {
+		renderResult(toolResult, options, theme, context) {
+			if (context.isError) {
+				const error = toolResult.content
+					.filter((item) => item.type === "text")
+					.map((item) => item.text)
+					.join("\n");
+				return new Text(
+					theme.fg("error", error || "Agent request failed"),
+					0,
+					0,
+				);
+			}
 			const details =
 				typeof toolResult.details === "object" && toolResult.details !== null
 					? (toolResult.details as Record<string, unknown>)

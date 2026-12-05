@@ -171,7 +171,7 @@ export async function acceptFocus(
 	}
 	if (!routes.length)
 		throw new Error(
-			"No return route. Ask the user to connect the source machine in the destination's /herdr panel, then retry",
+			"No return route. In the destination Pi session, type /herdr. Add the source machine under Connections if it is missing, then select Status → Refresh and reconnect and retry.",
 		);
 	const machine = routes.includes("local") ? "local" : routes[0]!;
 	const tools = pi.getActiveTools();

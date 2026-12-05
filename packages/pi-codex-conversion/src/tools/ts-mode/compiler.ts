@@ -335,7 +335,7 @@ export class TsCompiler {
 					{
 						code: 0,
 						message:
-							"Names __tsImport and __tsRegisterRecipe are reserved. Choose another binding name.",
+							"Binding names starting with __ are reserved. Choose another binding name.",
 					},
 				],
 			};

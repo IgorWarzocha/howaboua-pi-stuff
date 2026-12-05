@@ -17,7 +17,7 @@ const checkParameters = compile(PulseParameters).check;
 export async function registerPulseControls(
 	pi: ExtensionAPI,
 	operations: {
-		help(ctx: ExtensionContext): Promise<string>;
+		discover(ctx: ExtensionContext): Promise<string>;
 		run(ctx: ExtensionContext, id: string): Promise<string>;
 	},
 ) {
@@ -29,7 +29,7 @@ export async function registerPulseControls(
 		async execute(_id, args, _signal, _update, ctx) {
 			if (!checkParameters(args))
 				throw new Error(
-					"Invalid arguments; call pulses with no arguments for help",
+					"Invalid arguments. Call pulses({}) for valid arguments.",
 				);
 			if (args.run !== undefined && args.skill !== undefined)
 				throw new Error("Supply run or skill, not both.");
@@ -40,7 +40,7 @@ export async function registerPulseControls(
 					)
 				: args.run !== undefined
 					? await operations.run(ctx, args.run)
-					: await operations.help(ctx);
+					: await operations.discover(ctx);
 			return { content: [{ type: "text" as const, text }], details: {} };
 		},
 	});
@@ -52,7 +52,7 @@ export async function registerPulseControls(
 				ctx.ui.notify(
 					args.trim()
 						? await operations.run(ctx, args.trim())
-						: await operations.help(ctx),
+						: await operations.discover(ctx),
 					"info",
 				);
 			} catch (error) {

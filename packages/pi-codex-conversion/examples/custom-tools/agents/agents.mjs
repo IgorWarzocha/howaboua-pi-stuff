@@ -133,17 +133,16 @@ function parseAnswerRequest(value) {
 }
 
 function parseRequest(text) {
-	if (text.trim() === "help") return { action: "help" };
 	let value;
 	try {
 		value = JSON.parse(text);
 	} catch (error) {
 		throw new Error(
-			`input must be "help" or valid JSON: ${error instanceof Error ? error.message : String(error)}`,
+			`input must be a JSON object: ${error instanceof Error ? error.message : String(error)}`,
 		);
 	}
 	if (!isObject(value)) throw new Error("input must be a JSON object");
-	if (value.action === "help") return { action: "help" };
+	if (Object.keys(value).length === 0) return;
 	if (value.action === "spawn") return parseSpawnRequest(value);
 	if (value.action === "send") return parseSendRequest(value);
 	if (value.action === "read") return parseReadRequest(value);
@@ -156,9 +155,7 @@ function parseRequest(text) {
 			throw new Error(`unknown find field(s): ${unknown.join(", ")}`);
 	}
 	if (value.action !== "find")
-		throw new Error(
-			"action must be one of: help, spawn, find, send, read, answer",
-		);
+		throw new Error("action must be one of: spawn, find, send, read, answer");
 	return {
 		action: "coordinate",
 		raw: text,
@@ -629,14 +626,14 @@ async function routeSpawn(request) {
 	return { host, ...result };
 }
 
-async function help() {
+async function agentsUsage() {
 	const profiles = await loadProfiles();
 	return {
 		prompting:
 			"Specialists know their job. MUST provide only the concrete task and relevant context they cannot access, including session details and prior decisions. MUST stop after the task and inaccessible context. MUST NOT append generic method, evidence, or reporting instructions",
 		reuse:
 			"Reuse explorers only for the same investigation. General agents get follow-ups only on user request or to finish their assigned task. Keep reviewers independent. New scope gets a new agent",
-		call: "tools.agents(JSON.stringify(request))",
+		call: "tools.agents(request)",
 		common: "host?: desktop|laptop|server",
 		actions: {
 			spawn:
@@ -669,21 +666,20 @@ async function readStdin() {
 async function main() {
 	const input = await readStdin();
 	const request = parseRequest(input);
-	const result =
-		request.action === "help"
-			? await help()
-			: request.action === "spawn"
-				? await routeSpawn(request)
-				: request.action === "send"
-					? await send(request)
-					: request.action === "read"
-						? await read(request)
-						: request.action === "answer"
-							? await answer(request)
-							: publicResult(
-									await coordinate(request.raw, { exactTargets: true }),
-									request.target,
-								);
+	const result = !request
+		? await agentsUsage()
+		: request.action === "spawn"
+			? await routeSpawn(request)
+			: request.action === "send"
+				? await send(request)
+				: request.action === "read"
+					? await read(request)
+					: request.action === "answer"
+						? await answer(request)
+						: publicResult(
+								await coordinate(request.raw, { exactTargets: true }),
+								request.target,
+							);
 	process.stdout.write(`${JSON.stringify(result)}\n`);
 }
 
@@ -696,7 +692,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url))
 	});
 
 export {
-	help,
 	loadProfiles,
 	parseRequest,
 	publicResult,

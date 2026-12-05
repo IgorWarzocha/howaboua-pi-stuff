@@ -201,6 +201,7 @@ rm archive.b64 archive.tgz ${quote(`${home}/chunk`)}
 mkdir .install-tmp
 TMPDIR="$PWD/.install-tmp" npm run install:ci
 bun run --cwd packages/pi-codex-conversion build
+bun run --cwd packages/pi-codex-provider build
 bun run --cwd packages/pi-agent-comms build
 bun run --cwd packages/pi-sandbox build
 rm -rf .install-tmp
@@ -224,6 +225,7 @@ rm -rf .install-tmp
 	const settings = `${home}/agent/settings.json`;
 	const packages = [
 		"pi-codex-conversion",
+		"pi-codex-provider",
 		"pi-shepherdr",
 		"pi-agent-comms",
 	].map((p) => `${home}/current/packages/${p}`);

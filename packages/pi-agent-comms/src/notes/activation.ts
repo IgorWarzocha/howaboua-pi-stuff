@@ -92,6 +92,7 @@ export function createNotesActivation(
 	}
 	function applySettings(value: NotesSettings): void {
 		settings = value;
+		lifecycle.storage = value.storage;
 		lifecycle.normalCompaction = value.normalCompaction;
 		lifecycle.newWindowRequests = value.newWindowRequests;
 		lifecycle.taskCompletionRollover = value.taskCompletionRollover;

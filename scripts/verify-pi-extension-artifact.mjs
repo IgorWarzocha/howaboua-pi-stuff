@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { spawnSync } from "node:child_process";
+import { listWorkspaceDirs } from "./workspace-dirs.mjs";
 
 const args = process.argv.slice(2);
 const noBuild = args.includes("--no-build");
@@ -27,15 +28,11 @@ if (packageArgs.length === 0) {
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const workspacePackages = new Map(
-	readdirSync(join(repoRoot, "packages"), { withFileTypes: true })
-		.filter((entry) => entry.isDirectory())
-		.flatMap((entry) => {
-			const root = join(repoRoot, "packages", entry.name);
-			const manifest = join(root, "package.json");
-			if (!existsSync(manifest)) return [];
-			const pkg = JSON.parse(readFileSync(manifest, "utf8"));
-			return typeof pkg.name === "string" ? [[pkg.name, { root, pkg }]] : [];
-		}),
+	listWorkspaceDirs(repoRoot).flatMap((dir) => {
+		const root = join(repoRoot, dir);
+		const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+		return typeof pkg.name === "string" ? [[pkg.name, { root, pkg }]] : [];
+	}),
 );
 const allowedLoaderModules = new Set([
 	"@earendil-works/pi-agent-core",
@@ -311,22 +308,25 @@ function installRuntimeDependencies(packageRoot, isolatedRoot) {
 			dependencies: externalDependencies,
 		}),
 	);
-	run(
-		"npm",
-		[
-			"install",
-			"--ignore-scripts",
-			"--legacy-peer-deps",
-			"--no-audit",
-			"--no-fund",
-			"--package-lock=false",
-		],
-		{
-			cwd: isolatedRoot,
-			capture: true,
-			env: { npm_config_dry_run: "false", NPM_CONFIG_DRY_RUN: "false" },
-		},
-	);
+	if (Object.keys(externalDependencies).length > 0) {
+		run(
+			"npm",
+			[
+				"install",
+				"--ignore-scripts",
+				"--prefer-offline",
+				"--legacy-peer-deps",
+				"--no-audit",
+				"--no-fund",
+				"--package-lock=false",
+			],
+			{
+				cwd: isolatedRoot,
+				capture: true,
+				env: { npm_config_dry_run: "false", NPM_CONFIG_DRY_RUN: "false" },
+			},
+		);
+	}
 	return [...localDependencies];
 }
 
@@ -336,6 +336,8 @@ function stageWorkspaceDependencies(names, isolatedRoot) {
 	for (const name of names) {
 		const workspace = workspacePackages.get(name);
 		if (!workspace) throw new Error(`Missing workspace dependency ${name}`);
+		if (!noBuild && workspace.pkg.scripts?.build)
+			run("bun", ["run", "build"], { cwd: workspace.root });
 		const output = run(
 			"npm",
 			[

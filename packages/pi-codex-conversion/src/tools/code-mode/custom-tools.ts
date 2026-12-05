@@ -98,6 +98,7 @@ export function parseCustomTool(
 		"command",
 		"args",
 		"input",
+		"discovery",
 		"yield_time_ms",
 	]);
 	const unknown = Object.keys(value).filter((key) => !known.has(key));
@@ -113,6 +114,9 @@ export function parseCustomTool(
 			: command;
 	const nodeScript =
 		isAbsolute(resolvedCommand) && NODE_SCRIPT_PATTERN.test(resolvedCommand);
+	const discovery = value["discovery"];
+	if (discovery !== undefined && discovery !== "empty")
+		throw new Error(`${path}: discovery must be "empty"`);
 	return {
 		name,
 		usage: requiredString(value["usage"], "usage", path),
@@ -122,6 +126,7 @@ export function parseCustomTool(
 		command: nodeScript ? process.execPath : resolvedCommand,
 		args: nodeScript ? [resolvedCommand, ...args] : args,
 		input: inputMode(value["input"], path),
+		discovery,
 		yieldTimeMs: optionalNonNegativeInteger(
 			value["yield_time_ms"],
 			"yield_time_ms",

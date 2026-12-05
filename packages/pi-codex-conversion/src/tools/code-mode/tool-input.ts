@@ -24,6 +24,8 @@ export function prepareCodeModeToolInput(
 	input: unknown,
 ): unknown {
 	if ("command" in tool) {
+		// The Code host can represent an omitted argument as null.
+		if (tool.discovery === "empty" && input == null) return "{}";
 		if (input !== null && typeof input === "object")
 			return JSON.stringify(input);
 		return input;
@@ -33,7 +35,6 @@ export function prepareCodeModeToolInput(
 	const text = input.trim();
 	const validator = inputValidator(tool.inputSchema);
 	if (!validator || validator.check(input)) return input;
-	if (tool.discovery === "help" && text === "help") return {};
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(text);

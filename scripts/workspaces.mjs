@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { listActivePackageDirs } from "./active-packages.mjs";
+import { listWorkspaceDirs } from "./workspace-dirs.mjs";
 
 const script = process.argv[2];
 if (!script) {
@@ -10,16 +10,14 @@ if (!script) {
 }
 
 const root = process.cwd();
-const packagesDir = join(root, "packages");
-const packages = listActivePackageDirs(root);
 let failed = false;
-for (const name of packages) {
-	const cwd = join(packagesDir, name);
+for (const dir of listWorkspaceDirs(root)) {
+	const cwd = join(root, dir);
 	const pkg = await import(join(cwd, "package.json"), {
 		with: { type: "json" },
 	}).then((m) => m.default);
 	if (!pkg.scripts?.[script]) continue;
-	console.log(`\n==> ${pkg.name ?? name}: ${script}`);
+	console.log(`\n==> ${pkg.name ?? dir}: ${script}`);
 	const result = spawnSync("bun", ["run", script], {
 		cwd,
 		stdio: "inherit",

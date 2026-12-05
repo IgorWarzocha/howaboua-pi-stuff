@@ -43,6 +43,22 @@ export class DelegateToolExecutor {
 		this.traceRuntimeGeneration = traceRuntimeGeneration;
 	}
 
+	recordFailure(
+		cellId: string,
+		toolName: string,
+		traceId: string,
+		error: unknown,
+	): void {
+		if (!this.cells.context(cellId)) return;
+		const id = this.traceKey(cellId, traceId);
+		const trace = this.traces.retained(cellId).find((trace) => trace.id === id);
+		this.results.recordFailure(cellId, toolName, error, trace);
+	}
+
+	private traceKey(cellId: string, traceId: string): string {
+		return `${this.traceRuntimeGeneration}:${cellId}:${traceId}`;
+	}
+
 	async invoke(
 		cellId: string,
 		toolName: string,
@@ -57,9 +73,13 @@ export class DelegateToolExecutor {
 				missingMcpToolMessage(
 					toolName,
 					mcpToolNamespaces(this.cells.tools(cellId)?.values() ?? []),
-				) ?? `Unknown custom tool: ${toolName}`,
+				) ??
+					`Unknown tool: ${toolName}. Check ALL_TOOLS for available tool names.`,
 			);
-		if (!context) throw new Error("Code-mode cell context is unavailable");
+		if (!context)
+			throw new Error(
+				"Tool execution is unavailable in this cell. Retry in a new exec cell.",
+			);
 		input = this.prepareToolInput(tool, input);
 		const opaqueResult =
 			!isCustomToolDefinition(tool) && tool.opaqueResult === true;
@@ -67,7 +87,7 @@ export class DelegateToolExecutor {
 		const emitTrace = () => this.traces.emitUpdate(cellId, currentContext());
 		const trace = this.traces.start(
 			cellId,
-			`${this.traceRuntimeGeneration}:${cellId}:${traceId}`,
+			this.traceKey(cellId, traceId),
 			tool.name,
 			input,
 		);
