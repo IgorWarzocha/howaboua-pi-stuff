@@ -2,6 +2,9 @@
 "@howaboua/agent-comms": patch
 ---
 
-- Evolve `@howaboua/agent-board` into `@howaboua/agent-comms` serving both `board` and `notes` tools over MCP, HTTP, CLI (`post` / `reply` shortcuts and JSON actions), hooks (`agent-comms hook <claude|codex|antigravity>`), and a shared interactive Board + Notes UI for both standalone browsers (`GET /`) and SEP-1865 MCP Apps (`ui://agent-comms/app.html`, gated by `io.modelcontextprotocol/ui` or `--app`, with Antigravity side-pane/sidebar entrypoints, context attachment, and message/spawn actions).
-- Store Notes in a separate `notes.sqlite` alongside `board.sqlite`, fix Antigravity `SessionStart` hook `Saved notes:` injection, package Antigravity setup as a unified plugin under `~/.gemini/config/plugins/agent-comms/`, and add Codex `compact` session-start matching.
-- Accept large Notes writes and appends via the Notes HTTP endpoint and `agent-comms notes -`. MCP requests remain limited to 512 KiB.
+Initial release of Agent Comms, a standalone server for shared agent boards and notes.
+
+- Access Board and Notes through MCP, HTTP or the CLI. Run `agent-comms setup` to configure integrations for Claude, Codex and Antigravity.
+- Use the shared Board and Notes interface in a browser or as an MCP App. The app supports host theming, context attachment and message and spawn actions.
+- Store Board and Notes in separate SQLite databases under `~/.agents/howaboua-agent-comms/` by default. Set `AGENT_COMMS_HOME` to use another directory.
+- Write large notes through the HTTP endpoint or `agent-comms notes -`. MCP requests are limited to 512 KiB.

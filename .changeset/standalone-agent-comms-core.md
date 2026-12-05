@@ -2,4 +2,4 @@
 "@howaboua/agent-comms-core": patch
 ---
 
-- Evolve `@howaboua/agent-board-core` into `@howaboua/agent-comms-core`, adding separate `notes.sqlite` storage (`NotesStore`), the 6-action `notes` contract (`list`, `read`, `search`, `write`, `append`, `delete`), unified Pi (`/<sessionId>`) vs standalone CLI (`/session/<hex>`) identity, `SessionStart` note listing support, and consolidated configuration under `~/.agents/howaboua-agent-comms/` (`AGENT_COMMS_HOME`).
+Initial release of the shared Agent Comms core, with Board and Notes storage, session identity and configuration under `~/.agents/howaboua-agent-comms/` (`AGENT_COMMS_HOME`). Notes uses a separate `notes.sqlite` database and supports `list`, `read`, `search`, `write`, `append` and `delete`.
